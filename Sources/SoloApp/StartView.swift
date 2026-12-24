@@ -1,0 +1,93 @@
+import SoloCore
+import SwiftUI
+
+struct StartView: View {
+    @Bindable var model: AppModel
+    @State private var renaming: Game?
+    @State private var deleting: Game?
+    @State private var newName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Continue game").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("New game") { Task { await model.openNewGame() } }.buttonStyle(SoloButton()).keyboardShortcut("n")
+            }
+            if model.importIsWaiting {
+                HStack {
+                    Text("Your current run will appear here once you type /exit in the old game server window.")
+                    Spacer()
+                    Button("Check again") { Task { await model.refresh() } }.buttonStyle(SoloButton())
+                }
+                .padding(14).background(Color.panel, in: .rect(cornerRadius: 9))
+            }
+            if model.games.isEmpty {
+                Text("You don't have any games yet.").foregroundStyle(Color.soft)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 9) { ForEach(model.games) { row($0) } }
+                }
+            }
+        }
+        .padding(26)
+        .alert("Rename game", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { g in
+            TextField("Name", text: $newName)
+            Button("Rename") { model.rename(g, to: newName) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Move \"\(deleting?.name ?? "")\" to the Trash?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { g in
+            Button("Move to Trash", role: .destructive) { model.delete(g) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("You can get it back from there.") }
+    }
+
+    private func row(_ g: Game) -> some View {
+        let p = model.progress[g.id]
+        return HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+                Text(details(g, p)).font(.callout).foregroundStyle(Color.soft)
+            }
+            Spacer(minLength: 0)
+            if let p {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(p.text).font(.callout)
+                    RedBar(value: p.fraction)
+                }.frame(width: 185)
+            }
+            if g.isReadable {
+                Button { Task { await model.play(g) } } label: { Text(p?.complete == true ? "Open" : "Continue").frame(width: 64) }
+                    .buttonStyle(SoloButton(main: p?.complete != true))
+                    .accessibilityLabel("\(p?.complete == true ? "Open" : "Continue") \(g.name)")
+            }
+            Menu {
+                if g.isReadable {
+                    Button("Rename…") { newName = g.name; renaming = g }
+                    Button("Show Spoiler Log") { model.showSpoilerLog(g) }
+                    Divider()
+                }
+                Button("Delete…", role: .destructive) { deleting = g }
+            } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("More for \(g.name)")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(Color.panel, in: .rect(cornerRadius: 9))
+    }
+
+    private func details(_ g: Game, _ p: SoloCore.Progress?) -> String {
+        guard g.isReadable else { return "This game's files can't be read. They haven't been changed." }
+        let played = g.lastPlayed.map { "last played \(day($0))" } ?? "not played yet"
+        guard let p else { return played.prefix(1).uppercased() + played.dropFirst() }
+        return "\(SettingsForm.label(p.difficulty)) · \(played)"
+    }
+
+    private func day(_ d: Date) -> String {
+        if Calendar.current.isDateInToday(d) { return "today" }
+        if Calendar.current.isDateInYesterday(d) { return "yesterday" }
+        return d.formatted(.dateTime.month(.abbreviated).day())
+    }
+}

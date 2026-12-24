@@ -107,6 +107,16 @@ actor FakeServices: Services {
         #expect(sequence.phase == .playing)
     }
 
+    @Test func checkingFirstDoesNotLookLikePlaying() async throws {
+        await services.set { $0.hitmanOpen = true }
+        let g = try await game()
+        var seen: [LaunchSequence.Phase] = []
+        let watch = Task { while !Task.isCancelled { if seen.last != sequence.phase { seen.append(sequence.phase) }; await Task.yield() } }
+        await sequence.play(g)
+        watch.cancel()
+        #expect(!seen.contains(.starting))
+    }
+
     @Test func cancelReturnsToTheStart() async throws {
         await services.set { $0.hitmanOpen = true }
         try await sequence.play(game())

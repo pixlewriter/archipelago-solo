@@ -53,6 +53,17 @@ public struct Progress: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey { case goalMode = "goal_mode", done, needed, complete, difficulty, checks }
 }
 
+public extension Progress {
+    var text: String {
+        if complete { return "Complete" }
+        let hasFinal = goalMode == "level_completion" || goalMode == "contract_collection_level_completion"
+        if hasFinal && (goalMode == "level_completion" || done >= needed) { return "Final mission not finished" }
+        let noun = goalMode == "number_of_completions" ? "mission" : "Contract Piece"
+        return "\(done) of \(needed) \(noun)\(needed == 1 ? "" : "s")"
+    }
+    var fraction: Double { complete ? 1 : needed > 0 ? Double(done) / Double(needed) : 0 }
+}
+
 /// What the installed mod offers.
 public struct Description: Codable, Equatable, Sendable {
     public struct Option: Codable, Equatable, Sendable {

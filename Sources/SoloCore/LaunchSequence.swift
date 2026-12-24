@@ -50,6 +50,7 @@ public protocol Services: Sendable {
     /// True once every part has started, so Try again only concerns the part itself.
     private var chainFinished = false
     private var hitmanPolls = 0
+    private var checking = false
 
     public init(services: Services, store: GameStore) {
         self.services = services
@@ -66,7 +67,9 @@ public protocol Services: Sendable {
         case .idle, .needsHitmanClosed, .needsLeftoversStopped: break
         default: return
         }
-        phase = .starting
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
         game = g
         chainFinished = false
         resetParts()

@@ -69,10 +69,15 @@ import Foundation
     public func markPlayed(_ g: Game) throws { try update(g) { $0.lastPlayed = .now } }
     public func delete(_ g: Game) throws { try trash(g.folder) }
 
+    private var importMarker: URL { support.appending(path: "imported") }
+
+    public func canImport(from old: URL) -> Bool {
+        !files.fileExists(atPath: importMarker.path) && Self.newestGame(in: old) != nil
+    }
+
     /// Copies the newest game from the old launcher's folder, once. The originals stay.
     public func importExisting(from old: URL, serverRunning: Bool) throws -> Game? {
-        let marker = support.appending(path: "imported")
-        guard !serverRunning, !files.fileExists(atPath: marker.path), let zip = Self.newestGame(in: old) else { return nil }
+        guard !serverRunning, canImport(from: old), let zip = Self.newestGame(in: old) else { return nil }
         let draft = root.appending(path: ".creating-\(UUID().uuidString)")
         try files.createDirectory(at: draft, withIntermediateDirectories: true)
         do {
@@ -84,7 +89,7 @@ import Foundation
                 played = Self.modified(save)
             }
             let game = try finish(draft, name: "Freelancer-style", lastPlayed: played)
-            try Data().write(to: marker)
+            try Data().write(to: importMarker)
             return game
         } catch {
             try? files.removeItem(at: draft)
