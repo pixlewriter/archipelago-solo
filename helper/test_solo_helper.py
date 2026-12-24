@@ -1,5 +1,6 @@
-import json, os, subprocess, sys, unittest
+import json, os, re, subprocess, sys, tempfile, unittest, zipfile, zlib
 from copy import deepcopy
+from pathlib import Path
 
 import solo_helper as h
 
@@ -131,6 +132,114 @@ class Process(unittest.TestCase):
         self.assertTrue(replies[1]["ok"])
         self.assertFalse(replies[2]["ok"])
         self.assertEqual(replies[3]["result"], {"problems": []})
+
+
+def spoiler(game):
+    with zipfile.ZipFile(game) as z:
+        return z.read(next(n for n in z.namelist() if n.endswith("Spoiler.txt"))).decode("utf-8-sig")
+
+
+def write_save(game, pieces, status=0, checks=()):
+    """An .apsave like the server writes, with some Contract Pieces received."""
+    h.load()
+    import pickle
+    from NetUtils import ClientStatus, NetworkItem
+    piece = h.contract_piece_id()
+    items = [NetworkItem(piece, 1000 + i, 1, 1) for i in range(pieces)] + [NetworkItem(piece + 1, 5, 1, 0)]
+    save = {"received_items": {(0, 1, True): items, (0, 1, False): items},
+            "client_game_state": {(0, 1): ClientStatus(status)}, "location_checks": {(0, 1): set(checks)}}
+    Path(game).with_suffix(".apsave").write_bytes(zlib.compress(pickle.dumps(save)))
+
+
+class Games(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "a game folder"
+        self.dir.mkdir()
+        self.addCleanup(self.tmp.cleanup)
+
+    def make(self, **changes):
+        return h.generate({"settings": D() | changes, "out_dir": str(self.dir)})["file"]
+
+    def test_generate_defaults(self):
+        before = sorted(os.listdir(h.ARCHIPELAGO / "output"))
+        game = self.make()
+        self.assertEqual([p.name for p in self.dir.iterdir()], [Path(game).name])
+        self.assertRegex(Path(game).name, r"^AP_\d+\.zip$")
+        self.assertEqual(h.progress({"game_file": game}),
+                         {"goal_mode": "number_of_completions", "done": 0, "needed": 10, "complete": False,
+                          "difficulty": "professional", "checks": 0})
+        self.assertEqual(sorted(os.listdir(h.ARCHIPELAGO / "output")), before)
+
+    def test_every_setting_reaches_the_game(self):
+        described = h.describe({})
+        changed = D()
+        for key, o in described["options"].items():
+            old = changed[key]
+            if o["kind"] == "toggle":
+                changed[key] = not old
+            elif o["kind"] == "choice" and key != "goal_mode":
+                changed[key] = next(c for c in o["choices"] if c not in (old, "random"))
+            elif o["kind"] == "range":
+                changed[key] = old + 1
+            elif o["kind"] == "counter":
+                changed[key] = {k: (0 if v else 3) for k, v in old.items()}
+        fillers = [i for i in described["items"] if i.startswith("Melee - ")][:3]
+        changed |= {"excluded_items": fillers[:1], "excluded_starting_items": fillers[1:2],
+                    "prioritized_filler": fillers[2:], "rating_checks": ["sa", "so", "saso", "sna"],
+                    "missions": [m for m in D()["missions"] if m != "bangkok"] + ["new_york"],
+                    "starting_location": "miami", "goal_mode": "contract_collection",
+                    "random_targets": True, "random_complications": True,
+                    "enable_itemsanity": True, "enable_disguisesanity": True, "completion_checks": True,
+                    # masks nothing: both stay below their maximum
+                    "min_number_of_targets": 2, "min_number_of_complications": 2}
+        self.assertEqual(validate(changed), [])
+        text = spoiler(self.make(**changed))
+        for key, value in h.to_yaml_options(changed).items():
+            t = h.mod_options()[key]
+            option = t.from_any(value)
+            line = re.search("^" + re.escape(getattr(t, "display_name", key) + ":") + r"[ ]*(.*)$", text, re.M)
+            self.assertIsNotNone(line, key)
+            self.assertEqual(line[1].strip(), str(option.current_option_name).strip(), key)
+
+    def test_random_start_is_an_included_mission(self):
+        self.assertRegex(spoiler(self.make(missions=["paris", "miami"], goal_amount=2)),
+                         r"Starting Level: +(Paris|Miami)")
+
+    def test_failed_generation_leaves_nothing(self):
+        with self.assertRaises(ValueError) as e:
+            self.make(goal_amount=21)
+        self.assertIn("Not enough levels enabled for chosen Goal Amount.", str(e.exception))
+        self.assertNotIn("Traceback", str(e.exception))
+        self.assertEqual(list(self.dir.iterdir()), [])
+
+    def test_progress_for_each_goal_mode(self):
+        for mode, needed in (("contract_collection", 5), ("contract_collection_level_completion", 5),
+                             ("number_of_completions", 10), ("level_completion", 1)):
+            with self.subTest(mode):
+                game = self.make(goal_mode=mode)
+                write_save(game, pieces=2, checks=(1, 2, 3))
+                p = h.progress({"game_file": game})
+                self.assertEqual((p["goal_mode"], p["done"], p["needed"], p["complete"], p["checks"]),
+                                 (mode, 0 if mode == "level_completion" else 2, needed, False, 3))
+                write_save(game, pieces=2, status=30)
+                self.assertTrue(h.progress({"game_file": game})["complete"])
+                if mode == "level_completion":
+                    self.assertEqual(h.progress({"game_file": game})["done"], 1)
+
+    def test_progress_reads_each_difficulty(self):
+        for d in ("casual", "professional", "master"):
+            self.assertEqual(h.progress({"game_file": self.make(game_difficulty=d)})["difficulty"], d)
+
+    def test_progress_with_damaged_save(self):
+        game = self.make()
+        save = Path(game).with_suffix(".apsave")
+        write_save(game, 2)
+        save.write_bytes(save.read_bytes()[:20])
+        damaged = save.read_bytes()
+        with self.assertRaises(ValueError):
+            h.progress({"game_file": game})
+        self.assertEqual(save.read_bytes(), damaged)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed HITMAN mod decides which options and values exist.
 """
-import json, os, sys
+import json, os, shutil, subprocess, sys, tempfile, zipfile, zlib
 from pathlib import Path
 
 ARCHIPELAGO = Path(os.environ.get("ARCHIPELAGO_DIR", "~/Archipelago")).expanduser()
@@ -11,6 +11,8 @@ GAME = "HITMAN World of Assassination"
 
 GROUPS = {"included_s1_locations": "s1", "included_s2_locations": "s2",
           "included_s2_dlc_locations": "s2_dlc", "included_s3_locations": "s3"}
+SLOT = "Agent47"
+DIFFICULTIES = {"easy": "casual", "normal": "professional", "hard": "master"}
 RATINGS = ["sa", "so", "saso", "sna"]
 SPECIAL_NAMES = {"ica_facility": "ICA Facility", "hawkes_bay": "Hawke's Bay", "isle_of_sgail": "Isle of Sgàil"}
 
@@ -151,6 +153,74 @@ def validate(args):
     return {"problems": problems}
 
 
+def contract_piece_id():
+    load()
+    from worlds.AutoWorld import AutoWorldRegister
+    return AutoWorldRegister.world_types[GAME].item_name_to_id["Contract Piece"]
+
+
+def failure_reason(output):
+    """The last error line, without the exception's name or the traceback."""
+    # Archipelago then waits for Enter, which adds an EOFError of its own.
+    errors = [l for l in output.splitlines() if l and not l[0].isspace()
+              and ("Error: " in l or "Exception: " in l) and not l.startswith("EOFError")]
+    if not errors:
+        return "Archipelago couldn't create this game."
+    return errors[-1].split(": ", 1)[1].strip()
+
+
+def generate(args):
+    import yaml
+    out_dir = Path(args["out_dir"])
+    player = {"name": SLOT, "game": GAME, GAME: to_yaml_options(args["settings"])}
+    with tempfile.TemporaryDirectory(prefix="hitman-solo-") as tmp:
+        players, made = Path(tmp) / "players", Path(tmp) / "made"
+        players.mkdir()
+        made.mkdir()
+        (players / f"{SLOT}.yaml").write_text(yaml.safe_dump(player, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        try:
+            run = subprocess.run(
+                [sys.executable, "Generate.py", "--player_files_path", str(players), "--outputpath", str(made)],
+                cwd=ARCHIPELAGO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, errors="replace", timeout=120)
+        except subprocess.TimeoutExpired:
+            raise ValueError("Creating the game took too long. Try again.") from None
+        games = list(made.glob("AP_*.zip"))
+        if run.returncode or len(games) != 1:
+            print(run.stdout, file=sys.stderr)
+            raise ValueError(failure_reason(run.stdout))
+        target = out_dir / games[0].name
+        shutil.move(games[0], target)
+    return {"file": str(target), "seed": target.stem.removeprefix("AP_")}
+
+
+def progress(args):
+    load()
+    from NetUtils import ClientStatus
+    from Utils import restricted_loads
+    game = Path(args["game_file"])
+    try:
+        with zipfile.ZipFile(game) as z:
+            data = z.read(next(n for n in z.namelist() if n.endswith(".archipelago")))
+        slot = restricted_loads(zlib.decompress(data[1:]))["slot_data"][1]
+        mode = slot["goal_mode_name"]
+        needed = {"level_completion": 1, "number_of_completions": slot["goal_amount"]}.get(
+            mode, slot["goal_required_contract_pieces"])
+        pieces, checks, complete = 0, 0, False
+        save_file = game.with_suffix(".apsave")
+        if save_file.exists():
+            save = restricted_loads(zlib.decompress(save_file.read_bytes()))
+            piece = contract_piece_id()
+            pieces = sum(1 for i in save["received_items"].get((0, 1, True), []) if i.item == piece)
+            checks = len(save["location_checks"].get((0, 1), ()))
+            complete = save["client_game_state"].get((0, 1)) == ClientStatus.CLIENT_GOAL
+    except Exception as e:
+        raise ValueError(f"This game's files couldn't be read ({type(e).__name__}).") from e
+    done = int(complete) if mode == "level_completion" else min(pieces, needed)
+    return {"goal_mode": mode, "done": done, "needed": needed, "complete": complete,
+            "difficulty": DIFFICULTIES.get(slot.get("difficulty"), "professional"), "checks": checks}
+
+
 # The Freelancer-style run, on Professional.
 DEFAULTS = {
     "missions": ["ica_facility", "paris", "sapienza", "marrakesh", "bangkok", "colorado", "hokkaido",
@@ -187,7 +257,7 @@ DEFAULTS = {
     "include_eminem_items": False, "include_jovovich_items": False,
 }
 
-COMMANDS = {"describe": describe, "validate": validate}
+COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress}
 
 
 def main():
