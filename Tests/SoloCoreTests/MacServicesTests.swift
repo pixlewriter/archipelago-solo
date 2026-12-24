@@ -240,9 +240,9 @@ private struct Stage {
 
     // MARK: Patcher, run here without administrator rights
 
-    private func patcherStage(_ output: String = "ready") throws -> Stage {
+    private func patcherStage(_ output: String = "ready", ignoresTerm: Bool = false) throws -> Stage {
         var stage = try Stage()
-        stage.config.patcher = URL(filePath: try stage.script("Fake Patcher \(stage.port)", "#!/bin/sh\necho \"\(output) $1\"\nwhile :; do sleep 0.2; done\n"))
+        stage.config.patcher = URL(filePath: try stage.script("Fake Patcher \(stage.port)", "#!/bin/sh\n\(ignoresTerm ? "trap '' TERM\n" : "")echo \"\(output) $1\"\nwhile :; do sleep 0.2; done\n"))
         stage.config.runAsAdmin = { command in
             let p = Process()
             p.executableURL = URL(filePath: command[0]); p.arguments = Array(command.dropFirst())
@@ -265,6 +265,17 @@ private struct Stage {
         try await Task.sleep(for: .seconds(1.5))
         #expect(await s.isAlive(.patcher))
         try await s.stopPart(.patcher)
+    }
+
+    /// macOS starts administrator programs with the normal stop signal switched off.
+    @Test func patcherThatIgnoresTheStopSignalStillStops() async throws {
+        let stage = try patcherStage(ignoresTerm: true)
+        let s = MacServices(config: stage.config)
+        #expect(try await s.startPatcher() == .started)
+        #expect(await eventually { text(s.log(for: .patcher)).contains("ready") })
+        defer { for x in MacServices.processes() where x.command.contains("Fake Patcher \(stage.port)") { kill(x.pid, SIGKILL) } }
+        try await s.stopPart(.patcher)
+        #expect(await !s.isAlive(.patcher))
     }
 
     @Test func wrapperStopsWhenAppIsGone() async throws {

@@ -309,6 +309,18 @@ actor FakeServices: Services {
         #expect(await services.calls == ["stop client", "stop server"])
     }
 
+    @Test func stuckPatcherDoesNotKeepPeacockRunning() async throws {
+        try await playing()
+        await services.set { $0.hitmanOpen = false; $0.failing = [.patcher] }
+        #expect(await sequence.saveAndStop() == .failed)
+        #expect(await services.calls == ["stop client", "stop server", "stop patcher", "stop peacock"])
+        #expect(sequence.parts[.peacock] == .stopped)
+        #expect(sequence.stopProblem == "patcher won't stop")
+        await services.set { $0.failing = [] }
+        #expect(await sequence.saveAndStop() == .stopped)
+        #expect(sequence.stopProblem == nil)
+    }
+
     @Test func pressingPlayTwiceCreatesOneGame() async throws {
         let form = SettingsForm(description: try await FakeHelper().describe(), last: nil, helper: FakeHelper())
         while form.isChecking { try await Task.sleep(for: .milliseconds(20)) }

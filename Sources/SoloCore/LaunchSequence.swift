@@ -44,6 +44,9 @@ public protocol Services: Sendable {
     public private(set) var parts: [Part: PartState] = [:]
     public private(set) var game: Game?
 
+    /// Why the last Save and stop didn't finish.
+    public private(set) var stopProblem: String?
+
     private let services: Services
     private let store: GameStore
     private var blocking: [Leftover] = []
@@ -162,15 +165,18 @@ public protocol Services: Sendable {
     public func saveAndStop() async -> StopResult {
         guard phase == .playing else { return .failed }
         phase = .stopping
+        stopProblem = nil
         let opening = parts[.hitman] == .starting
         if await services.hitmanIsRunning() || opening { phase = .playing; return .hitmanOpen }
         for p in [Part.client, .server, .patcher, .peacock] {
             do { try await services.stopPart(p); parts[p] = .stopped } catch {
                 parts[p] = .problem(error.localizedDescription)
-                phase = .playing
-                return .failed
+                stopProblem = error.localizedDescription
+                // The game is saved by then, so a stuck patcher needn't keep Peacock running.
+                if p != .patcher { break }
             }
         }
+        if stopProblem != nil { phase = .playing; return .failed }
         resetParts()
         game = nil
         phase = .idle

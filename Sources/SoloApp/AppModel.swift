@@ -102,7 +102,7 @@ import SoloCore
         switch result {
         case .hitmanOpen: message = "Quit HITMAN first, so your last checks are saved."
         case .stopped: await refresh()
-        case .failed: break  // the part shows its own problem
+        case .failed: message = sequence.stopProblem
         }
         return result
     }
