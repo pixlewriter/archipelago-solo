@@ -49,6 +49,8 @@ actor FakeServices: Services {
         if failing.contains(p) { throw SoloError("\(p) won't stop") }
         alive.remove(p)
     }
+    var troubles: [Part: String] = [:]
+    func trouble(_ p: Part) async -> String? { troubles[p] }
     nonisolated func log(for p: Part) -> URL { URL(filePath: "/dev/null") }
 }
 
@@ -202,6 +204,17 @@ actor FakeServices: Services {
         #expect(sequence.parts[.hitman] == .starting)
         for _ in 0..<45 { await sequence.poll() }
         #expect(sequence.parts[.hitman] == .problem("HITMAN didn't open. Check Steam, then try again."))
+    }
+
+    @Test func patcherTroubleIsShown() async throws {
+        try await playing()
+        await services.set { $0.troubles = [.patcher: "too new"] }
+        await sequence.poll()
+        #expect(sequence.parts[.patcher] == .problem("too new"))
+        #expect(sequence.parts[.client] == .running)
+        await services.set { $0.troubles = [:] }
+        await sequence.poll()
+        #expect(sequence.parts[.patcher] == .running)
     }
 
     @Test func saveAndStopRefusesWhileHitmanRuns() async throws {

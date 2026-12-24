@@ -1,0 +1,362 @@
+import Foundation
+
+/// Every path, port and time limit, so tests can use stand-ins.
+public struct MacConfig: Sendable {
+    public var logs: URL
+    public var peacockCommand: [String]
+    public var peacockFolder: URL
+    public var peacockURL: URL
+    public var serverCommand: [String]
+    public var serverFolder: URL
+    public var port: Int
+    public var popupCommand: [String]
+    public var clientCommand: [String]
+    public var archipelagoLogs: URL
+    public var patcher: URL
+    public var wrapper: URL
+    public var runAsAdmin: @Sendable ([String]) async throws -> PatcherResult
+    public var openHitmanCommand: [String]
+    public var hitmanSuffix: String
+    public var peacockLimit = 60.0, clientLimit = 60.0, serverLimit = 30.0
+    /// After the goal is sent, the finished checks follow at once. This covers them.
+    public var dataSettle = 2.0
+    /// The client collects new checks from Peacock every 3 seconds.
+    public var checkSettle = 4.0
+    public var exitLimit = 15.0, stopLimit = 10.0
+
+    public static func live(resources: URL) -> MacConfig {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let ap = home.appending(path: "Archipelago"), folder = home.appending(path: "HITMAN-Archipelago")
+        let python = ap.appending(path: "venv/bin/python").path
+        return MacConfig(
+            logs: home.appending(path: "Library/Application Support/HITMAN solo archipelago/Logs"),
+            peacockCommand: [findNode(home: home), "--enable-source-maps", "--harmony", "chunk0.js", "--hmr"],
+            peacockFolder: home.appending(path: "Peacock-AP"),
+            peacockURL: URL(string: "http://127.0.0.1/_wf/archipelago")!,
+            serverCommand: [python, "MultiServer.py", "--host", "localhost", "--port", "38281"],
+            serverFolder: ap, port: 38281,
+            popupCommand: [python, folder.appending(path: "Item Popups/watch_items.py").path],
+            clientCommand: [python, "Launcher.py", "HITMAN World of Assassination Client", "--",
+                            "--connect", "localhost:38281", "--name", "Agent47"],
+            archipelagoLogs: ap.appending(path: "logs"),
+            patcher: home.appending(path: "peacock-src/patcher-darwin/build/PeacockPatcher"),
+            wrapper: resources.appending(path: "patcher-wrapper.sh"),
+            runAsAdmin: MacServices.askForPassword,
+            openHitmanCommand: ["/usr/bin/open", "steam://rungameid/1659040"],
+            hitmanSuffix: "Hitman WOA.app/Contents/MacOS/Hitman WOA")
+    }
+
+    /// Steam gives apps a short PATH, so look in the usual places.
+    static func findNode(home: URL) -> String {
+        let fm = FileManager.default
+        let nvm = home.appending(path: ".nvm/versions/node")
+        let versions = ((try? fm.contentsOfDirectory(atPath: nvm.path)) ?? [])
+            .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+            .map { nvm.appending(path: "\($0)/bin/node").path }
+        let all = versions + ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
+        return all.first(where: fm.isExecutableFile) ?? "/usr/local/bin/node"
+    }
+}
+
+public actor MacServices: Services {
+    private let config: MacConfig
+    private var running: [Part: Process] = [:]
+    private var serverInput: FileHandle?
+    private var popups: Process?
+    private var patcherIsOurs = false
+
+    public init(config: MacConfig) {
+        self.config = config
+        signal(SIGPIPE, SIG_IGN)
+        try? FileManager.default.createDirectory(at: config.logs, withIntermediateDirectories: true)
+    }
+
+    public nonisolated func log(for p: Part) -> URL { config.logs.appending(path: "\(p).log") }
+
+    // MARK: Starting
+
+    public func startPeacock() async throws {
+        guard await !answers() else { throw SoloError("Something else is using Peacock's connection.") }
+        let p = try launch(.peacock, config.peacockCommand, in: config.peacockFolder)
+        guard await wait(config.peacockLimit, while: p, until: answers) else {
+            await end(p)
+            throw SoloError("Peacock didn't start. Try again, or open its log.")
+        }
+    }
+
+    private func answers() async -> Bool {
+        var r = URLRequest(url: config.peacockURL)
+        r.timeoutInterval = 2
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (_, response) = try? await URLSession.shared.data(for: r) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 200
+    }
+
+    public func startServer(_ gameFile: URL) async throws {
+        guard !portAnswers() else { throw SoloError("Something else is using the game's connection.") }
+        let input = Pipe()
+        let p = try launch(.server, config.serverCommand + [gameFile.path], in: config.serverFolder, input: input)
+        serverInput = input.fileHandleForWriting
+        guard await wait(config.serverLimit, while: p, until: { self.portAnswers() }) else {
+            await end(p)
+            throw SoloError("The game server stopped while starting. Try again, or open its log.")
+        }
+        popups = try? spawn(config.popupCommand + ["--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
+                            log: config.logs.appending(path: "popups.log"))
+    }
+
+    private func portAnswers() -> Bool {
+        let s = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(s) }
+        var a = sockaddr_in()
+        a.sin_family = sa_family_t(AF_INET)
+        a.sin_port = in_port_t(config.port).bigEndian
+        a.sin_addr.s_addr = inet_addr("127.0.0.1")
+        return withUnsafePointer(to: &a) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0 }
+        }
+    }
+
+    public func startClient() async throws {
+        let existing = Set(launcherLogs())
+        let p = try launch(.client, config.clientCommand, in: config.serverFolder)
+        let sent = await wait(config.clientLimit, while: p) {
+            self.launcherLogs().contains { url in
+                !existing.contains(url)
+                    && ((try? String(contentsOf: url, encoding: .utf8))?.contains("Goal information sent.") ?? false)
+            }
+        }
+        if sent { try? await Task.sleep(for: .seconds(config.dataSettle)) }
+        guard p.isRunning else { throw SoloError("The HITMAN client closed. Try again, or open its log.") }
+        guard sent else {
+            await end(p)
+            throw SoloError("The HITMAN client didn't connect. Try again, or open its log.")
+        }
+    }
+
+    private func launcherLogs() -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: config.archipelagoLogs, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("Launcher_") }
+    }
+
+    private var stopFile: URL { config.logs.appending(path: "stop-patcher") }
+
+    public func startPatcher() async throws -> PatcherResult {
+        try await stopPart(.patcher)
+        try? FileManager.default.removeItem(at: stopFile)
+        FileManager.default.createFile(atPath: log(for: .patcher).path, contents: nil)
+        let result = try await config.runAsAdmin([config.wrapper.path, config.patcher.path, "\(getpid())",
+                                                  stopFile.path, log(for: .patcher).path])
+        guard result == .started else { return result }
+        patcherIsOurs = true
+        guard await wait(5, until: { self.patcherRuns() }) else {
+            throw SoloError("The patcher stopped while starting. Try again, or open its log.")
+        }
+        return .started
+    }
+
+    public func openHitman() async throws {
+        if await hitmanIsRunning() { return }
+        let p = try spawn(config.openHitmanCommand, in: config.serverFolder, log: log(for: .hitman))
+        guard await wait(20, until: { !p.isRunning }), p.terminationStatus == 0 else {
+            throw SoloError("Steam couldn't open HITMAN. Check Steam, then try again.")
+        }
+    }
+
+    // MARK: State
+
+    func processID(_ p: Part) -> Int32? { running[p]?.processIdentifier }
+
+    public func hitmanIsRunning() async -> Bool { Self.processes().contains { $0.path.hasSuffix(config.hitmanSuffix) } }
+
+    private func patcherRuns() -> Bool { Self.processes().contains { $0.path == config.patcher.path || $0.command.contains(config.patcher.path + " --") } }
+
+    public func isAlive(_ p: Part) async -> Bool {
+        switch p {
+        case .hitman: await hitmanIsRunning()
+        case .patcher: patcherRuns()
+        default: running[p]?.isRunning ?? false
+        }
+    }
+
+    public func trouble(_ p: Part) async -> String? {
+        guard p == .patcher, patcherIsOurs else { return nil }
+        let url = log(for: .patcher)
+        // It fails a few times while HITMAN loads. Only a long, still growing list is a problem.
+        guard let changed = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date,
+              changed > .now - 30, let text = try? String(contentsOf: url, encoding: .utf8),
+              text.components(separatedBy: "Failed to identify game version").count > 100
+        else { return nil }
+        return "The patcher doesn't recognize this version of HITMAN. It may need an update."
+    }
+
+    // MARK: Stopping
+
+    public func stopPart(_ p: Part) async throws {
+        switch p {
+        case .hitman: return  // never closed by the app
+        case .patcher:
+            guard patcherIsOurs else { return }
+            FileManager.default.createFile(atPath: stopFile.path, contents: nil)
+            guard await wait(config.stopLimit, until: { !self.patcherRuns() }) else { throw Self.stillClosing("The patcher") }
+            patcherIsOurs = false
+        case .server:
+            guard let s = running[.server], s.isRunning else { return }
+            try? serverInput?.write(contentsOf: Data("/exit\n".utf8))
+            if await !wait(config.exitLimit, until: { !s.isRunning }) {
+                s.terminate()  // this also saves
+                guard await wait(config.stopLimit, until: { !s.isRunning }) else { throw Self.stillClosing("The game server") }
+            }
+            serverInput = nil
+        case .client:
+            guard let c = running[.client], c.isRunning else { return }
+            try? await Task.sleep(for: .seconds(config.checkSettle))
+            await end(c)
+            if c.isRunning { throw Self.stillClosing("The HITMAN client") }
+        case .peacock:
+            guard let x = running[.peacock], x.isRunning else { return }
+            await end(x)
+            if x.isRunning { throw Self.stillClosing("Peacock") }
+        }
+    }
+
+    private static func stillClosing(_ what: String) -> SoloError { SoloError("\(what) is still closing. Try again in a moment.") }
+
+    private func end(_ p: Process) async {
+        guard p.isRunning else { return }
+        p.terminate()
+        _ = await wait(config.stopLimit) { !p.isRunning }
+    }
+
+    // MARK: Leftovers
+
+    public func leftovers() async -> [Leftover] {
+        let ours = Set(running.values.filter(\.isRunning).map(\.processIdentifier))
+        return Self.processes().compactMap { x in
+            guard !ours.contains(x.pid), let part = Self.leftoverPart(command: x.command, port: config.port) else { return nil }
+            return Leftover(part: part, pid: x.pid, canStop: x.uid == getuid())
+        }
+    }
+
+    public func stop(_ l: [Leftover]) async throws {
+        // The client goes first, so its last checks reach the server.
+        for x in l.sorted(by: { ($0.part == .client ? 0 : 1) < ($1.part == .client ? 0 : 1) }) {
+            kill(x.pid, SIGTERM)
+            guard await wait(config.exitLimit + config.stopLimit, until: { kill(x.pid, 0) != 0 }) else {
+                throw SoloError("Part of another game wouldn't stop. Close its window, then try again.")
+            }
+        }
+    }
+
+    /// Only the exact programs this app would start, so nothing else is ever stopped.
+    static func leftoverPart(command c: String, port: Int) -> Part? {
+        let python = #"^\S*[Pp]ython[\d.]*( -\S+)* (\S*/)?"#
+        func has(_ pattern: String) -> Bool { c.range(of: pattern, options: .regularExpression) != nil }
+        if has(python + #"MultiServer\.py( |$)"#) {
+            return !c.contains("--port") || has(#"--port[ =]\#(port)( |$)"#) ? .server : nil
+        }
+        if has(python + #"Launcher\.py( |$)"#) { return .client }
+        if has(#"^\S*node( -\S+)* (\S*/)?chunk0\.js( |$)"#) { return .peacock }
+        if has(#"^(sudo )?\S*/PeacockPatcher( |$)"#) { return .patcher }
+        return nil
+    }
+
+    struct Running: Sendable { let pid: Int32; let uid: uid_t; let path, command: String }
+
+    static func processes() -> [Running] {
+        func ps(_ field: String) -> [Int32: (uid_t, String)] {
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(filePath: "/bin/ps")
+            p.arguments = ["-axww", "-o", "pid=,uid=,\(field)="]
+            p.standardOutput = out
+            guard (try? p.run()) != nil else { return [:] }
+            let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            p.waitUntilExit()
+            var found: [Int32: (uid_t, String)] = [:]
+            for line in text.split(separator: "\n") {
+                let f = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+                if f.count == 3, let pid = Int32(f[0]), let uid = uid_t(f[1]) {
+                    found[pid] = (uid, f[2].trimmingCharacters(in: .whitespaces))
+                }
+            }
+            return found
+        }
+        let paths = ps("comm")
+        return ps("command").map { Running(pid: $0, uid: $1.0, path: paths[$0]?.1 ?? "", command: $1.1) }
+    }
+
+    // MARK: Running programs
+
+    private func launch(_ part: Part, _ command: [String], in folder: URL, input: Pipe? = nil) throws -> Process {
+        let p = try spawn(command, in: folder, log: log(for: part), input: input)
+        running[part] = p
+        return p
+    }
+
+    /// Output goes to a file, never a pipe, so programs keep working if the app quits unexpectedly.
+    private func spawn(_ command: [String], in folder: URL, log: URL, input: Pipe? = nil) throws -> Process {
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let out = try FileHandle(forWritingTo: log)
+        let p = Process()
+        p.executableURL = URL(filePath: command[0])
+        p.arguments = Array(command.dropFirst())
+        p.currentDirectoryURL = folder
+        p.environment = Self.cleanEnvironment(ProcessInfo.processInfo.environment)
+        p.standardInput = input ?? FileHandle.nullDevice
+        p.standardOutput = out
+        p.standardError = out
+        do { try p.run() } catch { throw SoloError("\(command[0]) couldn't be opened. Is it still installed?") }
+        return p
+    }
+
+    /// Steam adds its overlay to everything it starts. The game's helpers shouldn't inherit it.
+    static func cleanEnvironment(_ e: [String: String]) -> [String: String] {
+        var out = e.filter { ["HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "PATH", "LANG", "LC_ALL"].contains($0.key) }
+        out["PATH"] = (out["PATH"].map { $0 + ":" } ?? "") + "/usr/bin:/bin:/usr/sbin:/sbin"
+        out["LANG"] = out["LANG"] ?? "en_US.UTF-8"
+        out["PYTHONUNBUFFERED"] = "1"
+        return out
+    }
+
+    /// Checks until the test passes, time runs out, or the program quits.
+    private func wait(_ seconds: Double, while p: Process? = nil, until test: () async -> Bool) async -> Bool {
+        let end = Date.now + seconds
+        while true {
+            if await test() { return true }
+            if .now >= end || p?.isRunning == false { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    // MARK: Administrator rights
+
+    /// macOS shows its own password box. The app never sees the password.
+    static func adminScript(_ command: [String]) -> [String] {
+        let lines = [
+            "on run argv",
+            "set c to \"\"",
+            "repeat with a in argv",
+            "set c to c & quoted form of (a as text) & \" \"",
+            "end repeat",
+            "do shell script c & \">/dev/null 2>&1 </dev/null &\" with prompt \"HITMAN solo archipelago needs your password to connect HITMAN to Peacock.\" with administrator privileges",
+            "end run",
+        ]
+        return lines.flatMap { ["-e", $0] } + command
+    }
+
+    static func askForPassword(_ command: [String]) async throws -> PatcherResult {
+        let p = Process(), errors = Pipe()
+        p.executableURL = URL(filePath: "/usr/bin/osascript")
+        p.arguments = adminScript(command)
+        p.standardError = errors
+        p.standardOutput = FileHandle.nullDevice
+        let status: Int32 = try await withCheckedThrowingContinuation { c in
+            p.terminationHandler = { c.resume(returning: $0.terminationStatus) }
+            do { try p.run() } catch { p.terminationHandler = nil; c.resume(throwing: error) }
+        }
+        if status == 0 { return .started }
+        let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        if text.contains("-128") { return .cancelled }
+        throw SoloError("The patcher couldn't start. \(text.trimmingCharacters(in: .whitespacesAndNewlines))")
+    }
+}

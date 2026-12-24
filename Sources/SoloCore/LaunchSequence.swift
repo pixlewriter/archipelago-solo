@@ -32,6 +32,8 @@ public protocol Services: Sendable {
     func isAlive(_ p: Part) async -> Bool
     /// Does nothing if the part isn't running.
     func stopPart(_ p: Part) async throws
+    /// A problem in a part that is still running, or nil.
+    func trouble(_ p: Part) async -> String?
     func log(for p: Part) -> URL
 }
 
@@ -165,9 +167,12 @@ public protocol Services: Sendable {
         guard phase == .playing else { return }
         for p in Part.allCases {
             let alive = await services.isAlive(p)
+            let trouble = alive ? await services.trouble(p) : nil
             guard phase == .playing else { return }
             switch parts[p] {
             case .running where !alive: parts[p] = .stopped
+            case .running where trouble != nil: parts[p] = .problem(trouble!)
+            case .problem where p == .patcher && alive && trouble == nil: parts[p] = .running
             case .starting where p == .hitman:
                 hitmanPolls += 1
                 if alive { parts[p] = .running }
