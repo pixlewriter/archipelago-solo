@@ -33,9 +33,11 @@ public struct Field: Identifiable, Sendable {
 
 @MainActor @Observable public final class SettingsForm {
     public var name = "My new run"
-    public var settings: Settings { didSet { if settings != oldValue { check() } } }
+    public var settings: Settings { didSet { if settings != oldValue { creationError = nil; check() } } }
     public private(set) var problems: [Problem] = []
     public private(set) var isChecking = false
+    public private(set) var isCreating = false
+    public private(set) var creationError: String?
     public let unknownOptions: [String]
     public let pickableItems: [String]
     public let levels: [Description.Level]
@@ -62,6 +64,18 @@ public struct Field: Identifiable, Sendable {
     }
 
     public func problems(in section: SectionID) -> [Problem] { problems.filter { $0.section == section.rawValue } }
+
+    /// Creates the game, or returns nil and sets `creationError`. A second press while creating does nothing.
+    public func create(in store: GameStore) async -> Game? {
+        guard canPlay, !isCreating else { return nil }
+        isCreating = true
+        creationError = nil
+        defer { isCreating = false }
+        do { return try await store.create(name: name, settings: settings) } catch {
+            creationError = error.localizedDescription
+            return nil
+        }
+    }
 
     // MARK: Checking
 
