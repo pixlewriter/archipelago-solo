@@ -6,6 +6,8 @@ import Foundation
     private let helper: Helper
     private let trash: (URL) throws -> Void
     private let files = FileManager.default
+    /// Games whose files were found damaged when last read.
+    private var damaged: Set<UUID> = []
 
     private struct Info: Codable { var name: String; let created: Date; var lastPlayed: Date? }
 
@@ -32,7 +34,7 @@ import Foundation
         return Game(id: id, name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
                     lastPlayed: info?.lastPlayed, folder: root.appending(path: id.uuidString),
                     gameFile: root.appending(path: id.uuidString).appending(path: gameFile?.lastPathComponent ?? "missing.zip"),
-                    isReadable: info != nil && gameFile != nil)
+                    isReadable: info != nil && gameFile != nil && !damaged.contains(id))
     }
 
     public func create(name: String, settings: Settings) async throws -> Game {
@@ -63,6 +65,26 @@ import Foundation
         try files.moveItem(at: draft, to: folder)
         guard let game = read(folder), game.isReadable else { throw SoloError("The new game couldn't be saved.") }
         return game
+    }
+
+    public func progress(of g: Game) async throws -> Progress {
+        do {
+            let p = try await helper.progress(of: g.gameFile)
+            damaged.remove(g.id)
+            return p
+        } catch let e as DamagedGame {
+            damaged.insert(g.id)
+            throw e
+        }
+    }
+
+    /// Call before starting the game server. The server treats a damaged save as a new game and
+    /// writes over it, so such a game must never start. Also backs up the progress so far.
+    public func prepare(_ g: Game) async throws {
+        _ = try await progress(of: g)
+        let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")
+        guard files.fileExists(atPath: save.path) else { return }
+        try Data(contentsOf: save).write(to: g.folder.appending(path: "Progress backup.apsave"), options: .atomic)
     }
 
     public func rename(_ g: Game, to name: String) throws { try update(g) { $0.name = Self.clean(name) } }

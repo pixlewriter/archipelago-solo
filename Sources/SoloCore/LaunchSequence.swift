@@ -117,12 +117,28 @@ public protocol Services: Sendable {
         parts[p] = .starting
         do {
             switch p {
-            case .peacock: try await services.startPeacock()
-            case .server: try await services.startServer(game.gameFile)
+            case .peacock:
+                // A new Peacock knows nothing about this game until the client sends it again.
+                if parts[.client] != .stopped {
+                    try await services.stopPart(.client)
+                    parts[.client] = .stopped
+                }
+                try await services.startPeacock()
+            case .server:
+                try await store.prepare(game)
+                try await services.startServer(game.gameFile)
             case .client: try await services.startClient()
             case .patcher:
                 if try await services.startPatcher() == .cancelled { parts[p] = .stopped; return false }
             case .hitman:
+                // Something may have closed while the password box was open.
+                for q in Part.allCases where q != .hitman {
+                    if await !services.isAlive(q) {
+                        parts[q] = .problem("This stopped before HITMAN could open. Try again.")
+                        parts[.hitman] = .stopped
+                        return false
+                    }
+                }
                 hitmanPolls = 0
                 try await services.openHitman()
                 return true  // poll() marks it as running once its window exists
@@ -139,11 +155,7 @@ public protocol Services: Sendable {
         guard phase == .playing, parts[p] != .running, parts[p] != .starting else { return }
         if !chainFinished || p == .hitman { await startMissingParts(); return }
         phase = .starting
-        if await start(p), p == .peacock {
-            // A restarted Peacock knows nothing about this game until the client sends it again.
-            try? await services.stopPart(.client)
-            _ = await start(.client)
-        }
+        if await start(p), p == .peacock { _ = await start(.client) }
         phase = .playing
     }
 

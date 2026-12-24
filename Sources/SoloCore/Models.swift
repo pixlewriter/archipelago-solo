@@ -98,6 +98,12 @@ public struct Game: Identifiable, Equatable, Sendable {
 }
 
 /// An error whose text is written for the person using the app.
+/// The game's own files can't be read. Starting it would replace its progress with an empty game.
+public struct DamagedGame: LocalizedError, Equatable, Sendable {
+    public init() {}
+    public var errorDescription: String? { "This game's files can't be read, so it wasn't started. They haven't been changed." }
+}
+
 public struct SoloError: LocalizedError, Equatable, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }

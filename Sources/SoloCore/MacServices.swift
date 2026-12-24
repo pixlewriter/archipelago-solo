@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Every path, port and time limit, so tests can use stand-ins.
@@ -22,6 +23,7 @@ public struct MacConfig: Sendable {
     public var dataSettle = 2.0
     /// The client collects new checks from Peacock every 3 seconds.
     public var checkSettle = 4.0
+    public var ps = "/bin/ps"
     public var exitLimit = 15.0, stopLimit = 10.0
 
     public static func live(resources: URL) -> MacConfig {
@@ -167,7 +169,11 @@ public actor MacServices: Services {
 
     func processID(_ p: Part) -> Int32? { running[p]?.processIdentifier }
 
-    public func hitmanIsRunning() async -> Bool { Self.processes().contains { $0.path.hasSuffix(config.hitmanSuffix) } }
+    /// If the list of programs can't be read, assume HITMAN is open: that's the answer that protects progress.
+    public func hitmanIsRunning() async -> Bool {
+        let all = Self.processes(ps: config.ps)
+        return all.isEmpty || all.contains { $0.path.hasSuffix(config.hitmanSuffix) }
+    }
 
     private func patcherRuns() -> Bool { Self.processes().contains { $0.path == config.patcher.path || $0.command.contains(config.patcher.path + " --") } }
 
@@ -232,41 +238,56 @@ public actor MacServices: Services {
 
     public func leftovers() async -> [Leftover] {
         let ours = Set(running.values.filter(\.isRunning).map(\.processIdentifier))
-        return Self.processes().compactMap { x in
+        return Self.processes(ps: config.ps).compactMap { x in
             guard !ours.contains(x.pid), let part = Self.leftoverPart(command: x.command, port: config.port) else { return nil }
+            // Other programs also have a Launcher.py. Ours always runs in the Archipelago folder.
+            if part == .client, Self.folder(of: x.pid)?.path != config.serverFolder.resolvingSymlinksInPath().path { return nil }
             return Leftover(part: part, pid: x.pid, canStop: x.uid == getuid())
         }
     }
 
     public func stop(_ l: [Leftover]) async throws {
+        // Look again: some may have closed since, and their numbers may belong to other programs now.
+        let now = await leftovers()
         // The client goes first, so its last checks reach the server.
-        for x in l.sorted(by: { ($0.part == .client ? 0 : 1) < ($1.part == .client ? 0 : 1) }) {
+        for x in l.filter(now.contains).sorted(by: { ($0.part == .client ? 0 : 1) < ($1.part == .client ? 0 : 1) }) {
             kill(x.pid, SIGTERM)
-            guard await wait(config.exitLimit + config.stopLimit, until: { kill(x.pid, 0) != 0 }) else {
+            guard await wait(config.exitLimit + config.stopLimit, until: { await !self.leftovers().contains(x) }) else {
                 throw SoloError("Part of another game wouldn't stop. Close its window, then try again.")
             }
         }
     }
 
-    /// Only the exact programs this app would start, so nothing else is ever stopped.
+    /// Programs this app or the old launchers would start. leftovers() also checks a client's folder.
     static func leftoverPart(command c: String, port: Int) -> Part? {
         let python = #"^\S*[Pp]ython[\d.]*( -\S+)* (\S*/)?"#
         func has(_ pattern: String) -> Bool { c.range(of: pattern, options: .regularExpression) != nil }
         if has(python + #"MultiServer\.py( |$)"#) {
             return !c.contains("--port") || has(#"--port[ =]\#(port)( |$)"#) ? .server : nil
         }
-        if has(python + #"Launcher\.py( |$)"#) { return .client }
+        // The old launcher's own window, the HITMAN client, or a client window the launcher opened.
+        if has(python + #"Launcher\.py( HITMAN World of Assassination Client.*)?$"#) { return .client }
+        if has(#"^\S*[Pp]ython[\d.]*( -\S+)* from multiprocessing\.spawn import spawn_main"#) { return .client }
         if has(#"^\S*node( -\S+)* (\S*/)?chunk0\.js( |$)"#) { return .peacock }
         if has(#"^(sudo )?\S*/PeacockPatcher( |$)"#) { return .patcher }
         return nil
     }
 
+    /// The folder a program is working in, or nil if it isn't ours to ask about.
+    static func folder(of pid: Int32) -> URL? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        let path = withUnsafeBytes(of: &info.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return path.isEmpty ? nil : URL(filePath: path).resolvingSymlinksInPath()
+    }
+
     struct Running: Sendable { let pid: Int32; let uid: uid_t; let path, command: String }
 
-    static func processes() -> [Running] {
-        func ps(_ field: String) -> [Int32: (uid_t, String)] {
+    static func processes(ps: String = "/bin/ps") -> [Running] {
+        func list(_ field: String) -> [Int32: (uid_t, String)] {
             let p = Process(), out = Pipe()
-            p.executableURL = URL(filePath: "/bin/ps")
+            p.executableURL = URL(filePath: ps)
             p.arguments = ["-axww", "-o", "pid=,uid=,\(field)="]
             p.standardOutput = out
             guard (try? p.run()) != nil else { return [:] }
@@ -281,8 +302,9 @@ public actor MacServices: Services {
             }
             return found
         }
-        let paths = ps("comm")
-        return ps("command").map { Running(pid: $0, uid: $1.0, path: paths[$0]?.1 ?? "", command: $1.1) }
+        let paths = list("comm")
+        guard !paths.isEmpty else { return [] }
+        return list("command").map { Running(pid: $0, uid: $1.0, path: paths[$0]?.1 ?? "", command: $1.1) }
     }
 
     // MARK: Running programs

@@ -44,7 +44,7 @@ public actor HelperClient: Helper {
     }
 
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }
-    private struct Status: Decodable { let id: Int?; let ok: Bool; let error: String? }
+    private struct Status: Decodable { let id: Int?; let ok: Bool; let error: String?; let damaged: Bool? }
     private struct Reply<R: Decodable>: Decodable { let result: R }
 
     private func ask<A: Encodable, R: Decodable>(_ cmd: String, _ args: A) async throws -> R {
@@ -59,6 +59,7 @@ public actor HelperClient: Helper {
             }
         }
         let status = try JSONDecoder().decode(Status.self, from: data)
+        if status.damaged == true { throw DamagedGame() }
         guard status.ok else { throw SoloError(status.error ?? "Something went wrong.") }
         return try JSONDecoder().decode(Reply<R>.self, from: data).result
     }
@@ -70,6 +71,7 @@ public actor HelperClient: Helper {
         let p = Process(), stdin = Pipe(), stdout = Pipe()
         p.executableURL = python
         p.arguments = ["-W", "ignore", script.path]
+        p.environment = MacServices.cleanEnvironment(ProcessInfo.processInfo.environment)
         p.standardInput = stdin
         p.standardOutput = stdout
         if let log {

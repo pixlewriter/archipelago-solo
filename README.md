@@ -15,8 +15,10 @@ Commands:
     scripts/demo-pictures.sh     pictures of every screen, using sample data
     scripts/build.sh             builds the app into build/
 
-Two rules that protect progress:
+Three rules that protect progress:
 
 1. The client must connect before HITMAN opens. Peacock keeps finished checks in one
    profile for all games and swaps them only when HITMAN logs in.
-2. Never request Peacock's `/_wf/archipelago/checks`. Reading it empties it.
+2. Never start the server on a save that can't be read: it would replace it with an empty
+   game. `GameStore.prepare` checks this and keeps `Progress backup.apsave` in the game's folder.
+3. Never request Peacock's `/_wf/archipelago/checks`. Reading it empties it.

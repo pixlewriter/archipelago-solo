@@ -24,7 +24,7 @@ struct HelperClientTests {
     }
 
     @Test func reportsHelperErrors() async throws {
-        await #expect(throws: SoloError.self) { try await realHelper().progress(of: URL(filePath: "/nowhere/AP_1.zip")) }
+        await #expect(throws: DamagedGame.self) { try await realHelper().progress(of: URL(filePath: "/nowhere/AP_1.zip")) }
     }
 
     @Test func helperRecoversAfterCrash() async throws {
@@ -41,5 +41,19 @@ struct HelperClientTests {
         while await helper.processID == nil { try await Task.sleep(for: .milliseconds(5)) }
         kill(try #require(await helper.processID), SIGKILL)
         await #expect(throws: SoloError.self) { _ = try await answer.value }
+    }
+
+    @Test func steamsSettingsDontReachTheHelper() async throws {
+        setenv("SOLO_FROM_STEAM", "1", 1)
+        defer { unsetenv("SOLO_FROM_STEAM") }
+        let script = try temporaryFolder().appending(path: "h.py")
+        try """
+        import json, os, sys
+        for line in sys.stdin:
+            print(json.dumps({"id": json.loads(line)["id"], "ok": True,
+                              "result": {"problems": [{"section": "missions", "message": os.environ.get("SOLO_FROM_STEAM", "clean")}]}}), flush=True)
+        """.write(to: script, atomically: true, encoding: .utf8)
+        let h = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"), script: script)
+        #expect(try await h.validate([:]).map(\.message) == ["clean"])
     }
 }

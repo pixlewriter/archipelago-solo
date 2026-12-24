@@ -56,9 +56,8 @@ import SoloCore
     func refresh() async {
         await importOldRun()
         games = store.games()
-        for g in games where g.isReadable {
-            if let p = try? await helper.progress(of: g.gameFile) { progress[g.id] = p }
-        }
+        for g in games { progress[g.id] = try? await store.progress(of: g) }
+        games = store.games()  // some may have turned out to be damaged
     }
 
     private func importOldRun() async {

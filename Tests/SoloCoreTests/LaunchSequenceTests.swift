@@ -12,6 +12,7 @@ actor FakeServices: Services {
     var holdClient = false
     var held: CheckedContinuation<Void, Never>?
     var hitmanAppears = true
+    var diesDuringPassword: Part?
 
     func set(_ change: @Sendable (isolated FakeServices) -> Void) { change(self) }
     func releaseClient() { held?.resume(); held = nil }
@@ -37,6 +38,7 @@ actor FakeServices: Services {
     func startPatcher() async throws -> PatcherResult {
         if patcherResult == .cancelled { calls.append("patcher"); return .cancelled }
         try start(.patcher)
+        if let p = diesDuringPassword { alive.remove(p) }
         return .started
     }
     func openHitman() async throws {
@@ -58,10 +60,11 @@ actor FakeServices: Services {
     let services = FakeServices()
     let store: GameStore
     let sequence: LaunchSequence
+    let helper = FakeHelper()
 
     init() throws {
         let base = try temporaryFolder()
-        store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "S"), helper: FakeHelper())
+        store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "S"), helper: helper)
         sequence = LaunchSequence(services: services, store: store)
     }
     func game(_ name: String = "g") async throws -> Game { try await store.create(name: name, settings: [:]) }
@@ -178,7 +181,61 @@ actor FakeServices: Services {
         await services.set { $0.alive.remove(.peacock) }
         await sequence.poll()
         await sequence.retry(.peacock)
-        #expect(await services.calls == ["peacock", "stop client", "client"])
+        #expect(await services.calls == ["stop client", "peacock", "client"])
+    }
+
+    @Test func peacockDyingBehindThePasswordBoxSendsTheGameAgain() async throws {
+        await services.set { $0.patcherResult = .cancelled }
+        try await sequence.play(game())
+        await services.set { $0.alive.remove(.peacock); $0.patcherResult = .started; $0.calls = [] }
+        await sequence.poll()
+        await sequence.retry(.peacock)
+        #expect(await services.calls == ["stop client", "peacock", "client", "patcher", "hitman"])
+    }
+
+    @Test func reopeningHitmanAfterPeacockDiedSendsTheGameAgain() async throws {
+        await services.set { $0.hitmanAppears = false }
+        try await sequence.play(game())
+        for _ in 0..<47 { await sequence.poll() }
+        await services.set { $0.alive.remove(.peacock); $0.calls = [] }
+        await sequence.poll()
+        await sequence.retry(.hitman)
+        #expect(await services.calls == ["stop client", "peacock", "client", "hitman"])
+    }
+
+    @Test func hitmanStaysClosedIfAPartDiedDuringThePasswordBox() async throws {
+        await services.set { $0.diesDuringPassword = .peacock }
+        try await sequence.play(game())
+        #expect(await !services.calls.contains("hitman"))
+        #expect(sequence.parts[.peacock] == .problem("This stopped before HITMAN could open. Try again."))
+        #expect(sequence.parts[.hitman] == .stopped)
+        await services.set { $0.diesDuringPassword = nil; $0.calls = [] }
+        await sequence.retry(.peacock)
+        #expect(await services.calls == ["stop client", "peacock", "client", "hitman"])
+    }
+
+    @Test func damagedGameNeverReachesTheServer() async throws {
+        let g = try await game()
+        await helper.setDamaged(true)
+        await sequence.play(g)
+        #expect(await services.calls == ["peacock"])
+        #expect(sequence.parts[.server] == .problem(DamagedGame().localizedDescription))
+    }
+
+    @Test func startingKeepsABackupOfTheSave() async throws {
+        let g = try await game()
+        let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")
+        let backup = g.folder.appending(path: "Progress backup.apsave")
+        for text in ["one", "two"] {
+            try Data(text.utf8).write(to: save)
+            await sequence.play(g)
+            #expect((try? String(contentsOf: backup, encoding: .utf8)) == text)
+            await sequence.poll()
+            await services.set { $0.hitmanOpen = false }
+            await sequence.poll()
+            #expect(await sequence.saveAndStop() == .stopped)
+        }
+        #expect(contents(g.folder).filter { $0.hasSuffix(".zip") }.count == 1)
     }
 
     @Test func playTwiceRunsOnce() async throws {

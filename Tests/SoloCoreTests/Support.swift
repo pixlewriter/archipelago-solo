@@ -22,6 +22,10 @@ func contents(_ url: URL) -> [String] {
 actor FakeHelper: Helper {
     var fails = false
     var generated = 0
+    var damaged = false
+    var stopped = false
+    func setDamaged(_ v: Bool) { damaged = v }
+    func setStopped(_ v: Bool) { stopped = v }
     func setFails(_ v: Bool) { fails = v }
     func describe() async throws -> Description { Description(options: [:], levels: [], items: [], defaults: [:]) }
     func validate(_ s: Settings) async throws -> [Problem] { [] }
@@ -33,6 +37,8 @@ actor FakeHelper: Helper {
         return file
     }
     func progress(of gameFile: URL) async throws -> SoloCore.Progress {
-        .init(goalMode: "number_of_completions", done: 0, needed: 10, complete: false, difficulty: "professional", checks: 0)
+        if damaged { throw DamagedGame() }
+        if stopped { throw SoloError("The settings helper stopped. Try again.") }
+        return .init(goalMode: "number_of_completions", done: 0, needed: 10, complete: false, difficulty: "professional", checks: 0)
     }
 }

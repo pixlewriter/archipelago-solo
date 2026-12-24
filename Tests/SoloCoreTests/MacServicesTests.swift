@@ -123,11 +123,60 @@ private struct Stage {
         #expect(part("python MultiServer.py --port 40000 /a/AP_1.zip") == nil)
         #expect(part("/x/bin/node --enable-source-maps --harmony chunk0.js --hmr") == .peacock)
         #expect(part("./venv/bin/python Launcher.py HITMAN World of Assassination Client -- --connect localhost:38281") == .client)
+        #expect(part("./venv/bin/python Launcher.py") == .client)
+        #expect(part("./venv/bin/python Launcher.py Minecraft Client") == nil)
+        #expect(part("/x/Python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=5, pipe_handle=7) --multiprocessing-fork") == .client)
+        #expect(part("/x/Python -c from multiprocessing.resource_tracker import main;main(4)") == nil)
         #expect(part("sudo /p/PeacockPatcher --disable-dynamic-resources") == .patcher)
         #expect(part("/p/PeacockPatcher --disable-dynamic-resources") == .patcher)
         #expect(part("vim MultiServer.py") == nil)
         #expect(part("grep chunk0.js") == nil)
         #expect(part("/bin/zsh -c cd ~/Archipelago && python MultiServer.py") == nil)
+    }
+
+    /// The old Archipelago launcher opens each client window as a separate process.
+    @Test func clientWindowsFromTheOldLauncherAreStoppedToo() async throws {
+        let stage = try Stage(), other = try Stage()
+        let body = """
+        import multiprocessing as m, time
+        def window(): time.sleep(60)
+        if __name__ == "__main__":
+            m.set_start_method("spawn"); m.Process(target=window).start(); time.sleep(60)
+        """
+        func launch(_ s: Stage) throws -> Process {
+            _ = try s.script("Launcher.py", body)
+            let p = Process()
+            p.executableURL = URL(filePath: python); p.arguments = ["Launcher.py"]; p.currentDirectoryURL = s.dir
+            try p.run()
+            return p
+        }
+        let mine = try launch(stage), unrelated = try launch(other)
+        defer { mine.terminate(); unrelated.terminate() }
+        let s = MacServices(config: stage.config)
+        #expect(await eventually { await s.leftovers().filter { $0.part == .client }.count == 2 })
+        let found = await s.leftovers().filter { $0.part == .client }
+        #expect(found.contains { $0.pid == mine.processIdentifier })
+        #expect(!found.contains { $0.pid == unrelated.processIdentifier })
+        try await s.stop(found)
+        #expect(await eventually { found.allSatisfy { !alive($0.pid) } })
+        #expect(unrelated.isRunning)
+        for x in await MacServices(config: other.config).leftovers() where x.part == .client { kill(x.pid, SIGTERM) }
+    }
+
+    @Test func aReusedProcessNumberIsLeftAlone() async throws {
+        let stage = try Stage(), p = Process()
+        p.executableURL = URL(filePath: "/bin/sleep"); p.arguments = ["30"]
+        try p.run()
+        defer { p.terminate() }
+        try await MacServices(config: stage.config).stop([Leftover(part: .server, pid: p.processIdentifier, canStop: true)])
+        #expect(p.isRunning)
+    }
+
+    @Test func hitmanCountsAsOpenWhenThatCantBeChecked() async throws {
+        var stage = try Stage()
+        #expect(await !MacServices(config: stage.config).hitmanIsRunning() || MacServices.processes().contains { $0.path.hasSuffix(stage.config.hitmanSuffix) })
+        stage.config.ps = "/usr/bin/false"
+        #expect(await MacServices(config: stage.config).hitmanIsRunning())
     }
 
     @Test func peacockTimeoutExplains() async throws {

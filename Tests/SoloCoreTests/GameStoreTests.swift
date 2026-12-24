@@ -45,6 +45,37 @@ import Testing
         #expect(contents(root).isEmpty)
     }
 
+    @Test func damagedSaveIsShownAsUnreadable() async throws {
+        let g = try await store.create(name: "hurt", settings: [:])
+        await helper.setDamaged(true)
+        await #expect(throws: DamagedGame()) { _ = try await store.progress(of: g) }
+        #expect(store.games().map(\.isReadable) == [false])
+        #expect(store.games().first?.name == "hurt")
+        await helper.setDamaged(false)
+        _ = try await store.progress(of: g)
+        #expect(store.games().map(\.isReadable) == [true])
+    }
+
+    @Test func stoppedHelperDoesNotMarkGamesDamaged() async throws {
+        let g = try await store.create(name: "fine", settings: [:])
+        await helper.setStopped(true)
+        await #expect(throws: SoloError.self) { _ = try await store.progress(of: g) }
+        #expect(store.games().map(\.isReadable) == [true])
+    }
+
+    @Test func realTruncatedSaveAndZipAreDamaged() async throws {
+        let helper = realHelper()
+        let real = GameStore(root: root, support: support, helper: helper)
+        let g = try await real.create(name: "real", settings: helper.describe().defaults)
+        #expect(try await real.progress(of: g).done == 0)
+        let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")
+        try Data([0x78, 0x9c, 1, 2, 3]).write(to: save)
+        await #expect(throws: DamagedGame()) { _ = try await real.progress(of: g) }
+        try FileManager.default.removeItem(at: save)
+        try Data("not a zip".utf8).write(to: g.gameFile)
+        await #expect(throws: DamagedGame()) { _ = try await real.progress(of: g) }
+    }
+
     @Test func awkwardNames() async throws {
         let long = String(repeating: "n", count: 300)
         for name in ["a/b", "🎯", long, "same", "same"] { _ = try await store.create(name: name, settings: [:]) }

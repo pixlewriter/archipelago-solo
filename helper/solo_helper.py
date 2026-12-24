@@ -195,11 +195,16 @@ def generate(args):
     return {"file": str(target), "seed": target.stem.removeprefix("AP_")}
 
 
+class DamagedGame(ValueError):
+    """The game's own files can't be read, as opposed to any other problem."""
+
+
 def progress(args):
     load()
     from NetUtils import ClientStatus
     from Utils import restricted_loads
     game = Path(args["game_file"])
+    piece = contract_piece_id()
     try:
         with zipfile.ZipFile(game) as z:
             data = z.read(next(n for n in z.namelist() if n.endswith(".archipelago")))
@@ -211,12 +216,11 @@ def progress(args):
         save_file = game.with_suffix(".apsave")
         if save_file.exists():
             save = restricted_loads(zlib.decompress(save_file.read_bytes()))
-            piece = contract_piece_id()
             pieces = sum(1 for i in save["received_items"].get((0, 1, True), []) if i.item == piece)
             checks = len(save["location_checks"].get((0, 1), ()))
             complete = save["client_game_state"].get((0, 1)) == ClientStatus.CLIENT_GOAL
     except Exception as e:
-        raise ValueError(f"This game's files couldn't be read ({type(e).__name__}).") from e
+        raise DamagedGame(f"This game's files couldn't be read ({type(e).__name__}).") from e
     done = int(complete) if mode == "level_completion" else min(pieces, needed)
     return {"goal_mode": mode, "done": done, "needed": needed, "complete": complete,
             "difficulty": DIFFICULTIES.get(slot.get("difficulty"), "professional"), "checks": checks}
@@ -274,7 +278,8 @@ def main():
                 raise ValueError(f"Unknown request: {request['cmd']}")
             reply = {"id": request_id, "ok": True, "result": command(request.get("args") or {})}
         except Exception as e:
-            reply = {"id": request_id, "ok": False, "error": str(e) or type(e).__name__}
+            reply = {"id": request_id, "ok": False, "error": str(e) or type(e).__name__,
+                     "damaged": isinstance(e, DamagedGame)}
         replies.write(json.dumps(reply) + "\n")
 
 
