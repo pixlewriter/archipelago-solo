@@ -36,6 +36,9 @@ class Describe(unittest.TestCase):
         self.assertEqual(len(r["levels"]), 22)
         self.assertGreater(len(r["items"]), 500)
 
+    def test_choices_leave_out_aliases(self):
+        self.assertEqual(h.describe({})["options"]["item_packages"]["choices"], ["off", "in_inventory", "in_itempool"])
+
     def test_app_keys_are_described_instead_of_the_mod_lists(self):
         o = h.describe({})["options"]
         for key in ("missions", "starting_location", "completion_checks", "rating_checks"):

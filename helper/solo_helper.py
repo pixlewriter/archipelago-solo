@@ -58,7 +58,8 @@ def describe_option(t):
     if issubclass(t, Toggle):
         out |= kind_of("toggle", bool(t.default))
     elif issubclass(t, Choice):
-        out |= kind_of("choice", t.name_lookup[t.default]) | {"choices": list(t.options)}
+        out |= kind_of("choice", t.name_lookup[t.default]) | {
+            "choices": [k for k, v in t.options.items() if t.name_lookup.get(v) == k]}
     elif issubclass(t, Range):
         out |= {"kind": "range", "min": t.range_start, "max": t.range_end}
     elif issubclass(t, OptionCounter):
