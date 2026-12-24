@@ -1,0 +1,45 @@
+import Foundation
+import Testing
+@testable import SoloCore
+
+struct HelperClientTests {
+    @Test func talksToTheRealHelper() async throws {
+        let helper = realHelper()
+        let d = try await helper.describe()
+        #expect(d.levels.count == 22)
+        #expect(d.defaults["goal_amount"] == .int(10))
+        #expect(d.defaults["random_targets"] == .bool(true))
+        #expect(try await helper.validate(d.defaults).isEmpty)
+        #expect(try await helper.validate(d.defaults.merging(["goal_amount": .int(21)]) { $1 })
+            == [Problem(section: "Goal", message: "You need 21 missions to win, but only 20 are included.")])
+    }
+
+    @Test func createsAGameAndReadsItsSpoilerLog() async throws {
+        let helper = realHelper()
+        let base = try temporaryFolder()
+        let store = await GameStore(root: base.appending(path: "Games"), support: base.appending(path: "S"), helper: helper)
+        let g = try await store.create(name: "Real", settings: helper.describe().defaults)
+        #expect(try await helper.progress(of: g.gameFile).needed == 10)
+        #expect(try await store.spoilerLog(for: g).contains("Goal Amount:                     10"))
+    }
+
+    @Test func reportsHelperErrors() async throws {
+        await #expect(throws: SoloError.self) { try await realHelper().progress(of: URL(filePath: "/nowhere/AP_1.zip")) }
+    }
+
+    @Test func helperRecoversAfterCrash() async throws {
+        let helper = realHelper()
+        let defaults = try await helper.describe().defaults
+        kill(try #require(await helper.processID), SIGKILL)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await helper.validate(defaults).isEmpty)
+    }
+
+    @Test func requestInFlightFailsWhenHelperDies() async throws {
+        let helper = realHelper()
+        let answer = Task { try await helper.describe() }
+        while await helper.processID == nil { try await Task.sleep(for: .milliseconds(5)) }
+        kill(try #require(await helper.processID), SIGKILL)
+        await #expect(throws: SoloError.self) { _ = try await answer.value }
+    }
+}

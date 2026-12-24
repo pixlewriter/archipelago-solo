@@ -1,0 +1,140 @@
+import Foundation
+
+/// Every game has its own folder, named by an ID that never changes.
+@MainActor public final class GameStore {
+    private let root, support: URL
+    private let helper: Helper
+    private let trash: (URL) throws -> Void
+    private let files = FileManager.default
+
+    private struct Info: Codable { var name: String; let created: Date; var lastPlayed: Date? }
+
+    public init(root: URL, support: URL, helper: Helper,
+                trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
+        self.root = root; self.support = support; self.helper = helper; self.trash = trash
+        try? files.createDirectory(at: root, withIntermediateDirectories: true)
+        try? files.createDirectory(at: support, withIntermediateDirectories: true)
+    }
+
+    /// Most recently played first. Damaged games come last.
+    public func games() -> [Game] {
+        let folders = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return folders.compactMap(read).sorted {
+            $0.isReadable != $1.isReadable ? $0.isReadable
+                : ($0.lastPlayed ?? $0.created) > ($1.lastPlayed ?? $1.created)
+        }
+    }
+
+    private func read(_ folder: URL) -> Game? {
+        guard let id = UUID(uuidString: folder.lastPathComponent) else { return nil }
+        let info = try? JSONDecoder().decode(Info.self, from: Data(contentsOf: infoFile(folder)))
+        let gameFile = Self.newestGame(in: folder)
+        return Game(id: id, name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
+                    lastPlayed: info?.lastPlayed, folder: root.appending(path: id.uuidString),
+                    gameFile: root.appending(path: id.uuidString).appending(path: gameFile?.lastPathComponent ?? "missing.zip"),
+                    isReadable: info != nil && gameFile != nil)
+    }
+
+    public func create(name: String, settings: Settings) async throws -> Game {
+        let game = try await build(name: name, lastPlayed: nil) { folder in
+            _ = try await self.helper.generate(settings, into: folder)
+            try JSONEncoder().encode(settings).write(to: folder.appending(path: "settings.json"))
+        }
+        lastSettings = settings
+        return game
+    }
+
+    /// Fills a hidden folder first, then moves it into place, so a half-made game is never listed.
+    private func build(name: String, lastPlayed: Date?, fill: (URL) async throws -> Void) async throws -> Game {
+        let draft = root.appending(path: ".creating-\(UUID().uuidString)")
+        try files.createDirectory(at: draft, withIntermediateDirectories: true)
+        do {
+            try await fill(draft)
+            return try finish(draft, name: name, lastPlayed: lastPlayed)
+        } catch {
+            try? files.removeItem(at: draft)
+            throw error
+        }
+    }
+
+    private func finish(_ draft: URL, name: String, lastPlayed: Date?) throws -> Game {
+        try write(Info(name: Self.clean(name), created: .now, lastPlayed: lastPlayed), to: draft)
+        let folder = root.appending(path: UUID().uuidString)
+        try files.moveItem(at: draft, to: folder)
+        guard let game = read(folder), game.isReadable else { throw SoloError("The new game couldn't be saved.") }
+        return game
+    }
+
+    public func rename(_ g: Game, to name: String) throws { try update(g) { $0.name = Self.clean(name) } }
+    public func markPlayed(_ g: Game) throws { try update(g) { $0.lastPlayed = .now } }
+    public func delete(_ g: Game) throws { try trash(g.folder) }
+
+    /// Copies the newest game from the old launcher's folder, once. The originals stay.
+    public func importExisting(from old: URL, serverRunning: Bool) throws -> Game? {
+        let marker = support.appending(path: "imported")
+        guard !serverRunning, !files.fileExists(atPath: marker.path), let zip = Self.newestGame(in: old) else { return nil }
+        let draft = root.appending(path: ".creating-\(UUID().uuidString)")
+        try files.createDirectory(at: draft, withIntermediateDirectories: true)
+        do {
+            try files.copyItem(at: zip, to: draft.appending(path: zip.lastPathComponent))
+            let save = zip.deletingPathExtension().appendingPathExtension("apsave")
+            var played: Date?
+            if files.fileExists(atPath: save.path) {
+                try files.copyItem(at: save, to: draft.appending(path: save.lastPathComponent))
+                played = Self.modified(save)
+            }
+            let game = try finish(draft, name: "Freelancer-style", lastPlayed: played)
+            try Data().write(to: marker)
+            return game
+        } catch {
+            try? files.removeItem(at: draft)
+            throw error
+        }
+    }
+
+    public func spoilerLog(for g: Game) throws -> String {
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(filePath: "/usr/bin/unzip")
+        p.arguments = ["-p", g.gameFile.path, "*Spoiler.txt"]
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0, !data.isEmpty else { throw SoloError("This game has no spoiler log.") }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    public var lastSettings: Settings? {
+        get { try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: support.appending(path: "last-settings.json"))) }
+        set {
+            guard let newValue, let data = try? JSONEncoder().encode(newValue) else { return }
+            try? data.write(to: support.appending(path: "last-settings.json"), options: .atomic)
+        }
+    }
+
+    // MARK: Files
+
+    private func infoFile(_ folder: URL) -> URL { folder.appending(path: "game.json") }
+    private func write(_ info: Info, to folder: URL) throws {
+        try JSONEncoder().encode(info).write(to: infoFile(folder), options: .atomic)
+    }
+    private func update(_ g: Game, _ change: (inout Info) -> Void) throws {
+        var info = try JSONDecoder().decode(Info.self, from: Data(contentsOf: infoFile(g.folder)))
+        change(&info)
+        try write(info, to: g.folder)
+    }
+
+    private static func clean(_ name: String) -> String {
+        let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "My new run" : t
+    }
+    private static func modified(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+    }
+    private static func newestGame(in folder: URL) -> URL? {
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return all.filter { $0.lastPathComponent.hasPrefix("AP_") && $0.pathExtension == "zip" }
+            .max { modified($0) < modified($1) }
+    }
+}
