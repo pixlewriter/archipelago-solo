@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for the app in one test: it starts a program, then is killed. -->
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>ArchipelagoSolo.TestStarter</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
+</Project>

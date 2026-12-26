@@ -1,0 +1,40 @@
+name: Windows
+on:
+  push:
+    branches: [windows-app]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, helper]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-dotnet@v5
+        if: matrix.part == 'app'
+        with:
+          dotnet-version: 10.0.x
+      - name: Get Archipelago
+        shell: pwsh
+        run: |
+          git clone --quiet --depth 1 --branch 0.6.8 https://github.com/ArchipelagoMW/Archipelago "$HOME\Archipelago"
+          cd "$HOME\Archipelago"
+          python -m venv venv
+          venv\Scripts\python ModuleUpdate.py --yes
+      - name: Test the app
+        if: matrix.part == 'app'
+        run: dotnet test windows --logger "console;verbosity=normal"
+      - name: Test the helper
+        if: matrix.part == 'helper'
+        shell: pwsh
+        run: |
+          cd helper
+          & "$HOME\Archipelago\venv\Scripts\python" -W ignore -m unittest -v test_generic.Shapez test_generic.Terraria test_generic.Stardew
