@@ -3,7 +3,7 @@ import Foundation
 /// Where runs, logs and remembered settings are kept.
 public struct AppStorage: Sendable {
     public let runs, support: URL
-    /// False for any copy of the app that isn't the installed one. Those use separate test runs.
+    /// False for a copy that was just built. Those use separate test runs.
     public let isReal: Bool
     /// Where the HITMAN-only app kept its runs, and the launcher before it. Nil for test copies, which never move anything.
     public let old: Old?
@@ -11,7 +11,8 @@ public struct AppStorage: Sendable {
 
     public static func of(app: URL, home: URL) -> AppStorage {
         let folder = home.appending(path: "HITMAN-Archipelago")
-        if app.standardizedFileURL.path == folder.appending(path: "Archipelago.app").path {
+        let path = app.standardizedFileURL
+        if path.pathExtension == "app", path.deletingLastPathComponent().lastPathComponent != "build" {
             return AppStorage(runs: folder.appending(path: "Archipelago Games"),
                               support: home.appending(path: "Library/Application Support/Archipelago"), isReal: true,
                               old: Old(games: folder.appending(path: "Games"),

@@ -25,18 +25,24 @@ import Testing
         #expect(GameStore.grouped([]).isEmpty)
     }
 
-    /// Until it is installed, the app must never touch the real runs.
-    @Test func onlyTheInstalledAppUsesTheRealRuns() {
-        let home = URL(filePath: "/Users/x"), folder = "/Users/x/HITMAN-Archipelago"
-        let real = AppStorage.of(app: URL(filePath: "\(folder)/Archipelago.app"), home: home)
-        #expect(real.runs.path == "\(folder)/Archipelago Games")
-        #expect(real.support.path == "/Users/x/Library/Application Support/Archipelago")
-        #expect(real.isReal)
-        for app in ["\(folder)/Solo App/build/Archipelago.app", "\(folder)/Old launcher backup/Archipelago.app", "/tmp/Archipelago.app"] {
+    /// A copy that was only built must never touch the real runs.
+    @Test func aDownloadedAppUsesRealRunsWhereverItIs() {
+        let home = URL(filePath: "/Users/someone")
+        let folder = "/Users/someone/HITMAN-Archipelago"
+        for app in ["\(folder)/Archipelago.app", "/Applications/Archipelago.app", "/Users/someone/Downloads/Archipelago.app",
+                    "/private/var/folders/ab/T/AppTranslocation/1234/d/Archipelago.app"] {
+            let real = AppStorage.of(app: URL(filePath: app), home: home)
+            #expect(real.isReal)
+            #expect(real.runs.path == "\(folder)/Archipelago Games")
+            #expect(real.support.path == "/Users/someone/Library/Application Support/Archipelago")
+        }
+        // A copy that was just built, or one started without being an app at all.
+        for app in ["\(folder)/Solo App/build/Archipelago.app", "/Users/someone/archipelago-solo/build/Archipelago.app",
+                    "/Users/someone/archipelago-solo/.build/out/Products/Debug"] {
             let test = AppStorage.of(app: URL(filePath: app), home: home)
+            #expect(!test.isReal)
             #expect(test.runs.path == "\(folder)/Solo App/build/test-runs/Archipelago Games")
             #expect(test.support.path == "\(folder)/Solo App/build/test-runs/Support")
-            #expect(!test.isReal)
         }
     }
 }

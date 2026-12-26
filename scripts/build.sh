@@ -1,12 +1,15 @@
 #!/bin/zsh
-# Builds "build/Archipelago.app". Usage: scripts/build.sh [icon.icns]
+# Builds "build/Archipelago.app" and a zip of it to share. Usage: scripts/build.sh [icon.icns]
 set -e
 cd "${0:h}/.."
 icon="${1:-scripts/AppIcon.icns}"
 app="build/Archipelago.app"
-swift build -c release >build/release.log 2>&1 || { grep error: build/release.log; exit 1; }
+# Without these, the app would contain the paths of this folder and so its owner's user name.
+flags=(-c release -Xswiftc -gnone -Xswiftc -file-prefix-map -Xswiftc "$PWD=.")
+swift build $flags >build/release.log 2>&1 || { grep error: build/release.log; exit 1; }
 new="build/.new.app"; mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/SoloApp" "$new/Contents/MacOS/Archipelago"
+cp "$(swift build $flags --show-bin-path)/SoloApp" "$new/Contents/MacOS/Archipelago"
+strip -S -x "$new/Contents/MacOS/Archipelago"
 cp scripts/patcher-wrapper.sh "$new/Contents/Resources/"
 mkdir -p "$new/Contents/Resources/games"
 cp helper/solo_helper.py helper/generic.py "$new/Contents/Resources/"
@@ -22,15 +25,18 @@ cat > "$new/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Archipelago</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
+if grep -rqF "$HOME" "$new"; then echo "The app contains your home folder's path."; exit 1; fi
 codesign --force --sign - "$new"
 codesign --verify --strict "$new"
 if [ -d "$app" ]; then mv "$app" "build/.old-$(date +%s).app"; fi
 mv "$new" "$app"
+rm -f build/Archipelago-Solo-Mac.zip
+ditto -c -k --norsrc --keepParent "$app" build/Archipelago-Solo-Mac.zip
 echo "Built $PWD/$app"

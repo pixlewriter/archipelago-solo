@@ -12,9 +12,12 @@ Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria an
 |---|---|
 | ![Settings](docs/images/settings.png) | ![Playing](docs/images/playing.png) |
 
+![The spoiler log](docs/images/spoiler.png)
+
 - Keep as many runs as you like, each with its own progress.
 - Conflicting settings are caught before the run is created.
 - See the connection and every item you receive.
+- Read the spoiler log in the app: search it, see what's left, or follow a walkthrough.
 - Each run of Balatro, Stardew Valley, Terraria and shapez has its own save folder.
 
 This is a personal, unofficial project. It isn't connected to Archipelago or to any of the games'
@@ -24,7 +27,7 @@ There is also an early [Windows test version](docs/WINDOWS.md). Nobody has playe
 
 ## Setting it up
 
-There is no installer, and the folder names below are fixed. The app checks each game and says what is
+You can download the app, but it needs the parts below, and their folder names are fixed. The app checks each game and says what is
 missing, so you only need the parts for the games you play. It was made and tested on one Apple silicon
 Mac, with the Steam versions of the games.
 
@@ -52,22 +55,29 @@ Install each game through Steam, then add its Archipelago mod.
 
 ### 3. The app
 
-You need Xcode or its command line tools, with Swift 6.
+Download `Archipelago-Solo-Mac.zip` from the
+[latest Mac release](https://github.com/pixlewriter/archipelago-solo/releases/latest), open it, and move
+**Archipelago** to your Applications folder. It needs an Apple silicon Mac with macOS 15 or later.
+
+The app isn't signed by a registered Apple developer, so macOS blocks it the first time. If you trust this
+download, try to open it once, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+Your runs are kept in `~/HITMAN-Archipelago/Archipelago Games`, so replacing the app with a newer one doesn't
+touch them. To start it from Steam, use **Games > Add a Non-Steam Game to My Library**.
+
+To build it yourself instead, you need Xcode with Swift 6. A copy still in `build/` uses separate test runs,
+so move it out before playing.
 
     git clone https://github.com/pixlewriter/archipelago-solo.git
     cd archipelago-solo
     scripts/build.sh
-    mkdir -p ~/HITMAN-Archipelago
-    ditto build/Archipelago.app ~/HITMAN-Archipelago/Archipelago.app
-
-Open it from there. Any other copy of the app works with separate test runs. To start it from Steam, use
-**Games > Add a Non-Steam Game to My Library**.
 
 ## Playing
 
 1. Press **New game**, choose a game and its settings, then **Play**. Later, use **Continue**.
 2. Follow the steps the app shows. Some games need a click or two to connect.
 3. When you're done, quit the game, then press **Save and stop**.
+4. To see what every place gives, open the **…** menu beside a run and choose **Show Spoiler Log**.
 
 **Terraria:** your own Steam Cloud characters and worlds can also appear in its list. Only open the ones
 you made for the run.
@@ -87,7 +97,7 @@ Commands:
     scripts/all-tests.sh         every test suite
     scripts/demo-pictures.sh     a picture of every screen, using sample data
     scripts/saves.py             checks that trying a game leaves the normal saves alone
-    scripts/build.sh             builds the app into build/
+    scripts/build.sh             builds the app and its zip into build/
 
 The tests need Archipelago and the mods above, and one suite also needs Peacock. `scripts/install.sh`
 replaced an earlier HITMAN-only app on the author's Mac; you don't need it.
