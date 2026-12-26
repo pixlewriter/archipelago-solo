@@ -157,7 +157,7 @@ class Process(unittest.TestCase):
 
 def spoiler(game):
     with zipfile.ZipFile(game) as z:
-        return z.read(next(n for n in z.namelist() if n.endswith("Spoiler.txt"))).decode("utf-8-sig")
+        return z.read(next(n for n in z.namelist() if n.endswith("Spoiler.txt"))).decode("utf-8-sig").replace("\r\n", "\n")  # as Windows writes it
 
 
 def write_save(game, pieces, status=0, checks=()):
@@ -205,10 +205,12 @@ class Games(unittest.TestCase):
         text = ("Archipelago\n\nPlayers:                         1\nAre you sure?:                   No\nEmpty:\n\n\n"
                 "Community Center (S-WBZmiPaQ):\n\t[Pantry] Dry Bundle (1 required):\n\t\t1x Corn\n\n\nStarting Items:\n\nA: B\n\n"
                 "Locations:\n\nMine: Deep: Power: Wind\n\nPlaythrough:\n\n0: {\n\n}\n1: {\n  Mine: Deep: Power: Wind\n  Boss: Boss\n}\n\nPaths:\n\nX\n")
-        self.assertEqual(h.read_spoiler(text, {"Mine: Deep"}), {
+        expected = {
             "settings": [{"name": "Are you sure?", "value": "No"}],
             "more": [{"title": "Community Center", "lines": ["[Pantry] Dry Bundle (1 required):", "\t1x Corn"]}],
-            "steps": [[("Mine: Deep", "Power: Wind"), ("Boss", "Boss")]]})
+            "steps": [[("Mine: Deep", "Power: Wind"), ("Boss", "Boss")]]}
+        self.assertEqual(h.read_spoiler(text, {"Mine: Deep"}), expected)
+        self.assertEqual(h.read_spoiler(text.replace("\n", "\r\n"), {"Mine: Deep"}), expected)
 
     def test_a_run_without_a_text_log_still_lists_its_places(self):
         game = Path(self.make())
