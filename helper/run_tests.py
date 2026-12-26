@@ -12,6 +12,14 @@ names = ["Defaults", "Describe", "Yaml", "Validate", "Process"] + \
 
 names = [f"test_solo_helper.{n}" for n in names]
 
+# The shared-game tests mostly wait for rooms, so each class or slow test runs on its own.
+for file in ("test_website", "test_relay", "test_shared"):
+    if (HERE / f"{file}.py").exists():
+        text = (HERE / f"{file}.py").read_text()
+        for part in re.split(r"^(?=class )", text, flags=re.M)[1:]:
+            cls = re.match(r"class (\w+)", part)[1]
+            names += [f"{file}.{cls}.{t}" for t in re.findall(r"def (test_\w+)", part)]
+
 # Creating a game for these takes 10 to 20 seconds, so each slow test runs on its own.
 generic = (HERE / "test_generic.py").read_text()
 slow = ["test_defaults_create_a_game_and_progress_counts", "test_every_setting_reaches_the_game",
@@ -26,7 +34,7 @@ def run(name):
                                 cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
-with ThreadPoolExecutor(5) as pool:
+with ThreadPoolExecutor(8) as pool:
     results = list(pool.map(run, names))
 total = sum(int(m[1]) for _, r in results if (m := re.search(r"^Ran (\d+) test", r.stdout, re.M)))
 failed = [(n, r) for n, r in results if r.returncode]
