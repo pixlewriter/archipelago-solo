@@ -447,6 +447,97 @@ class NoCheckIsLost(Base):
         self.assertEqual([f.read_text() for f in aside], ['{"waiting": [10'])
 
 
+class Hints(Base):
+    """Robin has 20 places, so a hint costs 2 points."""
+
+    def setUp(self):
+        super().setUp()
+        robin = {1000 + n: (n, 1, 0) for n in range(1, 21)} | {1019: (30, 1, 1), 1020: (30, 1, 1)}
+        sam = {1001: (7, 1, 2), 1002: (5, 2, 0)}
+        self.players = [("Robin", "Meadow", robin), ("Sam", "Quarry", sam)]
+        (self.folder / "more").mkdir()
+        self.start(self.site.add_room(made_game(self.folder / "more", self.players)), folder="hints")
+
+    def hints(self, r): return (r.all("hints") or [None])[-1]
+    def used(self, player=1): return self.site.rooms[self.room].save().get("hints_used", {}).get((0, player), 0)
+
+    def ask(self, r, text):
+        r.program.stdin.write(f"/hint {text}\n")
+        r.program.stdin.flush()
+
+    def with_points(self, n=2):
+        r, g = self.ready()
+        g.check(*range(1001, 1001 + n))
+        self.assertTrue(until(lambda: self.hints(r) and self.hints(r)["points"] == n))
+        return r, g
+
+    def test_a_hint_costs_points_and_arrives(self):
+        r, _ = self.with_points(5)
+        self.assertEqual((self.hints(r)["cost"], self.hints(r)["have"]), (2, {str(n): 1 for n in range(1, 6)}))
+        self.ask(r, 7)
+        self.assertTrue(until(lambda: r.all("asked")))
+        self.assertEqual(r.all("answer"), ["new"])
+        self.assertTrue(until(lambda: self.hints(r)["points"] == 3))
+        found = self.hints(r)["list"]
+        self.assertEqual([(h["item"], h["mine"], h["found"]) for h in found], [("Meadow item 7", True, False)])
+        self.assertIn((found[0]["place"], found[0]["from"]), [("Meadow place 1007", "Robin"), ("Quarry place 1001", "Sam")])
+        self.assertEqual(self.used(), 1)
+
+    def test_two_copies_give_two_hints(self):
+        r, g = self.with_points(4)
+        for n in (1, 2):
+            self.ask(r, 30)
+            self.assertTrue(until(lambda: len(r.all("answer")) == n))
+        self.assertEqual((r.all("answer"), len(self.hints(r)["list"])), (["new", "new"], 2))
+        g.check(1019)
+        self.assertTrue(until(lambda: [h["found"] for h in self.hints(r)["list"]].count(True) == 1))
+
+    def test_an_item_that_is_not_there_costs_nothing(self):
+        r, _ = self.with_points()
+        self.ask(r, 88)
+        self.assertTrue(until(lambda: r.all("answer")))
+        self.assertEqual((r.all("answer"), self.hints(r)["points"], self.used()), (["nothing"], 2, 0))
+
+    def test_a_hint_asked_while_away_is_never_sent(self):
+        r, _ = self.with_points()
+        self.site.rooms[self.room].save()
+        self.site.sleep(self.room)
+        self.assertTrue(until(lambda: r.room() == "reconnecting"))
+        self.assertIsNone(self.hints(r))
+        self.ask(r, 7)
+        self.assertTrue(until(lambda: r.all("answer")))
+        self.assertTrue(until(lambda: self.hints(r), 60))
+        time.sleep(1)
+        self.assertEqual((r.all("answer"), self.used(), self.hints(r)["list"]), (["away"], 0, []))
+
+    def test_a_drop_before_the_answer_is_told_and_not_repeated(self):
+        r, _ = self.with_points(6)
+        room = self.site.rooms[self.room]
+        room.save()
+        room.freeze()
+        self.ask(r, 7)
+        time.sleep(1)
+        room.crash()
+        self.assertTrue(until(lambda: r.all("answer")))
+        self.assertTrue(until(lambda: r.room() == "connected" and self.hints(r), 60))
+        time.sleep(1)
+        self.assertEqual((r.all("answer"), self.used()), (["dropped"], 0))
+
+    def test_a_friends_hint_shows_up(self):
+        r, _ = self.with_points()
+        self.site.rooms[self.room].say("/hint Robin Meadow item 7")
+        self.assertTrue(until(lambda: self.hints(r)["list"]))
+        self.assertEqual(self.hints(r)["points"], 2)
+
+    def test_nonsense_is_ignored(self):
+        r, _ = self.with_points()
+        for text in ("", "lots", "7 8"):
+            self.ask(r, text)
+        self.ask(r, 7)
+        self.assertTrue(until(lambda: r.all("answer")))
+        self.assertEqual(r.all("asked"), [7])
+
+
 class Keeper(unittest.TestCase):
     def test_everything_is_on_disk_before_a_call_returns(self):
         with tempfile.TemporaryDirectory() as d:

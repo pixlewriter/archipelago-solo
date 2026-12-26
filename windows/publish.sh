@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"; out=build/"Archipelago Solo/App"  # unpacked into the user folder, this is where the app belongs
 rm -rf build; mkdir -p "$out"
 dotnet publish App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -p:EnableCompressionInSingleFile=true -o "$out" --nologo -v quiet
-for f in "Archipelago Solo.exe" StardewSaveFolder.dll helper/{solo_helper,relay,check_keeper,website,shared,creating,generic}.py helper/games/hitman.py; do
+for f in "Archipelago Solo.exe" StardewSaveFolder.dll helper/{solo_helper,relay,check_keeper,website,shared,creating,generic,hint_desk,hints}.py helper/games/hitman.py; do
   [ -f "$out/$f" ] || { echo "Missing: $f"; exit 1; }
 done
 [ ! -e "$out/helper/fake_website.py" ] || { echo "A test file was included"; exit 1; }

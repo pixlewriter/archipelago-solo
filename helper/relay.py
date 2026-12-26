@@ -13,6 +13,7 @@ from websockets.asyncio.server import serve
 from websockets.exceptions import WebSocketException
 
 from check_keeper import CheckKeeper, replace
+from hint_desk import HintDesk, wanted
 from website import AGENT, SITE, RoomGone, Unreachable, Website
 
 LISTENERS = {"TextOnly", "Tracker", "HintGame"}  # Archipelago takes no checks from these
@@ -82,7 +83,7 @@ class Room:
 
 
 class Own:
-    """The relay's own connection: it sends the checks and hears about items."""
+    """The relay's own connection: it sends the checks, asks for hints and hears about items."""
 
     def __init__(self, room, keeper):
         self.room, self.keeper = room, keeper
@@ -92,6 +93,7 @@ class Own:
         self.places = None  # what this player has, once the room said so
         self.status = None
         self.changed = asyncio.Event()
+        self.desk = HintDesk(tell)
 
     def say_status(self, s):
         if s != self.status:
@@ -144,6 +146,7 @@ class Own:
                 if been and self.status == "connected":
                     self.say_status("reconnecting")
                 self.signed = False
+                self.desk.dropped()
                 self.room.ready.clear()
                 if self.ws:
                     self.room.port = None
@@ -162,6 +165,7 @@ class Own:
                          "items_handling": 7, "slot_data": False})
         async for message in self.ws:
             for c in json.loads(message):
+                self.desk.hear(c)
                 match c["cmd"]:
                     case "ConnectionRefused": raise WrongRoom
                     case "Connected": await self.signed_in(c, about)
@@ -202,6 +206,7 @@ class Own:
             await self.send({"cmd": "GetDataPackage", "games": missing})
         await self.pass_on(self.keeper.waiting)
         self.say_unsent()
+        await self.desk.signed_in(self.send, about, c)
 
     async def pass_on(self, places):
         """Sends checks if the room is there. If it isn't, signing in sends whatever is waiting."""
@@ -231,6 +236,8 @@ class Own:
         me = self.room.info
         if not self.players or {s["game"] for s in self.players.values()} - self.names.keys():
             return
+        if not self.desk.names:
+            self.desk.named(self.names, self.players)
         starting = [i["item"] for i in self.items if i["location"] == -2]
         if starting:
             save(self.room.file.parent / "starting.json", starting)
@@ -415,12 +422,14 @@ async def main():
         for line in sys.stdin:
             if line.strip() == "/exit":
                 loop.call_soon_threadsafe(stop.set)
-    threading.Thread(target=listen, daemon=True).start()
+            elif (item := wanted(line)) is not None:
+                asyncio.run_coroutine_threadsafe(own.desk.ask(item), loop)
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: loop.call_soon_threadsafe(stop.set))
 
     room = Room(args.run, args.site)
     own = Own(room, CheckKeeper(room.file.parent / "unsent.json"))
+    threading.Thread(target=listen, daemon=True).start()
     async with serve(lambda game: Link(game, room, own).run(), "localhost", args.port, max_size=None, ping_interval=None, close_timeout=1):
         keep, saving = asyncio.create_task(own.run()), asyncio.create_task(own.keep_saving())
         keep.add_done_callback(lambda t: t.cancelled() or not t.exception() or stop.set())
