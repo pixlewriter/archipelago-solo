@@ -87,7 +87,7 @@ public actor HelperClient: Helper {
         if let process, process.isRunning, let input { return input }
         let p = Process(), stdin = Pipe(), stdout = Pipe()
         p.executableURL = python
-        p.arguments = ["-W", "ignore", script.path]
+        p.arguments = ["-B", "-W", "ignore", script.path]  // -B: write nothing inside the app
         p.environment = MacServices.cleanEnvironment(ProcessInfo.processInfo.environment)
         p.standardInput = stdin
         p.standardOutput = stdout

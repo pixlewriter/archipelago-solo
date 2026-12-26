@@ -43,6 +43,16 @@ struct HelperClientTests {
         await #expect(throws: SoloError.self) { _ = try await answer.value }
     }
 
+    /// The helper lives inside the app, and extra files there break the app's signature.
+    @Test func leavesNoFilesBesideTheHelper() async throws {
+        let folder = try temporaryFolder(), script = folder.appending(path: "h.py")
+        try "VALUE = 1".write(to: folder.appending(path: "part.py"), atomically: true, encoding: .utf8)
+        try "import part".write(to: script, atomically: true, encoding: .utf8)
+        let python = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Archipelago/venv/bin/python")
+        _ = try? await HelperClient(python: python, script: script).describe(.hitman)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["h.py", "part.py"])
+    }
+
     @Test func steamsSettingsDontReachTheHelper() async throws {
         setenv("SOLO_FROM_STEAM", "1", 1)
         defer { unsetenv("SOLO_FROM_STEAM") }
