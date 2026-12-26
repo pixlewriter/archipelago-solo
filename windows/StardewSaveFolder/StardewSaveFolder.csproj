@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Loaded into Stardew Valley, which runs on .NET 6. Harmony itself comes with SMAPI. -->
+  <PropertyGroup><TargetFramework>net6.0</TargetFramework><CheckEolTargetFramework>false</CheckEolTargetFramework></PropertyGroup>
+  <ItemGroup><PackageReference Include="Lib.Harmony" Version="2.2.2" ExcludeAssets="runtime" /></ItemGroup>
+</Project>

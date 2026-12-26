@@ -20,6 +20,7 @@ public class SettingsFormTests
         public Task<MadeGame> Generate(Settings s, GameKind k, string into) => throw new NotSupportedException();
         public Task<Progress> ProgressOf(string f, GameKind k) => throw new NotSupportedException();
         public Task<Received> ReceivedIn(string f, GameKind k) => throw new NotSupportedException();
+        public Task<MissingChecks> MissingIn(string f, GameKind k) => throw new NotSupportedException();
     }
 
     private static async Task<Description> Fresh(GameKind k = GameKind.Hitman)

@@ -24,6 +24,7 @@ public sealed class MainWindow : Window
         this.model = model;
         (Title, Width, Height, MinWidth, MinHeight, Background) = ("Archipelago", 900, 660, 820, 600, Ui.Page);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Icon = new(typeof(MainWindow).Assembly.GetManifestResourceStream("App.ico")!);
         Content = new Panel { Children = { page, cover } };
         model.Changed += Later;
         AddHandler(KeyDownEvent, (_, _) => UsedKeyboard = true, RoutingStrategies.Tunnel);

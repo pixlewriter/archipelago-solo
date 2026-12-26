@@ -32,6 +32,10 @@ jobs:
           cd "$HOME\Archipelago"
           python -m venv venv
           venv\Scripts\python ModuleUpdate.py --yes
+          gh release download 0.8.2 -R BenDipp/Archipelago -p hitman_woa.apworld -D custom_worlds
+          gh release download v0.1.9f -R BurndiL/BalatroAP -p balatro.apworld -D custom_worlds
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Test the app
         if: matrix.part == 'app'
         run: dotnet test windows --logger "console;verbosity=normal"
@@ -40,4 +44,4 @@ jobs:
         shell: pwsh
         run: |
           cd helper
-          & "$HOME\Archipelago\venv\Scripts\python" -W ignore -m unittest -v test_generic.Shapez test_generic.Terraria test_generic.Stardew
+          & "$HOME\Archipelago\venv\Scripts\python" -W ignore -m unittest -v test_generic.Shapez test_generic.Terraria test_generic.Stardew test_generic.Balatro test_solo_helper.Games.test_missing_lists_unchecked_places_by_name

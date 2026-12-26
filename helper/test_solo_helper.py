@@ -173,6 +173,16 @@ def write_save(game, pieces, status=0, checks=()):
 
 
 class Games(unittest.TestCase):
+    def test_missing_lists_unchecked_places_by_name(self):
+        game = self.make()
+        before = h.missing({"game_file": game})
+        self.assertEqual(before["difficulty"], "normal")
+        self.assertEqual(len(before["names"]), h.progress({"game_file": game})["total"])
+        _, world, made, _ = h.open_run({"game_file": game})
+        first = min(made["locations"][1])
+        write_save(game, 0, checks=[first])
+        self.assertEqual(set(before["names"]) - set(h.missing({"game_file": game})["names"]), {world.location_id_to_name[first]})
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name) / "a game folder"

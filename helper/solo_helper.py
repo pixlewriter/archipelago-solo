@@ -116,7 +116,17 @@ def received(args):
             entry(i.item, world.location_id_to_name.get(i.location, "Sent by the server")) for i in got]}
 
 
-COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received}
+def missing(args):
+    """Every place not checked yet, by name."""
+    _, world, made, save = open_run(args)
+    with damage():
+        done = save["location_checks"].get((0, 1), ()) if save else ()
+        return {"names": sorted(world.location_id_to_name[i] for i in made["locations"][1] if i not in done),
+                "difficulty": made["slot_data"][1].get("difficulty", "")}
+
+
+COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received,
+            "missing": missing}
 
 
 def main():

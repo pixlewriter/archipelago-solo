@@ -45,6 +45,8 @@ public sealed class GameDefinition
     /// What this run's save is called inside the game, when it can be told.
     public Func<string, string?> SaveName { get; init; } = _ => null;
 
+    /// Nobody has seen this one working on Windows yet.
+    public bool IsUntested { get; init; }
     public bool HasPopups => Kind == GameKind.Hitman;
 
     /// The client goes first, so its last checks reach the server. Peacock goes last.
@@ -61,6 +63,7 @@ public sealed class GameDefinition
         var shared = SharedLayout.All[k.Id()];
         return new GameDefinition
         {
+            IsUntested = k == GameKind.Hitman,
             Kind = k, Title = shared.Title, Letter = shared.Letter, Tagline = shared.Tagline,
             Parts = shared.Parts.Select(p => Enum.Parse<Part>(p, ignoreCase: true)).ToArray(),
             Layout = GameLayout.Make(k, shared), AfterServerStops = shared.AfterServerStops,
@@ -79,6 +82,7 @@ public sealed class GameDefinition
             {
                 GameKind.Shapez => ShapezSetup.IsFirstTime,
                 GameKind.Terraria => TerrariaSetup.IsFirstTime,
+                GameKind.Stardew => StardewSetup.IsFirstTime,
                 _ => saves => !Directory.Exists(saves),
             },
             SaveName = k == GameKind.Terraria ? TerrariaSetup.SaveName : _ => null,

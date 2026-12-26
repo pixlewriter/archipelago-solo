@@ -9,6 +9,8 @@ public sealed class AppModel : IDisposable
 {
     private readonly IHelper helper;
     internal IServices Services { get; }
+    internal IOverlays Overlays { get; }
+    private readonly HitmanExtras extras;
     private readonly CancellationTokenSource closing = new();
     private Guid? feedGame;
     private Screen screen;
@@ -28,12 +30,13 @@ public sealed class AppModel : IDisposable
     /// Raised after anything here, in the launch, the items or the form changes.
     public event Action? Changed;
 
-    public AppModel(IHelper helper, IServices services, GameStore store)
+    public AppModel(IHelper helper, IServices services, GameStore store, IOverlays overlays, string plugin, Func<Task<string?>> contract)
     {
-        (this.helper, Services, Store) = (helper, services, store);
+        (this.helper, Services, Store, Overlays) = (helper, services, store, overlays);
+        extras = new(plugin, contract, helper, overlays);
         Sequence = new(services, store);
         Sequence.Changed += Tell;
-        Feed.Changed += Tell;
+        Feed.Changed += () => { extras.Update(Feed.Items); Tell(); };
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -45,10 +48,11 @@ public sealed class AppModel : IDisposable
         var config = Live.Config(home, logs, Live.Steam);
         var services = new LiveServices(config, new WindowsPrograms(config.Python));  // also makes the log folder
         var helper = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "helper.log"));
-        return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move));
+        return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move), new Overlays(),
+            Path.Combine(config.PeacockFolder, "plugins", "archipelago.plugin.js"), HitmanExtras.CurrentContract);
     }
 
-    public void Dispose() { closing.Cancel(); (helper as IDisposable)?.Dispose(); }
+    public void Dispose() { closing.Cancel(); (Overlays as IDisposable)?.Dispose(); (helper as IDisposable)?.Dispose(); }
     private void Tell() => Changed?.Invoke();
     public bool IsPlaying => Sequence.Phase.Kind is PhaseKind.Starting or PhaseKind.Playing or PhaseKind.Stopping;
 
@@ -64,6 +68,7 @@ public sealed class AppModel : IDisposable
             {
                 await Sequence.Poll();
                 await UpdateFeed();
+                await extras.Poll();
                 if (n % 8 == 0 && IsPlaying) await UpdatePlayingProgress();
             });
         }
@@ -124,14 +129,16 @@ public sealed class AppModel : IDisposable
     {
         if (!IsPlaying || Sequence.Game is not { } g)
         {
-            if (feedGame is not null) { feedGame = null; Feed.Clear(); }
+            if (feedGame is not null) { feedGame = null; extras.Stop(); Feed.Clear(); }
             return;
         }
         if (feedGame != g.Id)
         {
             feedGame = g.Id;
+            extras.Stop();
             Feed.Clear();
             await LoadReceived(g);
+            if (GameDefinition.Of(g.Kind).HasPopups && feedGame == g.Id) await extras.Start(g, Feed.Items);
         }
         Feed.Read(Sequence.Log(Part.Server), g.Player, Sequence.Parts[Part.Server] == PartState.Running);
     }

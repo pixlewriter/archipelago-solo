@@ -35,12 +35,13 @@ internal sealed class PickerView : View
     {
         var game = GameDefinition.Of(k);
         var missing = model.Unavailable.GetValueOrDefault(k);
-        var words = Ui.Column(2, Ui.Text(game.Title, 16, bold: true), Ui.Text(missing ?? game.Tagline, 12.5, Ui.Soft));
+        var about = missing ?? (game.IsUntested ? $"{game.Tagline}. Not tested on Windows yet." : game.Tagline);
+        var words = Ui.Column(2, Ui.Text(game.Title, 16, bold: true), Ui.Text(about, 12.5, Ui.Soft));
         words.Margin = new(14, 0, 0, 0);
         words.VerticalAlignment = VerticalAlignment.Center;
         var inside = new DockPanel();
         inside.Children.AddRange([Ui.Letter(k), words]);
-        var b = Ui.Button("", () => _ = model.OpenNewGame(k), name: $"{game.Title}. {missing ?? game.Tagline}");
+        var b = Ui.Button("", () => _ = model.OpenNewGame(k), name: $"{game.Title}. {about}");
         b.Classes.Remove("plain");
         b.Classes.Add("tile");
         (b.Content, b.IsEnabled, b.MinHeight, b.Opacity) = (inside, missing is null, 80, missing is null ? 1 : 0.6);

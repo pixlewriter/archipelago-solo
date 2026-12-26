@@ -40,6 +40,8 @@ public static class Live
                     (Path.Combine(peacock, "chunk0.js"), "Peacock isn't installed."),
                     (Path.Combine(peacock, "PeacockPatcher.exe"), "Peacock isn't installed."),
                     (Path.Combine(worlds, "hitman_woa.apworld"), "The HITMAN Archipelago mod isn't installed.")]),
+                [GameKind.Stardew] = new StardewSetup(steam.Game("Stardew Valley", "Stardew Valley.dll"), Path.Combine(solo, "Mods", "Stardew Valley"),
+                    Path.Combine(AppContext.BaseDirectory, "StardewSaveFolder.dll")),
                 [GameKind.Balatro] = new BalatroSetup(steam.Game("Balatro", "Balatro.exe"), Path.Combine(solo, "Mods", "Balatro"), Path.Combine(worlds, "balatro.apworld")),
                 [GameKind.Shapez] = new ShapezSetup(steam.Game("shapez.io", "shapezio.exe"),
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "shapez.io")),

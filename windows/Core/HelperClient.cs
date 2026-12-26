@@ -11,9 +11,13 @@ public interface IHelper
     Task<MadeGame> Generate(Settings s, GameKind k, string into);
     Task<Progress> ProgressOf(string gameFile, GameKind k);
     Task<Received> ReceivedIn(string gameFile, GameKind k);
+    Task<MissingChecks> MissingIn(string gameFile, GameKind k);
 }
 
 /// A newly created game: its file, and the name its player has on the server.
+/// Checks not done yet, by name, and the run's difficulty as the mod calls it.
+public sealed record MissingChecks(List<string> Names, string Difficulty);
+
 public sealed record MadeGame(string File, string Player);
 
 /// Keeps one helper process running and matches replies to requests.
@@ -41,6 +45,7 @@ public sealed class HelperClient(string python, string script, string? log = nul
     public Task<MadeGame> Generate(Settings s, GameKind k, string into) => Ask<MadeGame>("generate", new(k, s, OutDir: into));
     public Task<Progress> ProgressOf(string gameFile, GameKind k) => Ask<Progress>("progress", new(k, GameFile: gameFile));
     public Task<Received> ReceivedIn(string gameFile, GameKind k) => Ask<Received>("received", new(k, GameFile: gameFile));
+    public Task<MissingChecks> MissingIn(string gameFile, GameKind k) => Ask<MissingChecks>("missing", new(k, GameFile: gameFile));
 
     private static SoloException Gone => new("The settings helper stopped. Try again.");
 

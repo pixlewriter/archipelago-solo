@@ -56,6 +56,8 @@ public sealed class FakeHelper : IHelper
 {
     public bool Fails, Damaged, Stopped;
     public int Generated;
+    public MissingChecks? Missing;
+    public Task<MissingChecks> MissingIn(string gameFile, GameKind k) => Missing is { } m ? Task.FromResult(m) : throw new SoloException("No");
     public Task<Description> Describe(GameKind k) => Task.FromResult(new Description([], [], [], []));
     public Task<List<Problem>> Validate(Settings s, GameKind k) => Task.FromResult(new List<Problem>());
     public async Task<MadeGame> Generate(Settings s, GameKind k, string into)

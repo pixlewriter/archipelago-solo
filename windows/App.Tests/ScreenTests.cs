@@ -63,7 +63,7 @@ public class ScreenTests
         await s.Picker();
         Assert.Contains("shapez's Archipelago mod isn't installed.", s.Texts());
         Assert.False(s.ButtonNamed("shapez. shapez's Archipelago mod isn't installed.").IsEffectivelyEnabled);
-        Assert.False(s.Says("untested") && s.Texts().Count(t => t.Contains("untested")) > GameKinds.All.Length);
+        Assert.Equal(1, s.Texts().Count(t => t.Contains("Not tested on Windows yet.")));
     });
 
     [Fact] public Task StartGroupsRunsByGame() => Run(async s =>
@@ -99,7 +99,7 @@ public class ScreenTests
     [Fact] public Task PlayIsOffWhileThereIsAProblem() => Run(async s =>
     {
         await s.Picker();
-        s.Click("HITMAN. " + GameDefinition.Of(GameKind.Hitman).Tagline);
+        s.Click($"HITMAN. {GameDefinition.Of(GameKind.Hitman).Tagline}. Not tested on Windows yet.");
         await s.Until(() => s.Model.Form?.CanPlay == true && s.ButtonNamed("Play").IsEffectivelyEnabled);
         s.Model.Form!.Set("goal_amount", 21);
         await s.Until(() => !s.Model.Form.IsChecking);
@@ -207,6 +207,49 @@ public class ScreenTests
         Demo.CloseGame(s.Model);
         s.Click("Save and stop");
         await s.Until(() => s.Says("Continue game"));
+    });
+
+    [Fact] public Task HitmanShowsPopupsAndStopsWithTheGame() => Run(async s =>
+    {
+        await WithRuns(s);
+        var o = (Demo.Overlays)s.Model.Overlays;
+        s.Click("Continue Community Center run");
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing);
+        Assert.Empty(o.Popups);
+        await s.Model.Sequence.Poll();
+        Demo.CloseGame(s.Model);
+        await s.Model.SaveAndStop();
+        await s.Until(() => s.Says("Continue game"));
+        s.Click("Continue Freelancer-style");
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing && s.Says("Items received"));
+        await s.Model.UpdateFeed();
+        Assert.Equal(["Item popups are on"], o.Popups);
+        await s.Model.Sequence.Poll();
+        Demo.CloseGame(s.Model);
+        await s.Model.SaveAndStop();
+        Assert.Equal("Item popups are on", Assert.Single(o.Popups));
+    });
+
+    [Fact] public Task OverlaysNeverTakeTheKeyboard() => Run(async s =>
+    {
+        await s.Picker();
+        using var o = new Overlays();
+        o.Popup("Claw Hammer (Melee)", "Picked up: Crowbar");
+        o.Popup("New mission: Paris", "Wore disguise: Chef");
+        o.List("Isle of Sgail", Enumerable.Range(1, 90).Select(n => $"Item number {n}").ToList());
+        await s.Until(() => o.Shown.Count() == 2);
+        Assert.All(o.Shown, w => Assert.True(w is { ShowActivated: false, Topmost: true, ShowInTaskbar: false, Focusable: false }));
+        var words = o.Shown.SelectMany(w => w.GetVisualDescendants().OfType<TextBlock>()).Select(t => t.Text).ToList();
+        Assert.Contains("Isle of Sgail: 90 left", words);
+        Assert.Contains("Item number 90", words);
+        Assert.Contains("Claw Hammer (Melee)", words);
+        if (Environment.GetEnvironmentVariable("SOLO_PICTURES") is { Length: > 0 } folder)
+            foreach (var (w, n) in o.Shown.Select((w, n) => (w, n))) w.CaptureRenderedFrame()!.Save(Path.Combine(folder, $"overlay-{n}.png"), new PngBitmapEncoderOptions());
+        o.Toggle();
+        await s.Until(() => o.Shown.Count() == 1);
+        o.Toggle();
+        o.List("", []);
+        await s.Until(() => o.Shown.Count() == 1);
     });
 
     [Fact] public Task ClosingWhilePlayingAsksFirst() => Run(async s =>

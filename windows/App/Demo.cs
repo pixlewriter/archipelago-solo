@@ -19,6 +19,7 @@ internal static class Demo
             ? [new("Level - Mendoza", "Starting item", "key"), new("Melee - Claw Hammer", "Itempickup - Crowbar"), new("Level - Paris", "Disguise - Chef (Mendoza)", "key")]
             : Enumerable.Range(1, 14).Select(n => new LogItem(n % 5 == 0 ? "Progressive Pickaxe" : $"Resource Pack: {n * 10} Wood", $"Quest {n}: a check with rather a long name",
                 new[] { "", "key", "useful", "trap" }[n % 4])).ToList(), []));
+        public Task<MissingChecks> MissingIn(string f, GameKind k) => Task.FromResult(new MissingChecks([], ""));
         public async Task<Progress> ProgressOf(string f, GameKind k)
         {
             var info = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(f)!, "game.json"));
@@ -48,6 +49,13 @@ internal static class Demo
         public string Log(Part p) => Path.Combine(Path.GetTempPath(), "nowhere");
     }
 
+    internal sealed class Overlays : IOverlays
+    {
+        public readonly List<string> Popups = [];
+        public void Popup(string title, string detail) => Popups.Add(title);
+        public void List(string title, IReadOnlyList<string> items) { }
+    }
+
     /// Reads the real mods' settings, so all sample models can share one helper.
     private static readonly Lazy<HelperClient> Real = new(() =>
     {
@@ -61,7 +69,8 @@ internal static class Demo
         var folder = Directory.CreateTempSubdirectory("solo demo ").FullName;
         var helper = new SampleHelper(Real.Value);
         // Sample runs never reach the real Recycle Bin.
-        return new(helper, new SampleServices(), new(Path.Combine(folder, "Runs"), Path.Combine(folder, "Support"), helper, f => Directory.Delete(f, true)));
+        return new(helper, new SampleServices(), new(Path.Combine(folder, "Runs"), Path.Combine(folder, "Support"), helper, f => Directory.Delete(f, true)),
+            new Overlays(), Path.Combine(folder, "no plugin"), () => Task.FromResult<string?>(null));
     }
 
     public static void OpenGame(AppModel m) => ((SampleServices)m.Services).Alive.Add(Part.Game);

@@ -318,3 +318,84 @@ public sealed class HitmanSetupTests : SetupStage
         Assert.False(setup.Matches(Program(@"D:\HITMAN 3\Launcher.exe")));
     }
 }
+
+public sealed class StardewSetupTests : SetupStage
+{
+    private StardewSetup Setup => new(Dir["Stardew"], Dir["Mods/Stardew Valley"], Dir["App/StardewSaveFolder.dll"]);
+
+    [Fact] public async Task StardewUsesItsOwnModsAndSaves()
+    {
+        var r = await NewRun(GameKind.Stardew);
+        var c = Setup.Open(r);
+        Assert.Equal((Dir["Stardew/StardewModdingAPI.exe"], Dir["Stardew"], false), (c.Program, c.Folder, c.HandsOver));
+        Assert.Equal(["--no-terminal", "--mods-path", Dir["Mods/Stardew Valley"]], c.Arguments);
+        Assert.Equal(new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = Dir["App/StardewSaveFolder.dll"], ["SOLO_STARDEW_SAVES"] = r.Saves }, c.Environment);
+        Setup.Prepare(r, 38281);
+        Assert.True(Directory.Exists(r.Saves));
+    }
+
+    [Fact] public void MissingPartsAreExplained()
+    {
+        Assert.Equal("Stardew Valley isn't installed.", Setup.Missing());
+        Dir.Put("Stardew/Stardew Valley.dll");
+        Assert.Equal("Stardew Valley's mod loader, SMAPI, isn't installed.", Setup.Missing());
+        Dir.Put("Stardew/StardewModdingAPI.exe");
+        Assert.Equal("Stardew Valley's Archipelago mod isn't installed.", Setup.Missing());
+        Dir.Put("Mods/Stardew Valley/StardewArchipelago/manifest.json");
+        Assert.Equal("This copy of the app is missing a file that keeps Stardew Valley's saves apart. Download the app again.", Setup.Missing());
+        Dir.Put("App/StardewSaveFolder.dll");
+        Assert.Null(Setup.Missing());
+    }
+
+    [Fact] public async Task IsFirstTimeUntilAFarmExists()
+    {
+        var r = await NewRun(GameKind.Stardew);
+        var d = GameDefinition.Of(GameKind.Stardew);
+        Assert.Equal(["localhost:38281", r.Player], d.Steps(r).Select(s => s.Copy));
+        Write(In(r, "StardewValley/startup_preferences"), "");
+        Directory.CreateDirectory(In(r, "StardewValley/Saves"));
+        Assert.True(d.IsFirstTime(r.Saves));
+        Write(In(r, "StardewValley/Saves/Farm_1/Farm_1"), "");
+        Assert.False(d.IsFirstTime(r.Saves));
+        Assert.Equal([new Step("Load this run's farm.")], d.Steps(Again(r)));
+    }
+
+    [Fact] public void TheNormalGameCountsAsOpen()
+    {
+        Assert.True(Setup.Matches(Program(@"C:\x\Stardew Valley.exe")));
+        Assert.True(Setup.Matches(Program(@"C:\x\StardewModdingAPI.exe")));
+        Assert.False(Setup.Matches(Program(@"C:\x\StardewValleyWiki.exe")));
+    }
+}
+
+/// Runs a real program with the add-on, as Stardew Valley is.
+public sealed class StardewSaveFolderTests
+{
+    private static (int Code, string[] Lines) Ask(string? saves)
+    {
+        var here = AppContext.BaseDirectory;
+        var info = new System.Diagnostics.ProcessStartInfo("dotnet", [Path.Combine(here, "TestStarter.dll"), "--folders"]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        info.Environment["DOTNET_STARTUP_HOOKS"] = Path.Combine(here, "StardewSaveFolder.dll");
+        if (saves is not null) info.Environment["SOLO_STARDEW_SAVES"] = saves;
+        using var p = System.Diagnostics.Process.Start(info)!;
+        var said = p.StandardOutput.ReadToEndAsync();
+        var problem = p.StandardError.ReadToEndAsync();
+        Assert.True(p.WaitForExit(30_000));
+        return (p.ExitCode, said.Result.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact] public void TheGameSeesOnlyTheRunsFolder()
+    {
+        using var dir = new TempFolder();
+        var (code, lines) = Ask(dir["Saves of Zoë"]);
+        Assert.Equal(0, code);
+        Assert.Equal([dir["Saves of Zoë"], dir["Saves of Zoë"], Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)], lines);
+    }
+
+    [Fact] public void WithoutAFolderTheGameDoesNotOpen()
+    {
+        var (code, lines) = Ask(null);
+        Assert.NotEqual(0, code);
+        Assert.Empty(lines);
+    }
+}

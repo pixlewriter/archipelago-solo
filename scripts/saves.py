@@ -51,7 +51,13 @@ def compare(before, after):
                   + [f"changed: {k}" for k in before.keys() & after.keys() if before[k] != after[k]])
 
 
-def backup(game, folders, root=BACKUPS):
+def clone(place, copy):
+    # -c shares the space with the original until either one changes.
+    if subprocess.run(["cp", "-Rpc", place, copy], stderr=subprocess.DEVNULL).returncode:
+        subprocess.run(["cp", "-Rp", place, copy], check=True)
+
+
+def backup(game, folders, root=BACKUPS, duplicate=clone):
     stamp, n = time.strftime("%Y-%m-%d %H.%M.%S"), 1
     while True:
         target = root / (f"{game} {stamp}" + (f" ({n})" if n > 1 else ""))
@@ -64,9 +70,7 @@ def backup(game, folders, root=BACKUPS):
         if not place.exists():
             continue
         copy = target / f"{i} {place.name}"
-        # -c shares the space with the original until either one changes.
-        if subprocess.run(["cp", "-Rpc", place, copy], stderr=subprocess.DEVNULL).returncode:
-            subprocess.run(["cp", "-Rp", place, copy], check=True)
+        duplicate(place, copy)
         move = lambda s: {k.replace(str(place), str(copy), 1): v for k, v in s.items()}
         if compare(move(snapshot([place])), snapshot([copy])):
             sys.exit(f"The backup of {place} doesn't match it. Is the game open?")
