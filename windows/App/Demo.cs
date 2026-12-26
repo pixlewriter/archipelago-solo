@@ -20,6 +20,13 @@ internal static class Demo
             : Enumerable.Range(1, 14).Select(n => new LogItem(n % 5 == 0 ? "Progressive Pickaxe" : $"Resource Pack: {n * 10} Wood", $"Quest {n}: a check with rather a long name",
                 new[] { "", "key", "useful", "trap" }[n % 4])).ToList(), []));
         public Task<MissingChecks> MissingIn(string f, GameKind k) => Task.FromResult(new MissingChecks([], ""));
+        /// SOLO_SPOILERS=<folder with hitman.zip and so on> shows real logs in the pictures.
+        public Task<SpoilerLog> SpoilerIn(string f, GameKind k) => Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 } folder
+            ? real.SpoilerIn(Path.Combine(folder, k.Id() + ".zip"), k)
+            : Task.FromResult(new SpoilerLog(["Level - Mendoza"],
+                [new("Itempickup - Crowbar", "Level - Paris", "key", true), new("Disguise - Mendoza - Chef", "Melee - Claw Hammer", ""), new("Paris Completed", "Contract Piece", "key")],
+                [[new("", "Level - Mendoza", "key")], [new("Itempickup - Crowbar", "Level - Paris", "key")], [new("Boss", "Boss", "key")]],
+                [new("Goal Amount", "10")], [new("Community Center", ["[Pantry] Dry Bundle (1 required):", "\t1x Corn"])]));
         public async Task<Progress> ProgressOf(string f, GameKind k)
         {
             var info = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(f)!, "game.json"));

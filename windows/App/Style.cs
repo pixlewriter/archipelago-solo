@@ -75,6 +75,20 @@ internal static class Ui
         return b;
     }
 
+    /// How key items, useful items and traps are marked everywhere.
+    public static IBrush KindColor(string kind) => kind switch { "key" => Gold, "useful" => Blue, "trap" => Bad, _ => Faint };
+
+    public static AControl ItemTitle(LogItem i, GameKind k)
+    {
+        var word = i.Kind switch { "key" => "Key item", "useful" => "Useful", "trap" => "Trap", _ => "" };
+        var title = new WrapPanel();
+        var name = Text(i.Title(k), bold: true);
+        name.Margin = new(0, 0, 6, 0);
+        title.Children.Add(name);
+        if (word != "") title.Children.Add(Text(word, 11.5, KindColor(i.Kind)));
+        return title;
+    }
+
     public static AControl RedBar(double value, double width) => new Border
     {
         Background = Bar, CornerRadius = new(3), Height = 6, Width = width, HorizontalAlignment = HorizontalAlignment.Left,
@@ -133,6 +147,8 @@ internal static class Ui
         yield return S(x => x.OfType<Button>().Class("link"), (TemplatedControl.PaddingProperty, new Thickness(4)), (TemplatedControl.FontWeightProperty, FontWeight.Normal));
         yield return S(x => Inside(x.OfType<Button>().Class("link")), (ContentPresenter.BackgroundProperty, Brushes.Transparent), (ContentPresenter.ForegroundProperty, Blue));
         yield return S(x => x.OfType<ToggleButton>().Class("chip"), (TemplatedControl.PaddingProperty, new Thickness(10, 5)), (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)), (Layoutable.MarginProperty, new Thickness(0, 0, 7, 7)));
+        yield return S(x => x.OfType<Button>().Class("tab"), (TemplatedControl.CornerRadiusProperty, new CornerRadius(16)), (TemplatedControl.PaddingProperty, new Thickness(13, 6)));
+        yield return S(x => Inside(x.OfType<Button>().Class("tab").Class("chosen")), (ContentPresenter.BackgroundProperty, Red));
         yield return S(x => x.OfType<ToggleSwitch>(), (ToggleSwitch.OnContentProperty, null), (ToggleSwitch.OffContentProperty, null), (Layoutable.MinWidthProperty, 0d));
         yield return S(x => x.OfType<RadioButton>(), (Layoutable.MinHeightProperty, 26d), (TemplatedControl.PaddingProperty, new Thickness(6, 0, 0, 0)));
         yield return S(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center));

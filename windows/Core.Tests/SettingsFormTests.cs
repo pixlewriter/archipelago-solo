@@ -19,6 +19,7 @@ public class SettingsFormTests
         public Task<Description> Describe(GameKind k) => throw new NotSupportedException();
         public Task<MadeGame> Generate(Settings s, GameKind k, string into) => throw new NotSupportedException();
         public Task<Progress> ProgressOf(string f, GameKind k) => throw new NotSupportedException();
+        public Task<SpoilerLog> SpoilerIn(string f, GameKind k) => throw new NotSupportedException();
         public Task<Received> ReceivedIn(string f, GameKind k) => throw new NotSupportedException();
         public Task<MissingChecks> MissingIn(string f, GameKind k) => throw new NotSupportedException();
     }

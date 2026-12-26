@@ -68,6 +68,7 @@ public sealed class FakeHelper : IHelper
         File.WriteAllText(file, $"game {Generated}");
         return new(file, k == GameKind.Hitman ? "Agent47" : $"{k.Id()}-1");
     }
+    public Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k) => throw new NotSupportedException();
     public Task<Received> ReceivedIn(string gameFile, GameKind k) => Task.FromResult(new Received([], []));
     public Task<Progress> ProgressOf(string gameFile, GameKind k)
     {

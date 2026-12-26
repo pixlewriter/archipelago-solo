@@ -156,13 +156,7 @@ internal sealed class PlayingView : View
 
     private AControl Item(LogItem i)
     {
-        var (word, color) = i.Kind switch { "key" => ("Key item", Ui.Gold), "useful" => ("Useful", Ui.Blue), "trap" => ("Trap", Ui.Bad), _ => ("", Ui.Faint) };
-        var title = new WrapPanel();
-        var name = Ui.Text(i.Title(Def.Kind), bold: true);
-        name.Margin = new(0, 0, 6, 0);
-        title.Children.Add(name);
-        if (word != "") title.Children.Add(Ui.Text(word, 11.5, color));
-        var words = Ui.Column(2, title, Ui.Text(i.Origin(Def.Kind), 12.5, Ui.Soft));
-        return new Border { BorderBrush = color, BorderThickness = new(3, 0, 0, 0), Padding = new(10, 0, 8, 0), Margin = new(0, 0, 0, 11), Child = words };
+        var words = Ui.Column(2, Ui.ItemTitle(i, Def.Kind), Ui.Text(i.Origin(Def.Kind), 12.5, Ui.Soft));
+        return new Border { BorderBrush = Ui.KindColor(i.Kind), BorderThickness = new(3, 0, 0, 0), Padding = new(10, 0, 8, 0), Margin = new(0, 0, 0, 11), Child = words };
     }
 }

@@ -12,6 +12,7 @@ public interface IHelper
     Task<Progress> ProgressOf(string gameFile, GameKind k);
     Task<Received> ReceivedIn(string gameFile, GameKind k);
     Task<MissingChecks> MissingIn(string gameFile, GameKind k);
+    Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k);
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -46,6 +47,8 @@ public sealed class HelperClient(string python, string script, string? log = nul
     public Task<Progress> ProgressOf(string gameFile, GameKind k) => Ask<Progress>("progress", new(k, GameFile: gameFile));
     public Task<Received> ReceivedIn(string gameFile, GameKind k) => Ask<Received>("received", new(k, GameFile: gameFile));
     public Task<MissingChecks> MissingIn(string gameFile, GameKind k) => Ask<MissingChecks>("missing", new(k, GameFile: gameFile));
+
+    public Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k) => Ask<SpoilerLog>("spoiler", new(k, GameFile: gameFile));
 
     private static SoloException Gone => new("The settings helper stopped. Try again.");
 

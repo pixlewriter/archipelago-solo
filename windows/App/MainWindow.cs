@@ -47,6 +47,7 @@ public sealed class MainWindow : Window
             model.IsPlaying ? now as PlayingView ?? new PlayingView(model)
             : !model.IsReady ? null
             : model is { Screen: Screen.NewGame, Form: { } form } ? now is NewGameView n && n.Form == form ? n : new NewGameView(model, this, form)
+            : model is { Screen: Screen.Spoiler, Spoiler: { } s } ? now is SpoilerView v && v.Log == s.Log ? v : new SpoilerView(model, s.Game, s.Log)
             : model.Screen == Screen.Picker ? now as PickerView ?? new PickerView(model)
             : now as StartView ?? new StartView(model, this);
         if (next is null) page.Content = page.Content ?? new ProgressBar { IsIndeterminate = true, Width = 200, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

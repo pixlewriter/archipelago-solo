@@ -300,6 +300,33 @@ public class ScreenTests
         await s.Until(() => s.Model.Sequence.Phase == Phase.Playing);
     });
 
+    [Fact] public Task TheSpoilerLogOpensInTheApp() => Run(async s =>
+    {
+        await WithRuns(s);
+        await s.Model.OpenSpoilerLog(s.Model.Games.First(x => x.Name == "Freelancer-style"));
+        await s.Until(() => s.Says("Spoiler log") && s.Says("Freelancer-style") && s.Says("3 places"));
+        Assert.True(s.Says("Picked up: Crowbar") && s.Says("New mission: Paris") && s.Says("Claw Hammer"));
+        Assert.All(s.All<Button>(), b => Assert.NotEmpty(Shown.NameOf(b)));
+        var search = s.All<TextBox>().Single();
+        search.Text = "claw";
+        await s.Until(() => s.Says("1 of 3") && !s.Says("Contract Piece"));
+        search.Text = "";
+        s.All<CheckBox>().First(c => (string?)c.Content == "Not found yet").IsChecked = true;
+        await s.Until(() => s.Says("2 of 3") && !s.Says("Picked up: Crowbar"));
+        search.Text = "zzz";
+        await s.Until(() => s.Says("Nothing matches."));
+        s.Click("Walkthrough");
+        await s.Until(() => s.Says("You start with") && s.Says("Step 1") && s.Says("Step 2") && s.Says("Boss"));
+        s.Click("Community Center");
+        await s.Until(() => s.Says("[Pantry] Dry Bundle (1 required)") && s.Says("1x Corn"));
+        s.Click("Settings");
+        await s.Until(() => s.Says("Goal Amount"));
+        s.Click("Places");
+        await s.Until(() => s.All<TextBox>().Single().Text == "zzz");
+        s.Click("Back");
+        await s.Until(() => s.Says("Continue game"));
+    });
+
     [Fact] public Task EveryButtonHasAName() => Run(async s =>
     {
         await WithRuns(s);
@@ -323,6 +350,21 @@ public class ScreenTests
             await Demo.AddSamples(s.Model);
             await s.Until(() => s.Says("Freelancer-style"));
             await Save("start");
+            if (Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 })
+            {
+                foreach (var k in GameKinds.All)
+                {
+                    await s.Model.OpenSpoilerLog(s.Model.Games.First(g => g.Kind == k));
+                    foreach (var tab in s.Model.Spoiler!.Value.Log.More.Select(m => m.Title).Prepend("Settings").Prepend("Walkthrough").Prepend("Places"))
+                    {
+                        await s.Until(() => s.Says("Spoiler log"));
+                        s.Click(tab);
+                        await Save($"spoiler-{k.Id()}-{tab}");
+                    }
+                }
+                s.Model.Screen = Screen.Start;
+                await s.Until(() => s.Says("Continue game"));
+            }
             foreach (var k in GameKinds.All)
             {
                 await s.Model.OpenNewGame(k);

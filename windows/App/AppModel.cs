@@ -2,7 +2,7 @@ using System.Diagnostics;
 using ArchipelagoSolo.Windows;
 namespace ArchipelagoSolo.App;
 
-public enum Screen { Start, Picker, NewGame }
+public enum Screen { Start, Picker, NewGame, Spoiler }
 
 /// Joins the parts together and decides which screen shows. Used from the screen's thread only.
 public sealed class AppModel : IDisposable
@@ -22,6 +22,8 @@ public sealed class AppModel : IDisposable
     public IReadOnlyList<Game> Games { get; private set; } = [];
     public Dictionary<Guid, Progress> Progress { get; } = [];
     public SettingsForm? Form { get; private set; }
+    /// The run whose spoiler log is open.
+    public (Game Game, SpoilerLog Log)? Spoiler { get; private set; }
     public bool IsReady { get; private set; }
     /// Games that can't be played yet, and what is missing.
     public Dictionary<GameKind, string> Unavailable { get; } = [];
@@ -177,7 +179,18 @@ public sealed class AppModel : IDisposable
         Tell();
     }
 
-    public Task ShowSpoilerLog(Game g) => Attempt(async () =>
+    public async Task OpenSpoilerLog(Game g)
+    {
+        try
+        {
+            Spoiler = (g, await helper.SpoilerIn(g.GameFile, g.Kind));
+            if (!IsPlaying) Screen = Screen.Spoiler;
+        }
+        catch (Exception e) { Message = $"The spoiler log couldn't be opened. {e.Message}"; }
+    }
+
+    /// The log as Archipelago wrote it.
+    public Task ShowSpoilerText(Game g) => Attempt(async () =>
     {
         var file = Path.Combine(Path.GetTempPath(), $"Spoiler log {g.Id.ToString()[..8]}.txt");
         await File.WriteAllTextAsync(file, GameStore.SpoilerLog(g));

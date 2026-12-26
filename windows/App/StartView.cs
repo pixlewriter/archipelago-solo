@@ -69,7 +69,7 @@ internal sealed class StartView : View
         if (g.IsReadable)
         {
             menu.Items.Add(Item("Rename…", () => window.AskToRename(g)));
-            menu.Items.Add(Item("Show Spoiler Log", () => _ = model.ShowSpoilerLog(g)));
+            menu.Items.Add(Item("Show Spoiler Log", () => _ = model.OpenSpoilerLog(g)));
             menu.Items.Add(new Separator());
         }
         menu.Items.Add(Item("Delete…", () => window.AskToDelete(g)));
