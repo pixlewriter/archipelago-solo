@@ -1,0 +1,64 @@
+diff --git a/patcher-darwin/src/main.cpp b/patcher-darwin/src/main.cpp
+index 3572772..ae99187 100644
+--- a/patcher-darwin/src/main.cpp
++++ b/patcher-darwin/src/main.cpp
+@@ -118,7 +118,7 @@ int main(int argc, char *argv[]) {
+         // ReSharper disable once CppDFAEndlessLoop
+         while (true) {
+             patcher.patch_all_processes(options);
+-            std::this_thread::sleep_for(std::chrono::seconds(1));
++            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+         }
+     }
+ 
+diff --git a/patcher-darwin/src/scanner.cpp b/patcher-darwin/src/scanner.cpp
+index 442fa4b..f888807 100644
+--- a/patcher-darwin/src/scanner.cpp
++++ b/patcher-darwin/src/scanner.cpp
+@@ -348,11 +348,45 @@ namespace peacock {
+                   VM_PROT_READ | VM_PROT_WRITE, "configdomain"),
+         };
+ 
++        // LOCAL FIX: the game builds this string with a hard-coded length of 11,
++        // so "http://{0}a" yields "http://127.0.0.1a", which macOS 27 refuses to
++        // resolve. Shorten the length to 10 and write "http://{0}" instead.
++        std::vector<uint64_t> length_sites;
++        for (const int m: find_pattern(exe_data, 0,
++                                       "68 01 80 52 08 00 B0 72 E8 33 00 B9")) {
++            // The next two instructions must load the address of our string:
++            //   adrp x8, page ; add x8, x8, #offset
++            uint32_t adrp, add;
++            memcpy(&adrp, &exe_data[m + 12], 4);
++            memcpy(&add, &exe_data[m + 16], 4);
++            if ((adrp & 0x9F00001Fu) != 0x90000008u ||
++                (add & 0xFFC003FFu) != 0x91000108u)
++                continue;
++            int64_t pages = ((adrp >> 29) & 3) | (((adrp >> 5) & 0x7FFFF) << 2);
++            if (pages & 0x100000)
++                pages -= 0x200000;
++            const int64_t target = ((static_cast<int64_t>(m) + 12) & ~0xFFFLL) +
++                                   pages * 4096 + ((add >> 10) & 0xFFF);
++            if (target == static_cast<int64_t>(protocol_offset))
++                length_sites.push_back(m);
++        }
++
++        if (length_sites.size() != 1) {
++            log("AOB scan failed: protocol length found " +
++                std::to_string(length_sites.size()) + " matches (expected 1)");
++            return std::nullopt;
++        }
++        log("  protocol length:           0x" + to_hex(length_sites[0]));
++
+         version.protocol = {
+             Patch(protocol_offset,
+                   str_bytes("https://{0}"),
+-                  str_bytes("http://{0}a"),
++                  {'h', 't', 't', 'p', ':', '/', '/', '{', '0', '}', 0x00},
+                   VM_PROT_READ),
++            Patch(length_sites[0],
++                  {0x68, 0x01, 0x80, 0x52}, // mov w8, #11
++                  {0x48, 0x01, 0x80, 0x52}, // mov w8, #10
++                  VM_PROT_READ | VM_PROT_EXECUTE),
+         };
+ 
+         version.dynres_noforceoffline = {

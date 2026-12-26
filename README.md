@@ -1,29 +1,115 @@
-# Archipelago
+# Archipelago Solo
 
-A Mac app that creates, continues and runs solo Archipelago games of HITMAN, Balatro,
-Stardew Valley, Terraria and shapez. Design: `../docs/2026-12-25-archipelago-app-design.md`.
+A Mac app for playing [Archipelago](https://archipelago.gg) randomizers on your own. Pick a game,
+choose settings, press **Play**. The app creates the run, starts everything it needs, and opens the
+game with saves kept apart from your normal ones.
 
-- `Sources/SoloCore`: games, settings, start/stop order, and the programs it runs
+Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria and shapez**.
+
+![The list of runs](docs/images/continue.png)
+
+| Choosing settings | While you play |
+|---|---|
+| ![Settings](docs/images/settings.png) | ![Playing](docs/images/playing.png) |
+
+- Keep as many runs as you like, each with its own progress.
+- Conflicting settings are caught before the run is created.
+- See the connection and every item you receive.
+- Each run of Balatro, Stardew Valley, Terraria and shapez has its own save folder.
+
+This is a personal, unofficial project. It isn't connected to Archipelago or to any of the games'
+makers. You need your own copy of each game. **Back up your saves first.**
+
+A Windows version is planned. There isn't one yet.
+
+## Setting it up
+
+There is no installer, and the folder names below are fixed. The app checks each game and says what is
+missing, so you only need the parts for the games you play. It was made and tested on one Apple silicon
+Mac, with the Steam versions of the games.
+
+### 1. Archipelago, from source
+
+The app runs Archipelago's own Python files, so the packaged download won't do. It must be in
+`~/Archipelago`. Version 0.6.8 is what this was tested with.
+
+    git clone --branch 0.6.8 https://github.com/ArchipelagoMW/Archipelago.git ~/Archipelago
+    cd ~/Archipelago
+    python3.13 -m venv venv
+    venv/bin/python ModuleUpdate.py --yes
+
+### 2. The games you want
+
+Install each game through Steam, then add its Archipelago mod.
+
+| Game | What to add |
+|---|---|
+| **Balatro** | [Lovely](https://github.com/ethangreen-dev/lovely-injector) (`liblovely.dylib`) in the game's folder. [Steamodded](https://github.com/Steamodded/smods) and [BalatroAP](https://github.com/BurndiL/BalatroAP) in `~/HITMAN-Archipelago/Mods/Balatro`, in folders named `Steamodded` and `BalatroAP`. `balatro.apworld` in `~/Archipelago/custom_worlds`. |
+| **Stardew Valley** | [SMAPI](https://smapi.io) in the game's folder. [StardewArchipelago](https://github.com/agilbert1412/StardewArchipelago) in `~/HITMAN-Archipelago/Mods/Stardew Valley`. |
+| **Terraria** | tModLoader, and [the Archipelago mod](https://steamcommunity.com/sharedfiles/filedetails/?id=2922217554) from the Steam Workshop. Recipe Browser, Boss Checklist, Magic Storage and Ore Excavator are optional. |
+| **shapez** | [shapezipelago](https://mod.io/g/shapez/m/shapezipelago) in shapez's normal mods folder. |
+| **HITMAN** | More work: see [hitman/README.md](hitman/README.md). |
+
+### 3. The app
+
+You need Xcode or its command line tools, with Swift 6.
+
+    git clone https://github.com/pixlewriter/archipelago-solo.git
+    cd archipelago-solo
+    scripts/build.sh
+    mkdir -p ~/HITMAN-Archipelago
+    ditto build/Archipelago.app ~/HITMAN-Archipelago/Archipelago.app
+
+Open it from there. Any other copy of the app works with separate test runs. To start it from Steam, use
+**Games > Add a Non-Steam Game to My Library**.
+
+## Playing
+
+1. Press **New game**, choose a game and its settings, then **Play**. Later, use **Continue**.
+2. Follow the steps the app shows. Some games need a click or two to connect.
+3. When you're done, quit the game, then press **Save and stop**.
+
+**Terraria:** your own Steam Cloud characters and worlds can also appear in its list. Only open the ones
+you made for the run.
+
+**HITMAN:** all runs share one Peacock profile, so quit HITMAN before switching runs.
+
+## Working on it
+
+- [Adding a game](docs/ADDING_A_GAME.md)
+- `Sources/SoloCore`: runs, settings, the start and stop order, and the programs it runs
 - `Sources/SoloApp`: the screens
-- `Sources/SoloCore/Setups`: how each game is found, prepared and opened with its own saves
-- `Sources/SoloCore/Layouts`: the settings sections of each game
-- `helper/solo_helper.py`: reads settings from Archipelago, creates games, reads progress; `helper/games` has each game's rules
+- `helper`: Python that reads settings from Archipelago, creates runs and reads progress
+- `hitman`: extra parts for HITMAN on the Mac
 
 Commands:
 
     scripts/all-tests.sh         every test suite
+    scripts/demo-pictures.sh     a picture of every screen, using sample data
     scripts/saves.py             checks that trying a game leaves the normal saves alone
-    scripts/demo-pictures.sh     pictures of every screen, using sample data
     scripts/build.sh             builds the app into build/
 
-Only `~/HITMAN-Archipelago/Archipelago.app` uses the real runs. Any other copy uses `build/test-runs`.
+The tests need Archipelago and the mods above, and one suite also needs Peacock. `scripts/install.sh`
+replaced an earlier HITMAN-only app on the author's Mac; you don't need it.
 
 Rules that protect progress:
 
-1. The client must connect before HITMAN opens. Peacock keeps finished checks in one
-   profile for all games and swaps them only when HITMAN logs in.
-2. Never start the server on a save that can't be read: it would replace it with an empty
-   game. `GameStore.prepare` checks this and keeps `Progress backup.apsave` in the game's folder.
+1. The client must connect before HITMAN opens. Peacock keeps finished checks in one profile for all
+   runs and swaps them only when HITMAN logs in.
+2. Never start the server on a save that can't be read: it would replace it with an empty one.
+   `GameStore.prepare` checks this and keeps `Progress backup.apsave` in the run's folder.
 3. Never request Peacock's `/_wf/archipelago/checks`. Reading it empties it.
 4. A new game must keep its saves in the run's own `Saves` folder. Prove it with `scripts/saves.py`
    before anyone plays it.
+
+## Credits
+
+Everything here rests on other people's work: [Archipelago](https://github.com/ArchipelagoMW/Archipelago),
+[Peacock](https://github.com/thepeacockproject/Peacock), the
+[HITMAN world](https://github.com/BenDipp/Archipelago), and the mods linked above. None of them are included.
+
+- The app icon is the Archipelago logo, © 2022 Krista Corkos and Christopher Wilson,
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+- `hitman/peacock` is based on Peacock and is under the [AGPL-3.0](hitman/peacock/LICENSE).
+- Game pictures come from the Steam library on your own Mac. Those in the screenshots belong to the
+  games' publishers.
