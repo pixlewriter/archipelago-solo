@@ -1,6 +1,7 @@
 import Foundation
 
-/// Balatro keeps its saves in the home folder's Library. Each run gets a home folder of its own,
+/// Balatro keeps its saves in the home folder's Library, and finds that folder through HOME (it
+/// ignores CFFIXED_USER_HOME). Each run gets a home folder of its own,
 /// so the usual profiles, and the ones Crosswind manages, are never opened.
 public struct BalatroSetup: GameSetup {
     let game, mods, world: URL
@@ -21,13 +22,18 @@ public struct BalatroSetup: GameSetup {
     public func prepare(_ r: Run, port: Int) throws {
         let folder = r.saves.appending(path: "Library/Application Support/Balatro")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Until the tutorial is done, Balatro starts over instead of offering to continue a round.
+        let settings = folder.appending(path: "settings.jkr")
+        if !FileManager.default.fileExists(atPath: settings.path) {
+            try Data(#"return {["tutorial_complete"]=true,}"#.utf8).write(to: settings, options: .atomic)
+        }
         let c = Connection(APAddress: "localhost", APPort: port, APSlot: r.player, APPassword: "")
         try JSONEncoder().encode(c).write(to: folder.appending(path: "APSettings.json"), options: .atomic)
     }
 
     public func open(_ r: Run) -> OpenCommand {
         OpenCommand(program: program.path, environment: [
-            "DYLD_INSERT_LIBRARIES": loader.path, "LOVELY_MOD_DIR": mods.path, "CFFIXED_USER_HOME": r.saves.path,
+            "DYLD_INSERT_LIBRARIES": loader.path, "LOVELY_MOD_DIR": mods.path, "HOME": r.saves.path,
         ], folder: game)
     }
 

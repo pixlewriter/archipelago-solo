@@ -35,12 +35,23 @@ import Testing
         #expect(contents(folder) == ["APSettings.json", "settings.jkr"])
     }
 
+    /// While the tutorial is unfinished, Balatro starts over instead of offering to continue a round.
+    @Test func tutorialIsAlreadyDoneInANewRun() throws {
+        let file = run.saves.appending(path: "Library/Application Support/Balatro/settings.jkr")
+        try setup.prepare(run, port: 38281)
+        #expect(try String(contentsOf: file, encoding: .utf8) == #"return {["tutorial_complete"]=true,}"#)
+        // What the game saved itself is kept.
+        try Data("the game's own".utf8).write(to: file)
+        try setup.prepare(run, port: 38281)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "the game's own")
+    }
+
     @Test func opensWithItsOwnModsAndSaves() {
         let c = setup.open(run)
         #expect(c.program == dir.path + "/Balatro/Balatro.app/Contents/MacOS/love")
         #expect(c.folder.path == dir.path + "/Balatro")
         #expect(c.environment == ["DYLD_INSERT_LIBRARIES": dir.path + "/Balatro/liblovely.dylib",
-                                  "LOVELY_MOD_DIR": dir.path + "/Mods/Balatro", "CFFIXED_USER_HOME": run.saves.path])
+                                  "LOVELY_MOD_DIR": dir.path + "/Mods/Balatro", "HOME": run.saves.path])
         #expect(!c.handsOver)
     }
 
