@@ -32,6 +32,7 @@ public static class Live
             ServerCommand = [python, "MultiServer.py", "--host", "localhost", "--port", "38281"],
             ClientCommand = [python, "Launcher.py", "HITMAN World of Assassination Client", "--", "--connect", "localhost:38281"],
             RelayCommand = [python, "-B", Path.Combine(AppContext.BaseDirectory, "helper", "relay.py"), "--port", "38281"],
+            HintCommand = [python, "-B", Path.Combine(AppContext.BaseDirectory, "helper", "hints.py"), "--port", "38281"],
             PeacockCommand = [Path.Combine(peacock, "nodedist", "node.exe"), "--enable-source-maps", "--harmony", "chunk0.js", "--hmr"],
             PeacockFolder = peacock, PeacockUrl = new("http://127.0.0.1/_wf/archipelago"),
             PatcherCommand = [Path.Combine(peacock, "PeacockPatcher.exe"), "--headless"],

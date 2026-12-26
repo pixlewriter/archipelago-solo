@@ -56,16 +56,27 @@ class RealWebsite(unittest.TestCase):
             self.assertTrue(until(lambda: g.got("Connected"), 60), (r.lines, r.errors))
         # One of Robin's places holds something for Sam.
         gift, (item, _, _) = next((p, v) for p, v in data["locations"][1].items() if v[1] == 2)
-        games[0].check(gift)
+        early = [gift] + [p for p in data["locations"][1] if p != gift][:max(1, len(data["locations"][1]) // 10) - 1]
+        for p in early:
+            games[0].check(p)
         words = solo_helper.Words(data)
         expected = {"item": words.item(2, item), "place": words.place(1, gift), "from": "Robin"}
         self.assertTrue(until(lambda: any({k: json.loads(l).get(k) for k in expected} == expected for l in list(relays[1].lines) if '"item"' in l)), relays[1].lines[-3:])
+
+        # Robin has earned one hint by now.
+        self.assertTrue(until(lambda: (h := relays[0].all("hints")) and h[-1] and h[-1]["points"] == h[-1]["cost"] == len(early)), relays[0].all("hints")[-1:])
+        wanted = next(i for p, (i, owner, _) in data["locations"][1].items() if owner == 1 and p not in early)
+        relays[0].program.stdin.write(f"/hint {wanted}\n")
+        relays[0].program.stdin.flush()
+        self.assertTrue(until(lambda: relays[0].all("answer")), relays[0].lines[-3:])
+        self.assertEqual((relays[0].all("answer"), relays[0].all("hints")[-1]["points"]), (["new"], 0))
+        self.assertIn((wanted, "Robin", False), [(h["id"], h["to"], h["found"]) for h in relays[0].all("hints")[-1]["list"]])
 
         # The room falls asleep. A check made then arrives once it wakes.
         port = web.room(room["room"])["port"]
         asleep = until(lambda: not web.answers(port), 60, 0.5)
         self.assertTrue(asleep, "the room never slept")
-        later = next(p for p in data["locations"][1] if p != gift)
+        later = next(p for p in data["locations"][1] if p not in early)
         games[0].check(later)
         self.assertTrue(until(lambda: relays[0].all("unsent")[-1] == 0 and relays[0].room() == "connected" and "reconnecting" in relays[0].all("room"), 60),
                         relays[0].lines)
@@ -73,10 +84,10 @@ class RealWebsite(unittest.TestCase):
         time.sleep(1)
         for r in relays:
             r.exit()
-        self.assertEqual(sorted(json.loads((run / "unsent.json").read_text())["sent"]), sorted([gift, later]))
+        self.assertEqual(sorted(json.loads((run / "unsent.json").read_text())["sent"]), sorted([*early, later]))
 
         # What the website says about it. It looks at the room about once a minute.
-        state = until(lambda: (s := shared.shared({"game": "hitman", "run_dir": str(other)}))["players"][0]["done"] == 2 and s, 75, 3)
+        state = until(lambda: (s := shared.shared({"game": "hitman", "run_dir": str(other)}))["players"][0]["done"] == len(early) + 1 and s, 75, 3)
         self.assertTrue(state, shared.shared({"game": "hitman", "run_dir": str(other)})["players"])
         self.assertIsNone(state["warning"])
         self.assertIn({"item": expected["item"], "source": f"From Robin: {expected['place']}"}, [{k: i[k] for k in ("item", "source")} for i in state["received"]["items"]])

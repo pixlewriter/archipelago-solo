@@ -45,7 +45,7 @@ public sealed class MainWindow : Window
     private void Refresh()
     {
         View? now = page.Content as View, next =
-            model.IsPlaying ? now as PlayingView ?? new PlayingView(model)
+            model.IsPlaying ? now as PlayingView ?? new PlayingView(model, this)
             : !model.IsReady ? null
             : model is { Screen: Screen.NewGame, Form: { } form } ? now is NewGameView n && n.Form == form ? n : new NewGameView(model, this, form)
             : model is { Screen: Screen.Spoiler, Spoiler: { } s } ? now is SpoilerView v && v.Log == s.Log ? v : new SpoilerView(model, s.Game, s.Log)

@@ -39,6 +39,14 @@ internal static class Demo
         public Task Export(Settings s, GameKind k, OwnPlayer player, string to) => File.WriteAllTextAsync(to, player.Name);
         public bool Down, Gone;
         public string? Warning;
+        public Task<HintList> HintItems(string? f, GameKind k, int slot)
+        {
+            (string, string)[] all = k == GameKind.Hitman
+                ? [("Level - Dubai", "Missions"), ("Level - Mumbai", "Missions"), ("Level - Paris", "Missions"), ("Pistol - Silenced Pistol", "Gear"), ("Poison - Emetic Grenade", "Gear"), ("Tool - Lockpick", "Gear"),
+                   ("Explosive - An Explosive With A Name That Goes On For Much Longer Than Usual", "Gear"), ("Suit - Tactical Turtleneck", "Outfits"), ("Starting Location - Paris - Attic", "Places"), ("Contract Piece", "Other")]
+                : [("Baron", "Jokers"), ("Blueprint", "Jokers"), ("Mime", "Jokers"), ("Ghost Deck", "Decks"), ("Red Stake", "Stakes"), ("The Sun", "Cards"), ("Mega Arcana Pack", "Packs")];
+            return Task.FromResult(new HintList(all.Select((x, n) => new HintItem(n, x.Item1, x.Item2, k == GameKind.Hitman ? 1 : null)).ToList(), k == GameKind.Hitman));
+        }
         public Task<MissingChecks> MissingIn(string f, GameKind k) => Task.FromResult(new MissingChecks([], ""));
         /// SOLO_SPOILERS=<folder with hitman.zip and so on> shows real logs in the pictures.
         public Task<SpoilerLog> SpoilerIn(string f, GameKind k) => Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 } folder
@@ -75,6 +83,11 @@ internal static class Demo
         public async Task StopPart(Part p) { await Task.Delay(50); Alive.Remove(p); }
         public Task<string?> Trouble(Part p) => Task.FromResult<string?>(null);
         public string Log(Part p) => Path.Combine(Path.GetTempPath(), "nowhere");
+        public readonly string Hints = Path.Combine(Path.GetTempPath(), $"solo demo hints {Guid.NewGuid()}");
+        public readonly List<int> Asked = [];
+        public Task<bool> AskHint(int item) { Asked.Add(item); return Task.FromResult(true); }
+        public Task RestartHints() => Task.CompletedTask;
+        public string HintLog(bool shared) => Hints;
     }
 
     internal sealed class Overlays : IOverlays
@@ -104,6 +117,15 @@ internal static class Demo
 
     public static void OpenGame(AppModel m) => ((SampleServices)m.Services).Alive.Add(Part.Game);
     public static void CloseGame(AppModel m) => ((SampleServices)m.Services).Alive.Remove(Part.Game);
+
+    public static IReadOnlyList<int> Asked(AppModel m) => ((SampleServices)m.Services).Asked;
+    /// Adds to what the sample game's server has said about hints.
+    public static void Hear(AppModel m, params object[] lines) =>
+        File.AppendAllLines(((SampleServices)m.Services).Hints, lines.Select(l => System.Text.Json.JsonSerializer.Serialize(l, Json.Options)));
+    public static object State(int points, int cost, params Hint[] list) => new { Hints = new HintState(points, cost, 1, [], [.. list]) };
+    public static readonly Hint[] SoloHints = [new(5, "Tool - Lockpick", "Itempickup - Crowbar", "Agent47", "Agent47", true, false, "key"), new(90, "Level - Berlin", "Miami Completed", "Agent47", "Agent47", true, true, "key")],
+        SharedHints = [new(1, "Blueprint", "Quest: Getting Started", "Sam", "Robin", true, false, "key"), new(91, "Progressive Fishing Rod", "Shop Item 5 at White Stake", "Robin", "Sam", false, false, "useful"),
+            new(92, "Rusty Key", "Shop Item 2 at White Stake", "Robin", "Sam", false, true, "key")];
 
     /// A run shared with two others.
     public static async Task<Game> AddShared(AppModel m)

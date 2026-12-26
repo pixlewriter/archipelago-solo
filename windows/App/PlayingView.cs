@@ -11,12 +11,13 @@ internal sealed class PlayingView : View
     private readonly AppModel model;
     private readonly Live_<string> top, status, bottom;
     private readonly ItemsControl items;
+    private readonly HintsView hints;
     private readonly TextBlock count = Ui.Text("0", color: Ui.Soft), nothing = Ui.Text("New items will show up here.", color: Ui.Soft);
     private IReadOnlyList<LogItem> shown = [];
     private LaunchSequence Seq => model.Sequence;
     private GameDefinition Def => Seq.Definition;
 
-    public PlayingView(AppModel model)
+    public PlayingView(AppModel model, MainWindow window)
     {
         this.model = model;
         top = new(() => $"{Seq.Game?.Name}|{Headline()}", () =>
@@ -37,8 +38,19 @@ internal sealed class PlayingView : View
         head.Margin = new(0, 0, 0, 10);
         var log = new DockPanel();
         log.Children.AddRange([head, nothing, new ScrollViewer { Content = items }]);
-        var right = Ui.Card(log);
-        var middle = new Grid { ColumnDefinitions = new("*,300"), ColumnSpacing = 26, Margin = new(0, 18, 0, 0) };
+        hints = new(model, window) { IsVisible = false };
+        Button received = null!, asking = null!;
+        void Show(bool h) { (hints.IsVisible, log.IsVisible) = (h, !h); asking.Classes.Set("chosen", h); received.Classes.Set("chosen", !h); }
+        (received, asking) = (Ui.Button("Received", () => Show(false)), Ui.Button("Hints", () => Show(true)));
+        received.Classes.Add("tab"); asking.Classes.Add("tab");
+        Show(false);
+        var tabs = Ui.Line_(7, received, asking);
+        tabs.Margin = new(0, 0, 0, 12);
+        DockPanel.SetDock(tabs, Dock.Top);
+        var side = new DockPanel();
+        side.Children.AddRange([tabs, new Panel { Children = { log, hints } }]);
+        var right = Ui.Card(side);
+        var middle = new Grid { ColumnDefinitions = new("*,340"), ColumnSpacing = 26, Margin = new(0, 18, 0, 0) };
         Grid.SetColumn(right, 1);
         middle.Children.AddRange([new ScrollViewer { Content = status }, right]);
         DockPanel.SetDock(top, Dock.Top);
@@ -50,7 +62,7 @@ internal sealed class PlayingView : View
 
     public override void Update()
     {
-        top.Update(); status.Update(); bottom.Update();
+        top.Update(); status.Update(); bottom.Update(); hints.Update();
         if (ReferenceEquals(shown, model.Feed.Items)) return;
         shown = model.Feed.Items;
         items.ItemsSource = shown.Reverse().ToList();  // newest first
@@ -166,7 +178,7 @@ internal sealed class PlayingView : View
     {
         var stop = Ui.Button(Seq.Phase == Phase.Stopping ? "Saving…" : "Save and stop", () => _ = model.Attempt(model.SaveAndStop));
         stop.IsEnabled = Seq.Phase == Phase.Playing;
-        var line = Ui.Spread(16, Ui.Text(Def.Parts.Contains(Part.Client) ? "Progress saves automatically. To get hints, type in the HITMAN client window." : "Progress saves automatically.", color: Ui.Soft), stop);
+        var line = Ui.Spread(16, Ui.Text("Progress saves automatically.", color: Ui.Soft), stop);
         line.Margin = new(0, 14, 0, 0);
         return line;
     }

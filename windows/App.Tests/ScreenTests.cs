@@ -462,6 +462,84 @@ public class ScreenTests
         await s.Until(() => s.Says("2 checks couldn't be sent to the room yet."));
     });
 
+    private static async Task Playing(Shown s, string run)
+    {
+        s.Click("Continue " + run);
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing && s.Says("Items received"));
+    }
+
+    [Fact] public Task AskingForAHint() => Run(async s =>
+    {
+        await WithRuns(s);
+        await Playing(s, "Freelancer-style");
+        s.Click("Hints");
+        await s.Until(() => s.Says("Hints aren't connected right now.") && !s.Says("Items received"));
+        s.ButtonNamed("Try again");
+        Demo.Hear(s.Model, Demo.State(13, 20));
+        await s.Model.UpdateFeed();
+        await s.Until(() => s.Says("No hints ready yet") && s.Says("7 more checks until your next hint."));
+        Assert.False(s.ButtonNamed("Ask for a hint").IsEffectivelyEnabled);
+        Demo.Hear(s.Model, Demo.State(64, 20, Demo.SoloHints));
+        await s.Model.UpdateFeed();
+        await s.Until(() => s.Says("3 hints ready") && s.Says("Pick up: Crowbar") && s.Says("New mission: Berlin"));
+        s.Click("Ask for a hint");
+        await s.Until(() => s.Says("What are you looking for?") && s.Says("Choose an item you still need."));
+        Assert.False(s.ButtonNamed("Get hint").IsEffectivelyEnabled);
+        s.All<TextBox>().Single().Text = "paris";
+        await s.Until(() => s.All<ListBoxItem>().Count() == 2);
+        var list = s.All<ListBox>().Single();
+        list.SelectedIndex = 0;
+        await s.Until(() => s.Says("Uses 20 of your 64 points."));
+        s.Click("Get hint");
+        await s.Until(() => s.Says("Asking…"));
+        Assert.False(s.ButtonNamed("Asking…").IsEffectivelyEnabled);
+        Demo.Hear(s.Model, new { asked = 2, answer = "nothing" });
+        await s.Until(() => s.Says("That item isn't left to find in this run. No points were used."));
+        Assert.Equal(0, list.SelectedIndex);
+        s.Click("Get hint");
+        Demo.Hear(s.Model, Demo.State(44, 20, [.. Demo.SoloHints, new(2, "Level - Paris", "Disguise - Chef", "Agent47", "Agent47", true, false, "key")]), new { asked = 2, answer = "new" });
+        await s.Until(() => !s.Says("What are you looking for?") && s.Says("2 hints ready") && s.Says("Wear disguise: Chef"));
+        Assert.Equal([2, 2], Demo.Asked(s.Model));
+        s.Click("Received");
+        await s.Until(() => s.Says("Items received") && !s.Says("2 hints ready"));
+    });
+
+    [Fact] public Task ChoosingFromAGroup() => Run(async s =>
+    {
+        await WithRuns(s);
+        await Playing(s, "Freelancer-style");
+        Demo.Hear(s.Model, Demo.State(64, 20, Demo.SoloHints));
+        await s.Model.UpdateFeed();
+        s.Click("Hints");
+        await s.Until(() => s.Says("3 hints ready"));
+        s.Click("Ask for a hint");
+        await s.Until(() => s.All<ListBox>().Any() && s.All<ListBox>().Single().ItemCount == 10);
+        s.Click("Gear");
+        await s.Until(() => s.All<ListBoxItem>().Count() == 4 && s.Says("Hint ready"));
+        s.All<ListBox>().Single().SelectedIndex = 2;
+        await s.Until(() => s.Says("You already have a hint for this."));
+        Assert.False(s.ButtonNamed("Get hint").IsEffectivelyEnabled);
+        s.All<TextBox>().Single().Text = "zzz";
+        await s.Until(() => s.Says("No item you still need matches that."));
+        s.Click("Cancel");
+        await s.Until(() => !s.Says("What are you looking for?"));
+    });
+
+    [Fact] public Task FriendsHintsInASharedRun() => Run(async s =>
+    {
+        await WithRuns(s);
+        await Demo.AddShared(s.Model);
+        await s.Until(() => s.Says("Friday group"));
+        await Playing(s, "Friday group");
+        Demo.Hear(s.Model, Demo.State(51, 37, Demo.SharedHints));
+        await s.Model.UpdateFeed();
+        s.Click("Hints");
+        foreach (var t in new[] { "1 hint ready", "Sam's game: Quest: Getting Started", "Friends need these from you", "Has Sam's Progressive Fishing Rod", "Sent to Sam: Shop Item 2 at White Stake" })
+            await s.Until(() => s.Says(t));
+        s.Click("Ask for a hint");
+        await s.Until(() => s.Says("Some of these may not be in this run."));
+    });
+
     [Fact] public Task ARoomThatIsGoneCantBePlayed() => Run(async s =>
     {
         await WithRuns(s);
@@ -556,6 +634,18 @@ public class ScreenTests
                 await Save(name + "-starting");
                 await playing; await s.Model.Sequence.Poll(); await s.Model.UpdateFeed(); await s.Model.UpdatePlayingProgress();
                 await Save(name);
+                if (run != "Community Center run")
+                {
+                    var solo = run == "Freelancer-style";
+                    Demo.Hear(s.Model, solo ? Demo.State(64, 20, Demo.SoloHints) : Demo.State(51, 37, Demo.SharedHints));
+                    await s.Model.UpdateFeed();
+                    s.Click("Hints");
+                    await Save(solo ? "hints" : "hints-shared");
+                    s.Click("Ask for a hint");
+                    s.All<ListBox>().Single().SelectedIndex = 1;
+                    await Save(solo ? "hints-list" : "hints-list-shared");
+                    s.Click("Cancel");
+                }
                 Demo.CloseGame(s.Model);
                 await s.Model.SaveAndStop();
             }

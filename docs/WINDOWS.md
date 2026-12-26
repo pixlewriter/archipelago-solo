@@ -77,6 +77,10 @@ Playing modded HITMAN is at your own risk.
 Shared games work as they do on a Mac: see [Playing with friends](../README.md#playing-with-friends). Friends can
 use either app, or any other Archipelago setup. Like the rest of the Windows app, this hasn't been played yet.
 
+## Hints
+
+The Hints tab works as it does on a Mac: see [Hints](../README.md#hints). This hasn't been played yet either.
+
 ## Where things are
 
 | Folder | What |

@@ -73,7 +73,7 @@ internal sealed class Stage : IDisposable
         Config = new()
         {
             Logs = Dir["app logs"], Python = OperatingSystem.IsWindows() ? T.Python : "Python", ArchipelagoFolder = Dir.Path,
-            ServerCommand = [], RelayCommand = [], ClientCommand = [], PeacockCommand = [], PeacockFolder = Dir.Path, PeacockUrl = new($"http://127.0.0.1:{Port}/"),
+            ServerCommand = [], RelayCommand = [], ClientCommand = [], HintCommand = [T.Python, "-c", "import sys; [0 for l in sys.stdin if l.strip() == '/exit' and sys.exit()]"], PeacockCommand = [], PeacockFolder = Dir.Path, PeacockUrl = new($"http://127.0.0.1:{Port}/"),
             PatcherCommand = [], Port = Port, Setups = new Dictionary<GameKind, IGameSetup>(), OpenSteam = () => Py("steam.py", ""), SteamIsOpen = _ => true,
             SteamLimit = 10, SteamSettle = 0, DataSettle = 0.1, CheckSettle = 0.1, PeacockLimit = 15, ClientLimit = 15, ServerLimit = 15, ExitLimit = 2, StopLimit = 8,
         };

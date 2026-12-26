@@ -19,6 +19,7 @@ public sealed class AppModel : IDisposable
 
     public LaunchSequence Sequence { get; }
     public RunFeed Feed { get; } = new();
+    public HintBoard Hints { get; } = new();
     public GameStore Store { get; }
     public IReadOnlyList<Game> Games { get; private set; } = [];
     public Dictionary<Guid, Progress> Progress { get; } = [];
@@ -55,6 +56,7 @@ public sealed class AppModel : IDisposable
         extras = new(plugin, contract, helper, overlays);
         Sequence = new(services, store);
         Sequence.Changed += Tell;
+        Hints.Changed += Tell;
         Feed.Changed += () => { extras.Update(Feed.Items); Tell(); };
     }
 
@@ -286,7 +288,7 @@ public sealed class AppModel : IDisposable
     {
         if (!IsPlaying || Sequence.Game is not { } g)
         {
-            if (feedGame is not null) { feedGame = null; extrasOn = false; extras.Stop(); Feed.Clear(); }
+            if (feedGame is not null) { feedGame = null; extrasOn = false; extras.Stop(); Feed.Clear(); Hints.Clear(); }
             return;
         }
         if (feedGame != g.Id)
@@ -295,13 +297,42 @@ public sealed class AppModel : IDisposable
             extrasOn = false;
             extras.Stop();
             Feed.Clear();
+            Hints.Clear();
+            _ = Attempt(() => LoadHintList(g));
             await LoadReceived(g);
             if (feedGame != g.Id) return;
         }
         // A room only says what was received before once it is connected. That mustn't pop up as new.
         if (!g.IsShared) await StartExtras(g);
         Feed.Read(Sequence.Log(Part.Server), g.Player, Sequence.Parts[Part.Server] == PartState.Running, g.IsShared);
+        ReadHints(g);
         if (g.IsShared && Sequence.Phase == Phase.Playing) await StartExtras(g);
+    }
+
+    private void ReadHints(Game g) => Hints.ReadFile(Sequence.Parts[Part.Server] == PartState.Running ? Services.HintLog(g.IsShared) : null);
+
+    private async Task LoadHintList(Game g)
+    {
+        // Only whoever created a shared run has its file.
+        var file = g.Room?.Mine != false && File.Exists(g.GameFile) ? g.GameFile : null;
+        try { var l = await helper.HintItems(file, g.Kind, g.Room?.Slot ?? 1); if (feedGame == g.Id) Hints.SetList(l); } catch (Exception) { }
+    }
+
+    public async Task AskHint(HintItem item)
+    {
+        if (Sequence.Game is not { } g) return;
+        await Hints.Ask(item, () => Services.AskHint(item.Id));
+        while (Hints.Asking is not null && feedGame == g.Id)
+        {
+            await Task.Delay(200);
+            if (feedGame == g.Id) ReadHints(g);
+        }
+    }
+
+    public async Task RestartHints()
+    {
+        await Services.RestartHints();
+        if (Sequence.Game is { } g && feedGame == g.Id && Hints.List is null) await LoadHintList(g);
     }
 
     private async Task StartExtras(Game g)

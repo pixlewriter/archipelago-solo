@@ -56,6 +56,9 @@ game = World("Widgets", "W", rules=(enough_parts,), hidden={"some_option"})
 - `hidden` leaves settings out; they keep Archipelago's defaults. Use it for multiplayer-only settings.
 - `hidden_choices` leaves out single choices, `pick_one` turns a list into one choice, and `switches` adds
   on/off settings only the app uses.
+- `hint_group` sorts items in the list of hints. It gets an item's name and the groups Archipelago puts it in, and
+  returns a heading such as `"Weapons"`, or `None` to leave the item out, as for traps. Without it, everything is
+  under "Other".
 
 Then:
 

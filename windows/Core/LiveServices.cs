@@ -13,6 +13,8 @@ public sealed record ServicesConfig
     public required string[] ServerCommand { get; init; }
     /// Takes the server's place in a shared run.
     public required string[] RelayCommand { get; init; }
+    /// Listens for hints beside a solo run's server. Shared runs do it through the relay.
+    public required string[] HintCommand { get; init; }
     public required string[] ClientCommand { get; init; }
     public required string[] PeacockCommand { get; init; }
     public required string PeacockFolder { get; init; }
@@ -85,7 +87,48 @@ public sealed partial class LiveServices : IServices
             throw new SoloException("The game server stopped while starting. Try again, or open its log.");
         }
         if (g.IsShared) await WaitForRoom(p);
+        await EndHints();
+        hintPlayer = g.IsShared ? null : g.Player;
+        StartHints();
     }
+
+    // Hints
+
+    private IProgram? hints;
+    private string? hintPlayer;
+
+    /// The game can be played without hints, so a listener that can't start is no reason to stop.
+    private void StartHints()
+    {
+        if (hintPlayer is not { } player) return;
+        try { hints = Start([.. config.HintCommand, $"--name={player}"], config.ArchipelagoFolder, HintLog(false), takesInput: true); }
+        catch (SoloException) { hints = null; }
+    }
+
+    private async Task EndHints()
+    {
+        if (hints is not { } h) return;
+        hints = null;
+        h.Send("/exit");
+        if (!await Wait(2, () => !h.IsRunning)) await End(h);
+    }
+
+    public async Task RestartHints()
+    {
+        if (running.GetValueOrDefault(Part.Server) is not { IsRunning: true }) return;
+        await EndHints();
+        StartHints();
+    }
+
+    public Task<bool> AskHint(int item)
+    {
+        var to = hintPlayer is null ? running.GetValueOrDefault(Part.Server) : hints;
+        if (to is not { IsRunning: true }) return Task.FromResult(false);
+        to.Send($"/hint {item}");
+        return Task.FromResult(true);
+    }
+
+    public string HintLog(bool shared) => shared ? Log(Part.Server) : Path.Combine(config.Logs, "hints.log");
 
     /// The game only opens once its room is there.
     private async Task WaitForRoom(IProgram p)
@@ -198,6 +241,7 @@ public sealed partial class LiveServices : IServices
 
     public async Task StopPart(Part p)
     {
+        if (p == Part.Server) await EndHints();
         if (p == Part.Game || running.GetValueOrDefault(p) is not { IsRunning: true } x) return;  // the game is never closed by the app
         switch (p)
         {

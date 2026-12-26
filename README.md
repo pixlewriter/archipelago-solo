@@ -12,12 +12,15 @@ Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria an
 |---|---|
 | ![Settings](docs/images/settings.png) | ![Playing](docs/images/playing.png) |
 
-![The spoiler log](docs/images/spoiler.png)
+| Hints | The spoiler log |
+|---|---|
+| ![Hints](docs/images/hints.png) | ![The spoiler log](docs/images/spoiler.png) |
 
 - Keep as many runs as you like, each with its own progress.
 - Conflicting settings are caught before the run is created.
 - See the connection and every item you receive.
 - Read the spoiler log in the app: search it, see what's left, or follow a walkthrough.
+- Ask for a hint when you're stuck, and see where to look.
 - Share a game with friends in an online room, whatever games they play.
 - Each run of Balatro, Stardew Valley, Terraria and shapez has its own save folder.
 
@@ -84,6 +87,20 @@ so move it out before playing.
 you made for the run.
 
 **HITMAN:** all runs share one Peacock profile, so quit HITMAN before switching runs.
+
+## Hints
+
+While you play, open **Hints** beside the items you've received. Press **Ask for a hint**, choose something you
+still need, and the app shows which check gives it.
+
+- **Hints cost points.** Every check earns a point, and a hint costs a tenth of the checks in your run. Archipelago
+  keeps the count, in solo runs too.
+- **Asking for something that isn't left in the run costs nothing.** If you joined someone else's room, the list
+  shows everything in your game, because only the creator's app knows what the run contains.
+- **In shared runs** you also see whose game an item is in, and which of your checks a friend is waiting for.
+  Whoever is in the room may see that you asked.
+- **If the connection drops while you ask,** the app doesn't ask again by itself, so you never pay twice. Check your
+  hints first.
 
 ## Playing with friends
 

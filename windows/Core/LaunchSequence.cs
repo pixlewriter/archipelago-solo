@@ -38,6 +38,12 @@ public interface IServices
     /// A problem in a part that is still running, or null.
     Task<string?> Trouble(Part p);
     string Log(Part p);
+    /// Passes a request for a hint on. False when there is nowhere to send it.
+    Task<bool> AskHint(int item);
+    /// Starts a solo run's listener for hints again.
+    Task RestartHints();
+    /// Where what is known about hints gets written.
+    string HintLog(bool shared);
 }
 
 public enum PhaseKind { Idle, NeedsGameClosed, NeedsLeftoversStopped, Starting, Playing, Stopping }
