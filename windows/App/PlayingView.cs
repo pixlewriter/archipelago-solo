@@ -27,7 +27,7 @@ internal sealed class PlayingView : View
             AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
             return Ui.Column(6, name, line);
         });
-        status = new(() => $"{Seq.Phase}|{string.Join(',', Seq.Parts)}|{model.Feed.Connected}|{string.Join('|', Seq.Steps)}|{Progress()}", Status);
+        status = new(() => $"{Seq.Phase}|{string.Join(',', Seq.Parts)}|{model.Feed.Connected}|{string.Join('|', Seq.Steps)}|{Progress()}|{model.Feed.Room}|{model.Feed.Unsent}|{(Shared() is { } s ? $"{s.Old}{string.Join(',', s.Players)}" : "")}", Status);
         bottom = new(() => $"{Seq.Phase}{Def.Kind}", Bottom);
         items = new() { ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()), ItemTemplate = new FuncDataTemplate<LogItem>((i, _) => i is null ? null : Item(i)) };
 
@@ -59,6 +59,9 @@ internal sealed class PlayingView : View
 
     private Progress? Progress() => Seq.Game is { } g ? model.Progress.GetValueOrDefault(g.Id) : null;
 
+    private bool IsShared => Seq.Game?.IsShared == true;
+    private SharedState? Shared() => Seq.Game is { } g ? model.Shared.GetValueOrDefault(g.Id) : null;
+
     private string Headline()
     {
         if (Seq.Phase == Phase.Stopping) return "Saving your game…";
@@ -67,6 +70,7 @@ internal sealed class PlayingView : View
         if (Seq.Parts.Values.Any(s => s.Kind == PartStateKind.Problem)) return "Something needs your attention.";
         if (Seq.ServerMessage is { } m) return m;
         if (Seq.Parts[Part.Game] == PartState.Stopped) return $"{Def.Title} is closed. Reopen it, or save and stop.";
+        if (model.Feed.Room == RoomStatus.Reconnecting) return "The room is reconnecting. You can keep playing, and your checks are kept.";
         return Seq.Steps.Count == 0 ? $"{Def.Title} is running." : $"Follow the steps below in {Def.Title}.";
     }
 
@@ -82,12 +86,13 @@ internal sealed class PlayingView : View
         if (Seq.Steps.Count > 0)
         {
             var steps = Ui.Column(9, Ui.Heading("In the game", 14));
-            steps.Children.AddRange(Seq.Steps.Select(s => Ui.Spread(12, Ui.Text(s.Text), s.Copy is { } c ? CopyButton(c) : null)));
+            steps.Children.AddRange(Seq.Steps.Select(s => Ui.Spread(12, Ui.Text(s.Text), s.Copy is { } c ? Ui.CopyButton(c) : null)));
             var card = Ui.Card(steps);
             card.Margin = new(0, 4, 0, 0);
             all.Children.Add(card);
         }
-        if (Progress() is { } done)
+        if (Shared() is { } together) all.Children.Add(Players(together, Seq.Game!.Player));
+        else if (Progress() is { } done)
         {
             var line = Ui.Spread(10, Ui.Text("Progress"), Ui.RedBar(done.Fraction, 110), Ui.Text(done.Text));
             line.Margin = new(0, 14);
@@ -96,15 +101,39 @@ internal sealed class PlayingView : View
         return all;
     }
 
+    private static AControl Players(SharedState s, string me)
+    {
+        var title = Ui.Heading("Players", 14);
+        title.Margin = new(0, 14, 0, 4);
+        var all = Ui.Column(0, title);
+        foreach (var p in s.Players)
+        {
+            var count = Ui.Text(p.Complete ? "Finished" : $"{p.Done} of {p.Total}");
+            (count.Width, count.TextAlignment) = (90, TextAlignment.Right);
+            var row = Ui.Spread(12, Ui.Column(1, Ui.Text(p.Name == me ? "You" : p.Name, bold: true, wrap: false), Ui.Text(p.Game, 12.5, Ui.Soft, wrap: false)),
+                Ui.RedBar(p.Complete ? 1 : p.Total > 0 ? (double)p.Done / p.Total : 0, 90), count);
+            row.Margin = new(0, 8);
+            all.Children.AddRange([row, Ui.Rule()]);
+        }
+        var note = Ui.Text(s.Old ? "archipelago.gg can't be reached, so this may be out of date." : "Updated about once a minute.", 12.5, Ui.Soft);
+        note.Margin = new(0, 8);
+        all.Children.Add(note);
+        return all;
+    }
+
     private AControl PartRow(Part p)
     {
         var state = Seq.Parts.GetValueOrDefault(p);
+        var isRoom = p == Part.Server && IsShared;
+        var room = isRoom && state == PartState.Running ? model.Feed.Room : null;
         var name = p switch
         {
-            Part.Peacock => "Peacock", Part.Server => Def.HasPopups ? "Your game and item popups" : "Game server",
+            Part.Peacock => "Peacock", Part.Server when isRoom => Def.HasPopups ? "Room and item popups" : "Room", Part.Server => Def.HasPopups ? "Your game and item popups" : "Game server",
             Part.Client => "HITMAN client", Part.Patcher => "Patcher", _ => Def.Title,
         };
-        var words = Ui.Column(2, Ui.Text(name), state.Kind == PartStateKind.Problem ? Ui.Text(state.Message ?? "", 12.5, Ui.Bad) : null);
+        var words = Ui.Column(2, Ui.Text(name), state.Kind == PartStateKind.Problem ? Ui.Text(state.Message ?? "", 12.5, Ui.Bad)
+            : room?.Problem() is { } why ? Ui.Text(why, 12.5, Ui.Bad)
+            : room is not null && model.Feed.Unsent > 0 ? Ui.Text($"{AppModel.Checks(model.Feed.Unsent)} waiting to be sent", 12.5, Ui.Soft) : null);
         words.VerticalAlignment = VerticalAlignment.Center;
         Button? log = null, retry = null;
         if (p != Part.Game) { log = Ui.Button("Show log", () => model.ShowLog(p), name: $"Show log for {name}"); log.Classes.Remove("plain"); log.Classes.Add("link"); }
@@ -115,6 +144,10 @@ internal sealed class PlayingView : View
         }
         var (word, color) = state.Kind switch
         {
+            PartStateKind.Running when isRoom => room switch
+            {
+                RoomStatus.Connected => ("Connected", Ui.Good), RoomStatus.Reconnecting or RoomStatus.Connecting => ("Reconnecting", Ui.Gold), _ => ("Not connected", Ui.Soft),
+            },
             PartStateKind.Running => ("Running", Ui.Good), PartStateKind.Starting => ("Starting…", Ui.Soft), PartStateKind.Problem => ("Problem", Ui.Bad),
             _ => (Seq.Phase == Phase.Starting ? "Waiting" : "Stopped", Ui.Soft),
         };
@@ -128,22 +161,6 @@ internal sealed class PlayingView : View
     /// While starting, only the part that stopped the chain can be retried.
     private bool CanRetry(Part p, PartState s) => s.Kind == PartStateKind.Problem
         || s == PartState.Stopped && Def.Parts.TakeWhile(q => q != p).All(q => Seq.Parts[q] == PartState.Running);
-
-    private Button CopyButton(string text)
-    {
-        Button b = null!;
-        b = Ui.Button($"Copy {text}", async () =>
-        {
-            await model.Attempt(async () =>
-            {
-                if (TopLevel.GetTopLevel(b)?.Clipboard is { } board) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(board, text);
-                b.Content = "Copied";
-                await Task.Delay(2000);
-                b.Content = $"Copy {text}";
-            });
-        });
-        return b;
-    }
 
     private AControl Bottom()
     {

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 namespace ArchipelagoSolo.App;
 
@@ -48,6 +49,8 @@ public sealed class MainWindow : Window
             : !model.IsReady ? null
             : model is { Screen: Screen.NewGame, Form: { } form } ? now is NewGameView n && n.Form == form ? n : new NewGameView(model, this, form)
             : model is { Screen: Screen.Spoiler, Spoiler: { } s } ? now is SpoilerView v && v.Log == s.Log ? v : new SpoilerView(model, s.Game, s.Log)
+            : model.Screen == Screen.Join ? now as JoinView ?? new JoinView(model)
+            : model is { Screen: Screen.Room, RoomGame: { } made } ? now is RoomReadyView w && w.Run == made.Id ? w : new RoomReadyView(model, made.Id)
             : model.Screen == Screen.Picker ? now as PickerView ?? new PickerView(model)
             : now as StartView ?? new StartView(model, this);
         if (next is null) page.Content = page.Content ?? new ProgressBar { IsIndeterminate = true, Width = 200, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -63,6 +66,8 @@ public sealed class MainWindow : Window
     {
         var phase = model.Sequence.Phase;
         if (model.Message is { } m) Ask("message " + m, "Archipelago", m, ("OK", true, () => model.Message = null));
+        else if (model.Warning is { } w)
+            Ask("warning " + w.Text, "Before you play", w.Text, ("Continue", true, () => { model.Warning = null; _ = model.Attempt(() => model.PlayAnyway(w.Game)); }), ("Cancel", false, () => model.Warning = null));
         else if (phase is { Kind: PhaseKind.NeedsGameClosed, Game: { } k })
         {
             var title = GameDefinition.Of(k).Title;
@@ -94,8 +99,35 @@ public sealed class MainWindow : Window
     }
 
     internal void AskToDelete(Game g) => Ask("", $"Move \"{g.Name}\" to the Recycle Bin?",
-        g.Kind == GameKind.Hitman ? "You can get it back from there." : "This also moves its farm, world or save. You can get it back from there.",
+        (g is { IsShared: true, NeedsRoom: false } ? "The room stays online. " : "") + (g.Kind == GameKind.Hitman ? "You can get it back from there." : "This also moves its farm, world or save. You can get it back from there."),
         ("Move to Recycle Bin", true, () => model.Delete(g)), ("Cancel", false, () => { }));
+
+    internal void AskToManage(Game g) => Ask("", "Manage this room in your browser?",
+        "Your browser will be signed in to archipelago.gg as this app. Rooms you made in that browser yourself will no longer be yours there.",
+        ("Continue", true, () => _ = model.Attempt(() => model.OpenInBrowser(g))), ("Cancel", false, () => { }));
+
+    internal void Copy(string text) => _ = model.Attempt(async () => { if (Clipboard is { } board) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(board, text); });
+
+    // Files
+
+    private static readonly FilePickerFileType SettingsFiles = new("Archipelago settings") { Patterns = ["*.yaml", "*.yml"] };
+
+    internal Task AddFriends(SharedSetup setup) => model.Attempt(async () =>
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new() { Title = "Choose your friends' Archipelago settings files", AllowMultiple = true, FileTypeFilter = [SettingsFiles] });
+        await model.AddFriends(setup, picked.Select(f => f.TryGetLocalPath()).OfType<string>());
+    });
+
+    internal async Task SaveSettingsFile(SettingsForm form)
+    {
+        var player = form.Setup.Player;
+        var to = await StorageProvider.SaveFilePickerAsync(new() { Title = "Save the file for the friend who is creating the room", SuggestedFileName = SuggestedName(player.Name),
+            DefaultExtension = "yaml", FileTypeChoices = [SettingsFiles] });
+        if (to?.TryGetLocalPath() is { } file) await model.SaveSettings(form, file);
+    }
+
+    /// Player names can have signs that file names can't.
+    internal static string SuggestedName(string player) => string.Concat(player.Select(c => c < ' ' || "\"<>|:*?\\/".Contains(c) ? '_' : c)) + ".yaml";
 
     private void Ask(string about, string title, string? words, params (string, bool, Action)[] answers) => Ask(about, title, words, null, answers);
 

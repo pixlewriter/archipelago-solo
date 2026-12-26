@@ -5,7 +5,7 @@ internal static class Demo
 {
     public static readonly bool IsOn = Environment.GetEnvironmentVariable("SOLO_DEMO") is { Length: > 0 };
 
-    private sealed class SampleHelper(HelperClient real) : IHelper
+    internal sealed class SampleHelper(HelperClient real) : IHelper
     {
         public Task<Description> Describe(GameKind k) => real.Describe(k);
         public Task<List<Problem>> Validate(Settings s, GameKind k) => real.Validate(s, k);
@@ -19,6 +19,26 @@ internal static class Demo
             ? [new("Level - Mendoza", "Starting item", "key"), new("Melee - Claw Hammer", "Itempickup - Crowbar"), new("Level - Paris", "Disguise - Chef (Mendoza)", "key")]
             : Enumerable.Range(1, 14).Select(n => new LogItem(n % 5 == 0 ? "Progressive Pickaxe" : $"Resource Pack: {n * 10} Wood", $"Quest {n}: a check with rather a long name",
                 new[] { "", "key", "useful", "trap" }[n % 4])).ToList(), []));
+        public Task<SharedState> SharedIn(string run, GameKind k) => Task.FromResult(new SharedState(new("checks", 12, 90, false, "", 12, 90),
+            [new("Robin", "Balatro", 12, 90, false), new("Sam", "Stardew Valley", 240, 240, true), new("Alex", "Minecraft", 31, 105, false)],
+            new([new("Red Deck", "Starting item", "key"), new("Joker", "Ante 1", "useful"), new("Overstock", "From Sam: Quest: Getting Started", "key"), new("Lost Money", "From Alex: Stone Age", "trap")], []),
+            Warning, Gone: Gone));
+        public Task<RoomLookup> RoomAt(string link) => Task.FromResult(new RoomLookup("aB3dE5", "t", [new("Robin", "Balatro", GameKind.Balatro), new("Sam", "Stardew Valley", GameKind.Stardew),
+            new("Alex", "Minecraft", null), new("Kim", "Terraria", GameKind.Terraria, "This run uses Calamity, which this app doesn't set up.")]));
+        public Task<RoomLookup.Player[]> PlayersIn(string f) => Task.FromResult<RoomLookup.Player[]>(Path.GetFileName(f) == "a.yaml" ? [new("Sam", "Stardew Valley", GameKind.Stardew)] : [new("Alex", "Minecraft", null)]);
+        public async Task<MadeSharedGame> GenerateShared(Settings s, GameKind k, OwnPlayer player, string[] friends, string into) =>
+            new((await Generate(s, k, into)).File, "1", 1, [new(player.Name, "Balatro"), .. friends.Select((_, n) => new SharedPlayer(n == 0 ? "Sam" : "Alex", "Stardew Valley"))]);
+        public Task<MadeRoom> MakeRoom(string run, string session)
+        {
+            if (Down) throw new SoloException("The room couldn't be made. archipelago.gg may have changed.");
+            File.WriteAllText(session, "sample-session");
+            File.WriteAllText(Path.Combine(run, "making.json"), """{"room": "aB3dE5"}""");
+            return Task.FromResult(new MadeRoom("aB3dE5", "t"));
+        }
+        public Task<MadeRoom> UseRoom(string link, string run) => link.Contains("other") ? throw new SoloException("That room is for a different game.") : Task.FromResult(new MadeRoom("byhand", "t"));
+        public Task Export(Settings s, GameKind k, OwnPlayer player, string to) => File.WriteAllTextAsync(to, player.Name);
+        public bool Down, Gone;
+        public string? Warning;
         public Task<MissingChecks> MissingIn(string f, GameKind k) => Task.FromResult(new MissingChecks([], ""));
         /// SOLO_SPOILERS=<folder with hitman.zip and so on> shows real logs in the pictures.
         public Task<SpoilerLog> SpoilerIn(string f, GameKind k) => Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 } folder
@@ -46,8 +66,8 @@ internal static class Demo
         public Task<IReadOnlyList<Leftover>> Leftovers() => Task.FromResult<IReadOnlyList<Leftover>>([]);
         public Task Stop(IReadOnlyList<Leftover> l) => Task.CompletedTask;
         public Task StartPeacock() => Start(Part.Peacock);
-        public Task StartServer(string f) => Start(Part.Server);
-        public Task StartClient() => Start(Part.Client);
+        public Task StartServer(Game g) => Start(Part.Server);
+        public Task StartClient(string player) => Start(Part.Client);
         public async Task<PatcherResult> StartPatcher() { await Start(Part.Patcher); return PatcherResult.Started; }
         public Task OpenGame(Run r) { Alive.Add(Part.Game); return Task.CompletedTask; }
         public Task<bool> IsAlive(Part p) => Task.FromResult(Alive.Contains(p));
@@ -72,17 +92,28 @@ internal static class Demo
                    Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"));
     });
 
-    public static AppModel Model()
+    public static AppModel Model() => Model(out _);
+    internal static AppModel Model(out SampleHelper website)
     {
         var folder = Directory.CreateTempSubdirectory("solo demo ").FullName;
-        var helper = new SampleHelper(Real.Value);
+        var helper = website = new SampleHelper(Real.Value);
         // Sample runs never reach the real Recycle Bin.
         return new(helper, new SampleServices(), new(Path.Combine(folder, "Runs"), Path.Combine(folder, "Support"), helper, f => Directory.Delete(f, true)),
-            new Overlays(), Path.Combine(folder, "no plugin"), () => Task.FromResult<string?>(null));
+            new Overlays(), Path.Combine(folder, "no plugin"), () => Task.FromResult<string?>(null)) { Browse = _ => { }, BrowserWait = TimeSpan.Zero };
     }
 
     public static void OpenGame(AppModel m) => ((SampleServices)m.Services).Alive.Add(Part.Game);
     public static void CloseGame(AppModel m) => ((SampleServices)m.Services).Alive.Remove(Part.Game);
+
+    /// A run shared with two others.
+    public static async Task<Game> AddShared(AppModel m)
+    {
+        var g = await m.Store.Join(new("aB3dE5", "t", null, 1, "Robin", false, [new("Robin", "Balatro"), new("Sam", "Stardew Valley"), new("Alex", "Minecraft")]), GameKind.Balatro);
+        m.Store.Rename(g, "Friday group");
+        await m.Refresh();
+        m.Screen = Screen.Start;
+        return m.Games.Single(x => x.Id == g.Id);
+    }
 
     public static async Task AddSamples(AppModel m)
     {

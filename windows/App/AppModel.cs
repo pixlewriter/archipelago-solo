@@ -2,7 +2,7 @@ using System.Diagnostics;
 using ArchipelagoSolo.Windows;
 namespace ArchipelagoSolo.App;
 
-public enum Screen { Start, Picker, NewGame, Spoiler }
+public enum Screen { Start, Picker, NewGame, Spoiler, Join, Room }
 
 /// Joins the parts together and decides which screen shows. Used from the screen's thread only.
 public sealed class AppModel : IDisposable
@@ -11,6 +11,7 @@ public sealed class AppModel : IDisposable
     internal IServices Services { get; }
     internal IOverlays Overlays { get; }
     private readonly HitmanExtras extras;
+    private bool extrasOn;
     private readonly CancellationTokenSource closing = new();
     private Guid? feedGame;
     private Screen screen;
@@ -21,6 +22,22 @@ public sealed class AppModel : IDisposable
     public GameStore Store { get; }
     public IReadOnlyList<Game> Games { get; private set; } = [];
     public Dictionary<Guid, Progress> Progress { get; } = [];
+    /// How everyone is doing, in the runs shared with others.
+    public Dictionary<Guid, SharedState> Shared { get; } = [];
+    private readonly Dictionary<Guid, DateTime> askedWebsite = [];
+    /// The room found on the join screen.
+    public RoomLookup? Found { get; private set; }
+    public bool IsLookingUp { get; private set; }
+    /// A shared run to ask about before it is opened for the first time, and why.
+    public (Game Game, string Text)? Warning { get => warning; set { warning = value; Tell(); } }
+    private (Game, string)? warning;
+    /// The run whose new room is on screen.
+    public Game? RoomGame { get; private set; }
+    public bool IsMakingRoom { get; private set; }
+    public string? RoomProblem { get; private set; }
+    /// Opens a web page. Samples and tests replace it.
+    internal Action<string> Browse = page => { using var p = Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); };
+    internal TimeSpan BrowserWait = TimeSpan.FromSeconds(3);
     public SettingsForm? Form { get; private set; }
     /// The run whose spoiler log is open.
     public (Game Game, SpoilerLog Log)? Spoiler { get; private set; }
@@ -48,13 +65,19 @@ public sealed class AppModel : IDisposable
         var storage = AppStorage.Of(AppContext.BaseDirectory, home, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         var logs = Path.Combine(storage.Support, "Logs");
         var config = Live.Config(home, logs, () => Live.Steam);
+        // Test copies can use a stand-in for the website.
+        var arguments = Environment.GetCommandLineArgs();
+        var at = Array.IndexOf(arguments, "--site");
+        string[] site = !storage.IsReal && at >= 0 && at + 1 < arguments.Length ? ["--site", arguments[at + 1]] : [];
+        config = config with { RelayCommand = [.. config.RelayCommand, .. site] };
         var services = new LiveServices(config, new WindowsPrograms(config.Python));  // also makes the log folder
         var helper = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "helper.log"));
-        return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move), new Overlays(),
+        var web = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "website.log"), site);
+        return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move, web), new Overlays(),
             Path.Combine(config.PeacockFolder, "plugins", "archipelago.plugin.js"), HitmanExtras.CurrentContract);
     }
 
-    public void Dispose() { closing.Cancel(); (Overlays as IDisposable)?.Dispose(); (helper as IDisposable)?.Dispose(); }
+    public void Dispose() { closing.Cancel(); (Overlays as IDisposable)?.Dispose(); (helper as IDisposable)?.Dispose(); Store.Dispose(); }
     private void Tell() => Changed?.Invoke();
     public bool IsPlaying => Sequence.Phase.Kind is PhaseKind.Starting or PhaseKind.Playing or PhaseKind.Stopping;
 
@@ -79,16 +102,140 @@ public sealed class AppModel : IDisposable
     public async Task Refresh()
     {
         Games = Store.Games();
-        foreach (var g in Games)
+        foreach (var g in Games.Where(g => !g.IsShared))
             try { Progress[g.Id] = await Store.ProgressOf(g); } catch (Exception) { Progress.Remove(g.Id); }
         Games = Store.Games();  // some may have turned out to be damaged
         Tell();
+        _ = Attempt(UpdateAllShared);  // the website can be slow, and solo runs shouldn't wait for it
+    }
+
+    private async Task UpdateAllShared()
+    {
+        foreach (var g in Games.Where(g => g is { IsShared: true, IsReadable: true, NeedsRoom: false }).ToList()) await UpdateShared(g);
+    }
+
+    /// Asks the website, which has news about once a minute.
+    private async Task UpdateShared(Game g)
+    {
+        if (askedWebsite.TryGetValue(g.Id, out var last) && last > DateTime.UtcNow.AddSeconds(-60) && Shared.ContainsKey(g.Id)) return;
+        askedWebsite[g.Id] = DateTime.UtcNow;
+        SharedState s;
+        try { s = await Store.SharedOf(g); } catch (Exception) { return; }
+        (Shared[g.Id], Progress[g.Id]) = (s, s.Progress);
+        if (feedGame == g.Id) Feed.SetSaved(s.Received);
+        Tell();
+    }
+
+    // Joining a room
+
+    public void OpenJoin() { Found = null; Screen = Screen.Join; }
+
+    public async Task LookUp(string link)
+    {
+        if (IsLookingUp) return;
+        (IsLookingUp, Found) = (true, null);
+        Tell();
+        try
+        {
+            await FindMissing();
+            Found = await Store.RoomAt(link);
+        }
+        finally { IsLookingUp = false; Tell(); }
+    }
+
+    /// Why a player in the room can't be played here, or null.
+    public string? Obstacle(RoomLookup.Player p) => p.Kind is not { } k ? "Not in this app" : p.Blocked ?? Unavailable.GetValueOrDefault(k);
+
+    public async Task Join(int n)
+    {
+        if (Found is not { } room || room.Players[n].Kind is not { } kind) return;
+        await Store.Join(room.Info(n), kind);
+        Screen = Screen.Start;
+        await Refresh();
+    }
+
+    // Rooms this app makes
+
+    public void OpenRoom(Game g) { (RoomGame, RoomProblem) = (g, null); Screen = Screen.Room; }
+
+    public Task MakeRoom(Game g) => Finish(g, () => Store.FinishMaking(g), true);
+    public Task UseRoom(string link, Game g) => Finish(g, () => Store.UseRoom(link, g), false);
+
+    private async Task Finish(Game g, Func<Task<Game>> work, bool isUpload)
+    {
+        if (IsMakingRoom) return;
+        IsMakingRoom = isUpload;
+        Tell();
+        try
+        {
+            var made = await work();
+            if (RoomGame?.Id == g.Id) RoomGame = made;
+            await Refresh();
+        }
+        catch (Exception e) { if (isUpload) RoomProblem = e.Message; else Message = e.Message; }
+        finally { IsMakingRoom = false; Tell(); }
+    }
+
+    /// The copy for uploading by hand has no spoiler log. The run's own file does.
+    public void ShowUploadFile(Game g)
+    {
+        var file = Path.Combine(g.Folder, "Game to upload.zip");
+        if (!File.Exists(file)) { Message = "Press Try again first. The file is made then."; return; }
+        _ = Attempt(() =>
+        {
+            using var p = OperatingSystem.IsWindows() ? Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")) : Process.Start("open", ["-R", file]);
+            return Task.CompletedTask;
+        });
+    }
+
+    public async Task OpenInBrowser(Game g)
+    {
+        if (Store.OwnerPage is not { } owner || g.Room is not { } room) return;
+        Browse(owner);
+        await Task.Delay(BrowserWait);  // the browser has to be signed in before it opens the room
+        Browse(room.Link);
+    }
+
+    public async Task StartOver(Game g)
+    {
+        var made = await Store.StartOver(g);
+        Games = Store.Games();
+        OpenRoom(made);
+        await MakeRoom(made);
+    }
+
+    public async Task AddFriends(SharedSetup setup, IEnumerable<string> files)
+    {
+        foreach (var f in files)
+        {
+            await setup.Add(f);
+            if (setup.Refusal is not null) return;
+        }
+    }
+
+    public async Task SaveSettings(SettingsForm form, string file)
+    {
+        var player = form.Setup.Player;
+        try { await helper.Export(form.Settings, form.Game, player, file); Store.RememberName(player.Name); }
+        catch (Exception e) { Message = $"The file couldn't be saved. {e.Message}"; }
+    }
+
+    public static string Checks(int n) => $"{n} check{(n == 1 ? "" : "s")}";
+    public static string Names(IEnumerable<string> names)
+    {
+        var all = names.ToList();
+        return all.Count < 3 ? string.Join(" and ", all) : $"{string.Join(", ", all[..^1])}, and {all[^1]}";
+    }
+
+    private async Task FindMissing()
+    {
+        foreach (var k in GameKinds.All)
+            if (await Services.Missing(k) is { } m) Unavailable[k] = m; else Unavailable.Remove(k);
     }
 
     public async Task OpenPicker()
     {
-        foreach (var k in GameKinds.All)
-            if (await Services.Missing(k) is { } m) Unavailable[k] = m; else Unavailable.Remove(k);
+        await FindMissing();
         Screen = Screen.Picker;
     }
 
@@ -96,7 +243,7 @@ public sealed class AppModel : IDisposable
     {
         try
         {
-            var form = new SettingsForm(k, await helper.Describe(k), Store.LastSettings(k), helper);
+            var form = new SettingsForm(k, await helper.Describe(k), Store.LastSettings(k), helper, Store.PlayerName);
             foreach (var o in form.UnknownOptions) Trace.WriteLine($"The mod has a setting this app doesn't know: {o}");
             form.Changed += Tell;
             Form = form;
@@ -109,11 +256,19 @@ public sealed class AppModel : IDisposable
     {
         if (Form is null || await Form.Create(Store) is not { } g) return;
         Games = Store.Games();
+        if (g.NeedsRoom) { OpenRoom(g); await MakeRoom(g); return; }
         Screen = Screen.Start;
         await Play(g);
     }
 
-    public async Task Play(Game g)
+    public Task Play(Game g)
+    {
+        if (g.NeedsRoom) { OpenRoom(g); return Task.CompletedTask; }
+        if (g.LastPlayed is null && Shared.GetValueOrDefault(g.Id)?.Warning is { } text) { Warning = (g, text); return Task.CompletedTask; }
+        return PlayAnyway(g);
+    }
+
+    public async Task PlayAnyway(Game g)
     {
         await Sequence.Play(g);
         await UpdateFeed();
@@ -123,7 +278,7 @@ public sealed class AppModel : IDisposable
     {
         if (Sequence.Game is not { } g) return;
         Sequence.Cancel();
-        await Play(g);
+        await PlayAnyway(g);
     }
 
     /// Follows whichever run is being played.
@@ -131,22 +286,39 @@ public sealed class AppModel : IDisposable
     {
         if (!IsPlaying || Sequence.Game is not { } g)
         {
-            if (feedGame is not null) { feedGame = null; extras.Stop(); Feed.Clear(); }
+            if (feedGame is not null) { feedGame = null; extrasOn = false; extras.Stop(); Feed.Clear(); }
             return;
         }
         if (feedGame != g.Id)
         {
             feedGame = g.Id;
+            extrasOn = false;
             extras.Stop();
             Feed.Clear();
             await LoadReceived(g);
-            if (GameDefinition.Of(g.Kind).HasPopups && feedGame == g.Id) await extras.Start(g, Feed.Items);
+            if (feedGame != g.Id) return;
         }
-        Feed.Read(Sequence.Log(Part.Server), g.Player, Sequence.Parts[Part.Server] == PartState.Running);
+        // A room only says what was received before once it is connected. That mustn't pop up as new.
+        if (!g.IsShared) await StartExtras(g);
+        Feed.Read(Sequence.Log(Part.Server), g.Player, Sequence.Parts[Part.Server] == PartState.Running, g.IsShared);
+        if (g.IsShared && Sequence.Phase == Phase.Playing) await StartExtras(g);
+    }
+
+    private async Task StartExtras(Game g)
+    {
+        if (extrasOn || !GameDefinition.Of(g.Kind).HasPopups || feedGame != g.Id) return;
+        extrasOn = true;
+        await extras.Start(g, Feed.Items);
     }
 
     private async Task LoadReceived(Game g)
     {
+        if (g.IsShared)
+        {
+            if (Shared.GetValueOrDefault(g.Id) is { } s) Feed.SetSaved(s.Received);
+            _ = Attempt(() => UpdateShared(g));
+            return;
+        }
         try { var r = await helper.ReceivedIn(g.GameFile, g.Kind); if (feedGame == g.Id) Feed.SetSaved(r); } catch (Exception) { }
     }
 
@@ -154,17 +326,23 @@ public sealed class AppModel : IDisposable
     {
         if (Sequence.Game is not { } g) return;
         if (feedGame == g.Id) await LoadReceived(g);
-        try { Progress[g.Id] = await helper.ProgressOf(g.GameFile, g.Kind); Tell(); } catch (Exception) { }
+        if (!g.IsShared) try { Progress[g.Id] = await helper.ProgressOf(g.GameFile, g.Kind); Tell(); } catch (Exception) { }
     }
 
     public async Task<StopResult> SaveAndStop()
     {
-        var title = Sequence.Definition.Title;
+        var (title, game) = (Sequence.Definition.Title, Sequence.Game);
         var result = await Sequence.SaveAndStop();
         switch (result)
         {
             case StopResult.GameOpen: Message = $"Quit {title} first, so your last checks are saved."; break;
-            case StopResult.Stopped: await UpdateFeed(); await Refresh(); break;
+            case StopResult.Stopped:
+                if (game is { IsShared: true } g)
+                {
+                    askedWebsite.Remove(g.Id);
+                    if (GameStore.UnsentOf(g) is > 0 and var n) Message = $"{Checks(n)} couldn't be sent to the room yet. They're kept, and sent the next time you open this run.";
+                }
+                await UpdateFeed(); await Refresh(); break;
             case StopResult.Failed: Message = Sequence.StopProblem; break;
         }
         return result;
@@ -183,7 +361,7 @@ public sealed class AppModel : IDisposable
     {
         try
         {
-            Spoiler = (g, await helper.SpoilerIn(g.GameFile, g.Kind));
+            Spoiler = (g, await helper.SpoilerIn(g.GameFile, g.Kind, g.Room?.Slot ?? 1));
             if (!IsPlaying) Screen = Screen.Spoiler;
         }
         catch (Exception e) { Message = $"The spoiler log couldn't be opened. {e.Message}"; }

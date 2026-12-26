@@ -72,6 +72,11 @@ Lovely also loads in your normal Balatro, where it uses `%APPDATA%\Balatro\Mods`
 
 Playing modded HITMAN is at your own risk.
 
+## Playing with friends
+
+Shared games work as they do on a Mac: see [Playing with friends](../README.md#playing-with-friends). Friends can
+use either app, or any other Archipelago setup. Like the rest of the Windows app, this hasn't been played yet.
+
 ## Where things are
 
 | Folder | What |

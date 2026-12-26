@@ -95,24 +95,64 @@ internal static class Ui
         Child = new Border { Background = Red, CornerRadius = new(3), HorizontalAlignment = HorizontalAlignment.Left, Width = width * Math.Clamp(value, 0, 1) },
     };
 
-    public static AControl Letter(GameKind k) => new Border
-    {
-        Width = 42, Height = 42, CornerRadius = new(9), VerticalAlignment = VerticalAlignment.Center,
-        Background = k switch { GameKind.Hitman => B(168, 28, 41), GameKind.Balatro => B(184, 87, 28), GameKind.Stardew => B(64, 125, 59), GameKind.Terraria => B(46, 112, 168), GameKind.Shapez => B(107, 84, 168), _ => Faint },
-        Child = new TextBlock { Text = GameDefinition.Of(k).Letter, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Brushes.White,
-                                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-    };
-
     private static readonly Dictionary<GameKind, Bitmap?> Pictures = [];
-    /// The game's picture from Steam, or its letter when Steam has none on this PC.
-    public static AControl Picture(GameKind k)
+    private static readonly Geometry Controller = Geometry.Parse(
+        "F0 M6,5 H18 A6,7 0 0 1 18,19 H6 A6,7 0 0 1 6,5 Z M7,8.5 H8.8 V11.1 H11.4 V12.9 H8.8 V15.5 H7 V12.9 H4.4 V11.1 H7 Z M14,13.6 a1.3,1.3 0 1 0 2.6,0 a1.3,1.3 0 1 0 -2.6,0 Z M16.6,10.2 a1.3,1.3 0 1 0 2.6,0 a1.3,1.3 0 1 0 -2.6,0 Z");
+
+    /// The game's picture from Steam. Games Steam has none for, or that aren't in this app, get a plain symbol.
+    public static AControl Picture(GameKind? kind, bool small = false)
     {
-        if (!Pictures.TryGetValue(k, out var image))
+        Bitmap? image = null;
+        if (kind is { } k && !Pictures.TryGetValue(k, out image))
         {
-            try { image = GameArt.Header(k, Live.Steam.ArtCache) is { } f ? new Bitmap(f) : null; } catch (Exception) { }
+            try { image = GameArt.Header(k, Environment.GetEnvironmentVariable("SOLO_ART") ?? Live.Steam.ArtCache) is { } f ? new Bitmap(f) : null; } catch (Exception) { }
             Pictures[k] = image;
         }
-        return image is null ? Letter(k) : new Border { Width = 128, Height = 60, CornerRadius = new(7), ClipToBounds = true, Child = new Image { Source = image, Stretch = Stretch.UniformToFill } };
+        var (width, height) = small ? (64, 30) : (128, 60);
+        return new Border
+        {
+            Width = width, Height = height, CornerRadius = new(small ? 4 : 7), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, Background = B(255, 255, 255, 0.07),
+            Child = image is not null ? new Image { Source = image, Stretch = Stretch.UniformToFill }
+                : new PathIcon { Data = Controller, Foreground = Soft, Width = small ? 18 : 28, Height = small ? 14 : 22 },
+        };
+    }
+
+    /// A player in a list: picture, name and game, then whatever belongs at the end.
+    public static AControl Player(GameKind? kind, string name, string game, AControl? end)
+    {
+        var words = Column(1, Text(name, 15, bold: true, wrap: false), Text(game, 12.5, Soft, wrap: false));
+        words.Margin = new(14, 0, 0, 0);
+        words.VerticalAlignment = VerticalAlignment.Center;
+        var who = new DockPanel();
+        who.Children.AddRange([Picture(kind, small: true), words]);
+        return Card(Spread(14, who, end), 11);
+    }
+
+    public static Button CopyButton(string text, string? label = null)
+    {
+        label ??= $"Copy {text}";
+        Button b = null!;
+        b = Button(label, async () =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(b)?.Clipboard is { } board) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(board, text);
+                b.Content = "Copied";
+                await Task.Delay(2000);
+            }
+            catch (Exception) { }  // another program can hold the clipboard; the button then still says what it did
+            b.Content = label;
+        });
+        return b;
+    }
+
+    /// Runs the action when Enter is pressed in a box.
+    public static TextBox LinkBox(Action enter)
+    {
+        var t = new TextBox { PlaceholderText = "https://archipelago.gg/room/…", MaxLength = 300 };
+        AutomationProperties.SetName(t, "Room link");
+        t.KeyDown += (_, e) => { if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(t.Text)) { e.Handled = true; enter(); } };
+        return t;
     }
 
     /// Buttons, chips and focus outlines.

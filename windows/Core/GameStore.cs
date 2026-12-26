@@ -7,7 +7,7 @@ public sealed record GameGroup(GameKind Kind, IReadOnlyList<Game> Games);
 
 /// Every run has its own folder, named by an ID that never changes. The files in it are the same as the Mac app's.
 /// Recycle moves a folder to the Recycle Bin.
-public sealed class GameStore
+public sealed class GameStore : IDisposable
 {
     private readonly string root, support;
     private readonly IHelper helper;
@@ -175,6 +175,8 @@ public sealed class GameStore
         SafeFile.Replace(RoomFile(g.Folder), JsonSerializer.SerializeToUtf8Bytes(room with { Room = made.Room, Tracker = made.Tracker }, Json.Options));
         return Read(g.Folder) ?? throw new SoloException("The room couldn't be saved.");
     }
+
+    public void Dispose() { if (web != helper) (web as IDisposable)?.Dispose(); }
 
     private string? Session => TextOf(SessionFile) is { Length: > 0 } s ? s : null;
     /// Opening this makes a browser the owner of this app's rooms.

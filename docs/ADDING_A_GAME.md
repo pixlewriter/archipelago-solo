@@ -60,7 +60,7 @@ game = World("Widgets", "W", rules=(enough_parts,), hidden={"some_option"})
 Then:
 
 - Add it to `GAMES` in `helper/games/__init__.py`.
-- Add its letter to `[BSTZ]` in `failure_reason` in `helper/solo_helper.py`, so the player's name is left
+- Add its letter to `[BSTZ]` in `failure_reason` in `helper/creating.py`, so the player's name is left
   out of error messages.
 
 **For shared runs:**

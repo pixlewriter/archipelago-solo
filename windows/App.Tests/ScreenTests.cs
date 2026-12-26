@@ -22,9 +22,10 @@ public static class TestApp
 /// The whole app with sample games, in a window that isn't shown on screen.
 public sealed class Shown : IDisposable
 {
-    internal readonly AppModel Model = Demo.Model();
+    internal readonly AppModel Model;
+    internal readonly Demo.SampleHelper Website;
     internal readonly MainWindow Window;
-    public Shown() { Window = new(Model) { Width = 900, Height = 660 }; Window.Show(); }
+    public Shown() { Model = Demo.Model(out Website); Window = new(Model) { Width = 900, Height = 660 }; Window.Show(); }
     public void Dispose() { Window.AllowClosing(); Window.Close(); Model.Dispose(); }
 
     public async Task Until(Func<bool> test, double seconds = 20)
@@ -45,6 +46,7 @@ public sealed class Shown : IDisposable
     public Button ButtonNamed(string name) => All<Button>().LastOrDefault(b => NameOf(b) == name) ?? throw new InvalidOperationException($"No button {name}: " + string.Join(" | ", All<Button>().Select(NameOf)));
     public void Click(string name)
     {
+        Dispatcher.UIThread.RunJobs();  // typing is noticed a moment later
         var b = ButtonNamed(name);
         Assert.True(b.IsEffectivelyEnabled, $"{name} is off");
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -327,6 +329,148 @@ public class ScreenTests
         await s.Until(() => s.Says("Continue game"));
     });
 
+    private static async Task<SettingsForm> WithFriends(Shown s, string folder)
+    {
+        await s.Picker();
+        await s.Model.OpenNewGame(GameKind.Balatro);
+        await s.Until(() => s.Model.Form is { IsChecking: false } && s.All<FieldRow>().Any());
+        s.Window.ShowSection("Players");
+        await s.Until(() => s.Says("Runs on your own computer."));
+        s.All<RadioButton>().Single(r => (string?)r.Content == "With friends").IsChecked = true;
+        await s.Until(() => s.Says("Your player name"));
+        s.All<TextBox>().Single().Text = "Robin";
+        var files = new[] { "a.yaml", "b.yaml" }.Select(n => Path.Combine(folder, n)).ToList();
+        foreach (var f in files) File.WriteAllText(f, "x");
+        await s.Model.AddFriends(s.Model.Form!.Setup, files);
+        await s.Until(() => s.Says("Alex"));
+        return s.Model.Form;
+    }
+
+    private static async Task WithFriendsAgain(Shown s, string folder) { await s.Model.OpenPicker(); await WithFriends(s, folder); }
+
+    private static Task InFolder(Func<Shown, string, Task> test) => Run(async s =>
+    {
+        var d = Directory.CreateTempSubdirectory("screens ");
+        try { await test(s, d.FullName); } finally { d.Delete(true); }
+    });
+
+    [Fact] public Task FriendsAreAddedInThePlayersSection() => InFolder(async (s, folder) =>
+    {
+        var form = await WithFriends(s, folder);
+        Assert.True(s.Says("Robin (you)") && s.Says("Shared deaths") && s.Says("3 players. This uploads the game to archipelago.gg."));
+        Assert.True(s.ButtonNamed("Create room").IsEffectivelyEnabled);
+        var box = s.All<TextBox>().Single();
+        box.Focus();
+        box.Text = "";
+        await s.Until(() => s.Says("Type your player name.") && !s.ButtonNamed("Create room").IsEffectivelyEnabled && !s.ButtonNamed("Save settings file").IsEffectivelyEnabled);
+        Assert.True(box.IsFocused && box.IsEffectivelyVisible);  // typing keeps its place
+        box.Text = "Robin";
+        s.Click("Remove Alex");
+        await s.Until(() => !s.Says("Alex") && s.Says("2 players."));
+        await s.Model.AddFriends(form.Setup, [Path.Combine(folder, "a.yaml")]);
+        await s.Until(() => s.Says("Someone called Sam is already in this game."));
+        s.All<RadioButton>().Single(r => (string?)r.Content == "Just me").IsChecked = true;
+        await s.Until(() => s.Says("Runs on your own computer.") && s.ButtonNamed("Play").IsEffectivelyEnabled);
+        s.All<RadioButton>().Single(r => (string?)r.Content == "With friends").IsChecked = true;
+        await s.Until(() => s.Says("Sam") && s.All<TextBox>().Single().Text == "Robin");
+        await s.Model.SaveSettings(form, Path.Combine(folder, "mine.yaml"));
+        Assert.Equal(("Robin", "Robin"), (File.ReadAllText(Path.Combine(folder, "mine.yaml")), s.Model.Store.PlayerName));
+        Assert.Equal("a_b_.yaml", MainWindow.SuggestedName("a/b?"));
+    });
+
+    [Fact] public Task ARoomIsCreatedAndShared() => InFolder(async (s, folder) =>
+    {
+        await WithFriends(s, folder);
+        s.Click("Create room");
+        await s.Until(() => s.Says("Your room is ready"));
+        Assert.Equal("https://archipelago.gg/room/aB3dE5", s.All<SelectableTextBlock>().Single().Text);
+        s.ButtonNamed("Copy link");
+        Assert.False(s.Model.IsPlaying);  // nothing starts by itself
+        s.Click("Later");
+        await s.Until(() => s.Says("Continue game") && s.Says("Shared"));
+        var g = s.Model.Games.Single();
+        List<string> pages = [];
+        s.Model.Browse = pages.Add;
+        s.Window.AskToManage(g);
+        await s.Until(() => s.Says("Rooms you made in that browser yourself will no longer be yours there."));
+        s.Click("Continue");
+        await s.Until(() => pages.Count == 2);
+        Assert.Equal(["https://archipelago.gg/session/sample-session", g.Room!.Link], pages);
+    });
+
+    [Fact] public Task ARoomThatWasntMadeCanBeFinished() => InFolder(async (s, folder) =>
+    {
+        s.Website.Down = true;
+        await WithFriends(s, folder);
+        s.Click("Create room");
+        await s.Until(() => s.Says("The room isn't made yet") && s.Says("archipelago.gg may have changed. Your game is kept."));
+        s.Click("Later");
+        await s.Until(() => s.Says("Room not made yet"));
+        s.Click($"Finish making the room for {s.Model.Games.Single().Name}");
+        await s.Until(() => s.Says("Or make it yourself"));
+        Assert.False(s.ButtonNamed("Use this room").IsEffectivelyEnabled);
+        s.All<TextBox>().Single().Text = "https://archipelago.gg/room/other";
+        s.Click("Use this room");
+        await s.Until(() => s.Says("That room is for a different game."));
+        s.Click("OK");
+        s.Click("Show the file");
+        await s.Until(() => s.Says("Press Try again first."));
+        s.Click("OK");
+        s.Website.Down = false;
+        s.Click("Try again");
+        await s.Until(() => s.Says("Your room is ready"));
+        s.Click("Play now");
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing);
+    });
+
+    [Fact] public Task ARoomIsJoined() => Run(async s =>
+    {
+        await WithRuns(s);
+        s.Website.Warning = "Your Balatro add-on isn't the same version as this room's.";
+        s.Click("Join a room");
+        await s.Until(() => s.Says("Room link"));
+        Assert.False(s.ButtonNamed("Find room").IsEffectivelyEnabled);
+        s.All<TextBox>().Single().Text = "https://archipelago.gg/room/aB3dE5";
+        s.Click("Find room");
+        await s.Until(() => s.Says("Which player are you?"));
+        Assert.True(s.Says("Not in this app") && s.Says("This run uses Calamity, which this app doesn't set up."));
+        Assert.Equal(2, s.All<Button>().Count(b => Shown.NameOf(b).StartsWith("I'm ")));
+        s.Click("I'm Robin");
+        await s.Until(() => s.Says("With Sam and 2 others") && s.Model.Shared.Count == 1);
+        s.Click("Continue With Sam and 2 others");
+        await s.Until(() => s.Says("Before you play") && s.Says("isn't the same version"));
+        Assert.False(s.Model.IsPlaying);
+        s.All<Button>().Last(b => Shown.NameOf(b) == "Continue").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing);
+    });
+
+    [Fact] public Task ASharedRunShowsItsPlayers() => Run(async s =>
+    {
+        await WithRuns(s);
+        var g = await Demo.AddShared(s.Model);
+        await s.Until(() => s.Says("You, Sam, and Alex · not played yet"));
+        File.WriteAllText(Path.Combine(g.Folder, "unsent.json"), """{"waiting": [1, 2], "sent": [], "finished": false}""");
+        s.Model.Screen = Screen.Start;
+        await s.Until(() => s.Says("2 checks waiting to be sent"));
+        s.Click("Continue Friday group");
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing && s.Says("Players"));
+        foreach (var t in new[] { "Room", "You", "12 of 90", "Sam", "Finished", "31 of 105", "Updated about once a minute.", "Overstock", "From Sam: Quest: Getting Started" })
+            Assert.True(s.Says(t), $"{t} is missing");
+        await s.Model.Sequence.Poll();
+        Demo.CloseGame(s.Model);
+        s.Click("Save and stop");
+        await s.Until(() => s.Says("2 checks couldn't be sent to the room yet."));
+    });
+
+    [Fact] public Task ARoomThatIsGoneCantBePlayed() => Run(async s =>
+    {
+        await WithRuns(s);
+        s.Website.Gone = true;
+        await Demo.AddShared(s.Model);
+        await s.Until(() => s.Says("This room no longer exists."));
+        Assert.False(s.ButtonNamed("Continue Friday group").IsEffectivelyEnabled);
+    });
+
     [Fact] public Task EveryButtonHasAName() => Run(async s =>
     {
         await WithRuns(s);
@@ -349,7 +493,33 @@ public class ScreenTests
             await Save("picker");
             await Demo.AddSamples(s.Model);
             await s.Until(() => s.Says("Freelancer-style"));
+            await Save("start-solo");
+            await Demo.AddShared(s.Model);
+            await s.Until(() => s.Says("Friday group") && s.Model.Shared.Count == 1);
             await Save("start");
+            s.Click("Join a room");
+            await Save("join-empty");
+            s.All<TextBox>().Single().Text = "https://archipelago.gg/room/aB3dE5";
+            s.Click("Find room");
+            await s.Until(() => s.Says("Which player are you?"));
+            await Save("join");
+            var files = Directory.CreateTempSubdirectory("pictures ").FullName;
+            await WithFriendsAgain(s, files);
+            await Save("players");
+            s.Website.Down = true;
+            s.Click("Create room");
+            await s.Until(() => s.Says("Or make it yourself"));
+            await Save("room-failed");
+            s.Click("Later");
+            await Save("start-unmade");
+            s.Website.Down = false;
+            await s.Model.MakeRoom(s.Model.Games.Single(g => g.NeedsRoom));
+            s.Model.OpenRoom(s.Model.Games.First(g => g.Room is { Mine: true }));
+            await Save("room-ready");
+            Directory.Delete(files, true);
+            s.Model.Delete(s.Model.Games.First(g => g.Room is { Mine: true }));
+            s.Model.Screen = Screen.Start;
+            await s.Until(() => s.Says("Continue game"));
             if (Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 })
             {
                 foreach (var k in GameKinds.All)
@@ -378,7 +548,7 @@ public class ScreenTests
             await Save("new-problem");
             s.Model.Screen = Screen.Start;
             await s.Until(() => s.Says("Continue game"));
-            foreach (var (run, name) in new[] { ("Freelancer-style", "playing"), ("Community Center run", "playing-stardew") })
+            foreach (var (run, name) in new[] { ("Freelancer-style", "playing"), ("Community Center run", "playing-stardew"), ("Friday group", "playing-shared") })
             {
                 var g = s.Model.Games.First(x => x.Name == run);
                 var playing = s.Model.Play(g);

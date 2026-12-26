@@ -15,6 +15,7 @@ internal sealed class NewGameView : View
     private readonly Live_<string> sidebar, title, fields, problems, footer;
     private readonly ScrollViewer scroller;
     private readonly List<FieldRow> rows = [];
+    private PlayersPane? players;
     private string section;
     public SettingsForm Form => form;
 
@@ -25,7 +26,7 @@ internal sealed class NewGameView : View
         problems = new(() => string.Join('\n', form.ProblemsIn(section).Select(p => p.Message)), () => Ui.Column(8, [.. form.ProblemsIn(section).Select(p => Problem(p.Message))]));
         title = new(() => section, () => { var t = Ui.Heading(section); t.Margin = new(0, 0, 0, 10); return t; });
         fields = new(() => section + '\n' + string.Join('\n', form.Fields(section).Select(f => f.Id)), Fields);
-        footer = new(() => $"{form.CreationError}|{form.Problems.FirstOrDefault()?.Message}|{form.Summary}|{form.CanPlay}|{form.IsCreating}", Footer);
+        footer = new(() => $"{form.CreationError}|{form.Problems.FirstOrDefault()?.Message}|{form.Summary}|{form.CanPlay}|{form.IsCreating}|{form.IsChecking}|{form.Setup.WithFriends}|{form.Setup.Count}|{form.Setup.Problem}", Footer);
 
         var reset = Ui.Button("Reset", form.Reset);
         ToolTip.SetTip(reset, form.Layout.ResetHelp);
@@ -49,6 +50,7 @@ internal sealed class NewGameView : View
         IsEnabled = !form.IsCreating;
         sidebar.Update(); title.Update(); fields.Update(); problems.Update(); footer.Update();
         foreach (var r in rows) r.Update();
+        players?.Update();
     }
 
     private AControl Sidebar()
@@ -78,6 +80,8 @@ internal sealed class NewGameView : View
     private AControl Fields()
     {
         rows.Clear();
+        players = null;
+        if (section == SettingsForm.Players) return players = new PlayersPane(window, form);
         var all = Ui.Column(0);
         if (form.Note(section) is { } note) { var n = Ui.Text(note, color: Ui.Soft); n.Margin = new(0, 0, 0, 6); all.Children.Add(n); }
         foreach (var f in form.Fields(section))
@@ -93,16 +97,26 @@ internal sealed class NewGameView : View
     {
         var back = Ui.Button("Back", () => _ = model.Attempt(model.OpenPicker));
         back.IsCancel = true;
+        var friends = form.Setup.WithFriends;
         var wrong = form.CreationError ?? form.Problems.FirstOrDefault()?.Message;
-        var words = Ui.Text(wrong ?? form.Summary, color: wrong is null ? Ui.Soft : Ui.Bad);
+        var words = Ui.Text(wrong ?? (!friends ? form.Summary : form.Setup.Problem ?? $"{form.Setup.Count} players. This uploads the game to archipelago.gg."), color: wrong is null ? Ui.Soft : Ui.Bad);
         (words.TextAlignment, words.MaxLines, words.Margin) = (TextAlignment.Center, 3, new(16, 0));
         AutomationProperties.SetLiveSetting(words, AutomationLiveSetting.Polite);
-        var play = Ui.Button(form.IsCreating ? "Creating…" : "Play", () => _ = model.Attempt(model.CreateAndPlay), main: true);
+        var play = Ui.Button(form.IsCreating ? "Creating…" : friends ? "Create room" : "Play", () => _ = model.Attempt(model.CreateAndPlay), main: true);
         (play.IsEnabled, play.MinWidth) = (form.CanPlay && !form.IsCreating, 120);
         DockPanel.SetDock(back, Dock.Left);
         DockPanel.SetDock(play, Dock.Right);
         var line = new DockPanel();
-        line.Children.AddRange([back, play, words]);
+        line.Children.AddRange([back, play]);
+        if (friends)
+        {
+            var save = Ui.Button("Save settings file", () => _ = model.Attempt(() => window.SaveSettingsFile(form)));
+            ToolTip.SetTip(save, "For a friend who is creating the room");
+            (save.IsEnabled, save.Margin) = (form.Setup.NameProblem is null && form.Problems.Count == 0 && !form.IsChecking, new(0, 0, 10, 0));
+            DockPanel.SetDock(save, Dock.Right);
+            line.Children.Add(save);
+        }
+        line.Children.Add(words);
         return new Border { Background = Ui.Panel, Padding = new(26, 15), Child = line };
     }
 }

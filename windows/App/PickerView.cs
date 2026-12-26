@@ -40,7 +40,7 @@ internal sealed class PickerView : View
         words.Margin = new(14, 0, 0, 0);
         words.VerticalAlignment = VerticalAlignment.Center;
         var inside = new DockPanel();
-        inside.Children.AddRange([Ui.Letter(k), words]);
+        inside.Children.AddRange([Ui.Picture(k), words]);
         var b = Ui.Button("", () => _ = model.OpenNewGame(k), name: $"{game.Title}. {about}");
         b.Classes.Remove("plain");
         b.Classes.Add("tile");
