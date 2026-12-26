@@ -82,7 +82,7 @@ struct StartView: View {
         guard g.isReadable else { return "This game's files can't be read. They haven't been changed." }
         let played = g.lastPlayed.map { "last played \(day($0))" } ?? "not played yet"
         guard let p else { return played.prefix(1).uppercased() + played.dropFirst() }
-        return "\(SettingsForm.label(p.difficulty)) · \(played)"
+        return "\(GameDefinition.of(g.kind).layout.label(p.detail)) · \(played)"
     }
 
     private func day(_ d: Date) -> String {

@@ -22,7 +22,7 @@ private struct Stage {
         dir = try temporaryFolder()
         let logs = dir.appending(path: "ap logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
-        config = MacConfig.live(resources: dir)
+        config = MacConfig.live(resources: dir, logs: dir.appending(path: "logs"))
         config.logs = dir.appending(path: "logs")
         config.archipelagoLogs = logs
         config.serverFolder = dir; config.peacockFolder = dir
@@ -174,9 +174,9 @@ private struct Stage {
 
     @Test func hitmanCountsAsOpenWhenThatCantBeChecked() async throws {
         var stage = try Stage()
-        #expect(await !MacServices(config: stage.config).hitmanIsRunning() || MacServices.processes().contains { $0.path.hasSuffix(stage.config.hitmanSuffix) })
+        #expect(await !MacServices(config: stage.config).gameIsRunning(.hitman) || MacServices.processes().contains { $0.path.hasSuffix(HitmanSetup.program) })
         stage.config.ps = "/usr/bin/false"
-        #expect(await MacServices(config: stage.config).hitmanIsRunning())
+        #expect(await MacServices(config: stage.config).gameIsRunning(.hitman))
     }
 
     @Test func peacockTimeoutExplains() async throws {

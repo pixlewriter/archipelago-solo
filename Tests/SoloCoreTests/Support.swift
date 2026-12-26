@@ -27,18 +27,18 @@ actor FakeHelper: Helper {
     func setDamaged(_ v: Bool) { damaged = v }
     func setStopped(_ v: Bool) { stopped = v }
     func setFails(_ v: Bool) { fails = v }
-    func describe() async throws -> Description { Description(options: [:], levels: [], items: [], defaults: [:]) }
-    func validate(_ s: Settings) async throws -> [Problem] { [] }
-    func generate(_ s: Settings, into: URL) async throws -> URL {
+    func describe(_ game: GameKind) async throws -> Description { Description(options: [:], levels: [], items: [], defaults: [:]) }
+    func validate(_ s: Settings, game: GameKind) async throws -> [Problem] { [] }
+    func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame {
         if fails { throw SoloError("Not enough levels") }
         generated += 1
         let file = into.appending(path: "AP_\(generated).zip")
         try Data("game \(generated)".utf8).write(to: file)
-        return file
+        return MadeGame(file: file, player: game == .hitman ? "Agent47" : "\(game.rawValue)-1")
     }
-    func progress(of gameFile: URL) async throws -> SoloCore.Progress {
+    func progress(of gameFile: URL, game: GameKind) async throws -> SoloCore.Progress {
         if damaged { throw DamagedGame() }
         if stopped { throw SoloError("The settings helper stopped. Try again.") }
-        return .init(goalMode: "number_of_completions", done: 0, needed: 10, complete: false, difficulty: "professional", checks: 0)
+        return .init(goalMode: "number_of_completions", done: 0, needed: 10, complete: false, detail: "professional", checks: 0)
     }
 }

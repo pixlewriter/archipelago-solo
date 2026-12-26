@@ -11,10 +11,10 @@ struct ProgressTextTests {
         ("level_completion", 0, 1, false, "Final mission not finished"),
         ("number_of_completions", 10, 10, true, "Complete"),
     ]) func text(mode: String, done: Int, needed: Int, complete: Bool, expected: String) {
-        #expect(Progress(goalMode: mode, done: done, needed: needed, complete: complete, difficulty: "casual", checks: 0).text == expected)
+        #expect(Progress(goalMode: mode, done: done, needed: needed, complete: complete, detail: "casual", checks: 0).text == expected)
     }
     @Test func fractionIsFullWhenComplete() {
-        #expect(Progress(goalMode: "level_completion", done: 1, needed: 1, complete: true, difficulty: "", checks: 0).fraction == 1)
-        #expect(Progress(goalMode: "number_of_completions", done: 1, needed: 4, complete: false, difficulty: "", checks: 0).fraction == 0.25)
+        #expect(Progress(goalMode: "level_completion", done: 1, needed: 1, complete: true, detail: "", checks: 0).fraction == 1)
+        #expect(Progress(goalMode: "number_of_completions", done: 1, needed: 4, complete: false, detail: "", checks: 0).fraction == 0.25)
     }
 }

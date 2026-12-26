@@ -2,15 +2,15 @@ import Foundation
 import Testing
 @testable import SoloCore
 
-private let shared = Task { try await realHelper().describe() }
+private let shared = Task { try await realHelper().describe(.hitman) }
 
 /// Answers each check only when told to, so replies can arrive out of order.
 private actor SlowHelper: Helper {
     var checks: [(Settings, CheckedContinuation<[Problem], Never>)] = []
-    func describe() async throws -> Description { fatalError("unused") }
-    func generate(_ s: Settings, into: URL) async throws -> URL { fatalError("unused") }
-    func progress(of gameFile: URL) async throws -> SoloCore.Progress { fatalError("unused") }
-    func validate(_ s: Settings) async throws -> [Problem] {
+    func describe(_ game: GameKind) async throws -> Description { fatalError("unused") }
+    func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame { fatalError("unused") }
+    func progress(of gameFile: URL, game: GameKind) async throws -> SoloCore.Progress { fatalError("unused") }
+    func validate(_ s: Settings, game: GameKind) async throws -> [Problem] {
         await withCheckedContinuation { checks.append((s, $0)) }
     }
     func waitFor(_ n: Int) async { while checks.count < n { try? await Task.sleep(for: .milliseconds(10)) } }
@@ -23,7 +23,7 @@ private actor SlowHelper: Helper {
     func form(last: Settings? = nil, helper: Helper? = nil, change: (inout Description) -> Void = { _ in }) async throws -> SettingsForm {
         var d = try await shared.value
         change(&d)
-        return SettingsForm(description: d, last: last, helper: helper ?? FakeHelper())
+        return SettingsForm(game: .hitman, description: d, last: last, helper: helper ?? FakeHelper())
     }
     func settle(_ f: SettingsForm) async throws {
         let end = Date.now + 10
@@ -33,7 +33,7 @@ private actor SlowHelper: Helper {
     @Test func everyDescribedOptionIsPlacedOnce() async throws {
         let f = try await form()
         #expect(f.unknownOptions.isEmpty)
-        let placed = SectionID.allCases.flatMap { f.allFields(in: $0) }.map(\.id).filter { $0 != "name" }
+        let placed = f.sections.flatMap { f.allFields(in: $0) }.map(\.id).filter { $0 != "name" }
         #expect(placed.count == Set(placed).count)
         #expect(Set(placed) == Set(try await shared.value.options.keys))
         #expect(f.allFields(in: .dlc).count == 14)
@@ -161,7 +161,7 @@ private actor SlowHelper: Helper {
     @Test func everyChoiceHasAPlainLabel() async throws {
         let f = try await form()
         f.settings["goal_mode"] = .string("contract_collection_level_completion")
-        for section in SectionID.allCases {
+        for section in f.sections {
             for field in f.allFields(in: section) {
                 var labels = [field.label]
                 switch field.control {

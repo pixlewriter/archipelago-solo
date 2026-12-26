@@ -9,7 +9,11 @@ import Foundation
     /// Games whose files were found damaged when last read.
     private var damaged: Set<UUID> = []
 
-    private struct Info: Codable { var name: String; let created: Date; var lastPlayed: Date? }
+    private struct Info: Codable { 
+        var name: String; let created: Date; var lastPlayed: Date?
+        /// Missing in runs made before the app knew other games. Those are HITMAN's.
+        var kind: GameKind?; var player: String?
+    }
 
     public init(root: URL, support: URL, helper: Helper,
                 trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
@@ -31,36 +35,37 @@ import Foundation
         guard let id = UUID(uuidString: folder.lastPathComponent) else { return nil }
         let info = try? JSONDecoder().decode(Info.self, from: Data(contentsOf: infoFile(folder)))
         let gameFile = Self.newestGame(in: folder)
-        return Game(id: id, name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
+        return Game(id: id, kind: info?.kind ?? .hitman, player: info?.player ?? "Agent47", name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
                     lastPlayed: info?.lastPlayed, folder: root.appending(path: id.uuidString),
                     gameFile: root.appending(path: id.uuidString).appending(path: gameFile?.lastPathComponent ?? "missing.zip"),
                     isReadable: info != nil && gameFile != nil && !damaged.contains(id))
     }
 
-    public func create(name: String, settings: Settings) async throws -> Game {
-        let game = try await build(name: name, lastPlayed: nil) { folder in
-            _ = try await self.helper.generate(settings, into: folder)
+    public func create(name: String, kind: GameKind, settings: Settings) async throws -> Game {
+        let game = try await build(name: name, kind: kind) { folder in
+            let made = try await self.helper.generate(settings, game: kind, into: folder)
             try JSONEncoder().encode(settings).write(to: folder.appending(path: "settings.json"))
+            return made.player
         }
-        lastSettings = settings
+        remember(settings, for: kind)
         return game
     }
 
     /// Fills a hidden folder first, then moves it into place, so a half-made game is never listed.
-    private func build(name: String, lastPlayed: Date?, fill: (URL) async throws -> Void) async throws -> Game {
+    private func build(name: String, kind: GameKind, fill: (URL) async throws -> String) async throws -> Game {
         let draft = root.appending(path: ".creating-\(UUID().uuidString)")
         try files.createDirectory(at: draft, withIntermediateDirectories: true)
         do {
-            try await fill(draft)
-            return try finish(draft, name: name, lastPlayed: lastPlayed)
+            let player = try await fill(draft)
+            return try finish(draft, name: name, kind: kind, player: player, lastPlayed: nil)
         } catch {
             try? files.removeItem(at: draft)
             throw error
         }
     }
 
-    private func finish(_ draft: URL, name: String, lastPlayed: Date?) throws -> Game {
-        try write(Info(name: Self.clean(name), created: .now, lastPlayed: lastPlayed), to: draft)
+    private func finish(_ draft: URL, name: String, kind: GameKind, player: String, lastPlayed: Date?) throws -> Game {
+        try write(Info(name: Self.clean(name), created: .now, lastPlayed: lastPlayed, kind: kind, player: player), to: draft)
         let folder = root.appending(path: UUID().uuidString)
         try files.moveItem(at: draft, to: folder)
         guard let game = read(folder), game.isReadable else { throw SoloError("The new game couldn't be saved.") }
@@ -69,7 +74,7 @@ import Foundation
 
     public func progress(of g: Game) async throws -> Progress {
         do {
-            let p = try await helper.progress(of: g.gameFile)
+            let p = try await helper.progress(of: g.gameFile, game: g.kind)
             damaged.remove(g.id)
             return p
         } catch let e as DamagedGame {
@@ -110,7 +115,7 @@ import Foundation
                 try files.copyItem(at: save, to: draft.appending(path: save.lastPathComponent))
                 played = Self.modified(save)
             }
-            let game = try finish(draft, name: "Freelancer-style", lastPlayed: played)
+            let game = try finish(draft, name: "Freelancer-style", kind: .hitman, player: "Agent47", lastPlayed: played)
             try Data().write(to: importMarker)
             return game
         } catch {
@@ -132,12 +137,23 @@ import Foundation
         return String(decoding: data, as: UTF8.self)
     }
 
-    public var lastSettings: Settings? {
-        get { try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: support.appending(path: "last-settings.json"))) }
-        set {
-            guard let newValue, let data = try? JSONEncoder().encode(newValue) else { return }
-            try? data.write(to: support.appending(path: "last-settings.json"), options: .atomic)
-        }
+    /// HITMAN keeps the file name it had before the app knew other games.
+    private func lastSettingsFile(_ k: GameKind) -> URL {
+        support.appending(path: k == .hitman ? "last-settings.json" : "last-settings-\(k.rawValue).json")
+    }
+    public func lastSettings(for k: GameKind) -> Settings? {
+        try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: lastSettingsFile(k)))
+    }
+    public func remember(_ s: Settings, for k: GameKind) {
+        try? JSONEncoder().encode(s).write(to: lastSettingsFile(k), options: .atomic)
+    }
+
+    /// Everything needed to open a game.
+    func run(for g: Game) -> Run {
+        let saves = g.folder.appending(path: "Saves")
+        let settings = try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: g.folder.appending(path: "settings.json")))
+        return Run(game: g, settings: settings ?? [:], saves: saves,
+                   isFirstTime: GameDefinition.of(g.kind).isFirstTime(saves))
     }
 
     // MARK: Files

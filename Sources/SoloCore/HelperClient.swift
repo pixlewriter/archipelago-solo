@@ -1,10 +1,17 @@
 import Foundation
 
 public protocol Helper: Sendable {
-    func describe() async throws -> Description
-    func validate(_ s: Settings) async throws -> [Problem]
-    func generate(_ s: Settings, into: URL) async throws -> URL
-    func progress(of gameFile: URL) async throws -> Progress
+    func describe(_ game: GameKind) async throws -> Description
+    func validate(_ s: Settings, game: GameKind) async throws -> [Problem]
+    func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame
+    func progress(of gameFile: URL, game: GameKind) async throws -> Progress
+}
+
+/// A newly created game: its file, and the name its player has on the server.
+public struct MadeGame: Equatable, Sendable {
+    public let file: URL
+    public let player: String
+    public init(file: URL, player: String) { self.file = file; self.player = player }
 }
 
 /// Keeps one helper process running and matches replies to requests.
@@ -24,23 +31,28 @@ public actor HelperClient: Helper {
 
     var processID: Int32? { process?.processIdentifier }
 
-    public func describe() async throws -> Description { try await ask("describe", [String: String]()) }
+    private struct Args: Encodable {
+        let game: String
+        var settings: Settings?
+        var out_dir, game_file: String?
+    }
 
-    public func validate(_ s: Settings) async throws -> [Problem] {
+    public func describe(_ game: GameKind) async throws -> Description { try await ask("describe", Args(game: game.rawValue)) }
+
+    public func validate(_ s: Settings, game: GameKind) async throws -> [Problem] {
         struct Result: Decodable { let problems: [Problem] }
-        let r: Result = try await ask("validate", ["settings": s])
+        let r: Result = try await ask("validate", Args(game: game.rawValue, settings: s))
         return r.problems
     }
 
-    public func generate(_ s: Settings, into: URL) async throws -> URL {
-        struct Args: Encodable { let settings: Settings; let out_dir: String }
-        struct Result: Decodable { let file: String }
-        let r: Result = try await ask("generate", Args(settings: s, out_dir: into.path))
-        return URL(filePath: r.file)
+    public func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame {
+        struct Result: Decodable { let file, player: String }
+        let r: Result = try await ask("generate", Args(game: game.rawValue, settings: s, out_dir: into.path))
+        return MadeGame(file: URL(filePath: r.file), player: r.player)
     }
 
-    public func progress(of gameFile: URL) async throws -> Progress {
-        try await ask("progress", ["game_file": gameFile.path])
+    public func progress(of gameFile: URL, game: GameKind) async throws -> Progress {
+        try await ask("progress", Args(game: game.rawValue, game_file: gameFile.path))
     }
 
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }

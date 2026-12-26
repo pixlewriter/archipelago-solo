@@ -23,14 +23,22 @@ actor FakeServices: Services {
         if failing.contains(p) { throw SoloError("\(p) failed") }
         alive.insert(p)
     }
-    func hitmanIsRunning() async -> Bool { hitmanOpen }
+    func missing(_ k: GameKind) async -> String? { nil }
+    var openKinds: Set<GameKind> = []
+    var opened: [Run] = []
+    var closing: String?
+    func gameIsRunning(_ k: GameKind) async -> Bool { k == .hitman ? hitmanOpen : openKinds.contains(k) }
+    func afterClose(_ r: Run) async throws {
+        if r.game.kind != .hitman { calls.append("after close") }
+        if let closing { throw SoloError(closing) }
+    }
     func leftovers() async -> [Leftover] { found }
     func stop(_ l: [Leftover]) async throws {
         calls.append("stop leftovers " + l.map { "\($0.part)" }.joined(separator: ","))
         found.removeAll { x in l.contains { $0.pid == x.pid } }
     }
     func startPeacock() async throws { try start(.peacock) }
-    func startServer(_ gameFile: URL) async throws { try start(.server) }
+    func startServer(_ gameFile: URL, popups: Bool) async throws { try start(.server) }
     func startClient() async throws {
         if holdClient { await withCheckedContinuation { held = $0 } }
         try start(.client)
@@ -41,11 +49,13 @@ actor FakeServices: Services {
         if let p = diesDuringPassword { alive.remove(p) }
         return .started
     }
-    func openHitman() async throws {
-        calls.append("hitman")
-        if hitmanAppears { hitmanOpen = true }
+    func openGame(_ r: Run) async throws {
+        calls.append("game")
+        opened.append(r)
+        guard hitmanAppears else { return }
+        if r.game.kind == .hitman { hitmanOpen = true } else { openKinds.insert(r.game.kind) }
     }
-    func isAlive(_ p: Part) async -> Bool { p == .hitman ? hitmanOpen : alive.contains(p) }
+    func isAlive(_ p: Part) async -> Bool { p == .game ? hitmanOpen : alive.contains(p) }
     func stopPart(_ p: Part) async throws {
         calls.append("stop \(p)")
         if failing.contains(p) { throw SoloError("\(p) won't stop") }
@@ -67,7 +77,7 @@ actor FakeServices: Services {
         store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "S"), helper: helper)
         sequence = LaunchSequence(services: services, store: store)
     }
-    func game(_ name: String = "g") async throws -> Game { try await store.create(name: name, settings: [:]) }
+    func game(_ name: String = "g") async throws -> Game { try await store.create(name: name, kind: .hitman, settings: [:]) }
     func playing() async throws {
         try await sequence.play(game())
         await sequence.poll()
@@ -78,7 +88,7 @@ actor FakeServices: Services {
     @Test func startsInSafeOrder() async throws {
         let g = try await game()
         await sequence.play(g)
-        #expect(await services.calls == ["peacock", "server", "client", "patcher", "hitman"])
+        #expect(await services.calls == ["peacock", "server", "client", "patcher", "game"])
         await sequence.poll()
         #expect(sequence.phase == .playing)
         #expect(sequence.game?.id == g.id)
@@ -96,14 +106,14 @@ actor FakeServices: Services {
         #expect(sequence.parts[.client] == .starting)
         await services.releaseClient()
         await run.value
-        #expect(await services.calls.suffix(3) == ["client", "patcher", "hitman"])
+        #expect(await services.calls.suffix(3) == ["client", "patcher", "game"])
     }
 
     @Test func openHitmanBlocksPlay() async throws {
         await services.set { $0.hitmanOpen = true }
         let g = try await game()
         await sequence.play(g)
-        #expect(sequence.phase == .needsHitmanClosed)
+        #expect(sequence.phase == .needsGameClosed(.hitman))
         #expect(await services.calls.isEmpty)
         await services.set { $0.hitmanOpen = false }
         await sequence.play(g)
@@ -134,13 +144,13 @@ actor FakeServices: Services {
         #expect(sequence.phase == .needsLeftoversStopped([.server]))
         #expect(await services.calls.isEmpty)
         await sequence.stopLeftoversAndPlay()
-        #expect(await services.calls == ["stop leftovers server", "peacock", "server", "client", "patcher", "hitman"])
+        #expect(await services.calls == ["stop leftovers server", "peacock", "server", "client", "patcher", "game"])
     }
 
     @Test func oldPatcherIsReused() async throws {
         await services.set { $0.found = [Leftover(part: .patcher, pid: 8, canStop: false)]; $0.alive = [.patcher] }
         try await sequence.play(game())
-        #expect(await services.calls == ["peacock", "server", "client", "hitman"])
+        #expect(await services.calls == ["peacock", "server", "client", "game"])
         #expect(sequence.parts[.patcher] == .running)
     }
 
@@ -148,10 +158,10 @@ actor FakeServices: Services {
         await services.set { $0.patcherResult = .cancelled }
         try await sequence.play(game())
         #expect(sequence.parts[.patcher] == .stopped)
-        #expect(await !services.calls.contains("hitman"))
+        #expect(await !services.calls.contains("game"))
         await services.set { $0.patcherResult = .started; $0.calls = [] }
         await sequence.retry(.patcher)
-        #expect(await services.calls == ["patcher", "hitman"])
+        #expect(await services.calls == ["patcher", "game"])
     }
 
     @Test func failureStopsTheChain() async throws {
@@ -162,7 +172,7 @@ actor FakeServices: Services {
         #expect(await services.calls == ["peacock", "server"])
         await services.set { $0.failing = []; $0.calls = [] }
         await sequence.retry(.server)
-        #expect(await services.calls == ["server", "client", "patcher", "hitman"])
+        #expect(await services.calls == ["server", "client", "patcher", "game"])
     }
 
     @Test func closedClientCanRestart() async throws {
@@ -190,7 +200,7 @@ actor FakeServices: Services {
         await services.set { $0.alive.remove(.peacock); $0.patcherResult = .started; $0.calls = [] }
         await sequence.poll()
         await sequence.retry(.peacock)
-        #expect(await services.calls == ["stop client", "peacock", "client", "patcher", "hitman"])
+        #expect(await services.calls == ["stop client", "peacock", "client", "patcher", "game"])
     }
 
     @Test func reopeningHitmanAfterPeacockDiedSendsTheGameAgain() async throws {
@@ -199,19 +209,19 @@ actor FakeServices: Services {
         for _ in 0..<47 { await sequence.poll() }
         await services.set { $0.alive.remove(.peacock); $0.calls = [] }
         await sequence.poll()
-        await sequence.retry(.hitman)
-        #expect(await services.calls == ["stop client", "peacock", "client", "hitman"])
+        await sequence.retry(.game)
+        #expect(await services.calls == ["stop client", "peacock", "client", "game"])
     }
 
     @Test func hitmanStaysClosedIfAPartDiedDuringThePasswordBox() async throws {
         await services.set { $0.diesDuringPassword = .peacock }
         try await sequence.play(game())
-        #expect(await !services.calls.contains("hitman"))
+        #expect(await !services.calls.contains("game"))
         #expect(sequence.parts[.peacock] == .problem("This stopped before HITMAN could open. Try again."))
-        #expect(sequence.parts[.hitman] == .stopped)
+        #expect(sequence.parts[.game] == .stopped)
         await services.set { $0.diesDuringPassword = nil; $0.calls = [] }
         await sequence.retry(.peacock)
-        #expect(await services.calls == ["stop client", "peacock", "client", "hitman"])
+        #expect(await services.calls == ["stop client", "peacock", "client", "game"])
     }
 
     @Test func damagedGameNeverReachesTheServer() async throws {
@@ -243,34 +253,34 @@ actor FakeServices: Services {
         async let one: Void = sequence.play(g)
         async let two: Void = sequence.play(g)
         _ = await (one, two)
-        #expect(await services.calls == ["peacock", "server", "client", "patcher", "hitman"])
+        #expect(await services.calls == ["peacock", "server", "client", "patcher", "game"])
     }
 
     @Test func quittingHitmanKeepsTheRest() async throws {
         try await playing()
         await services.set { $0.hitmanOpen = false }
         await sequence.poll()
-        #expect(sequence.parts[.hitman] == .stopped)
+        #expect(sequence.parts[.game] == .stopped)
         #expect(sequence.parts.filter { $0.value == .running }.count == 4)
-        await sequence.retry(.hitman)
-        #expect(await services.calls == ["hitman"])
+        await sequence.retry(.game)
+        #expect(await services.calls == ["game"])
     }
 
     @Test func reopeningHitmanStartsAMissingClientFirst() async throws {
         try await playing()
         await services.set { $0.hitmanOpen = false; $0.alive.remove(.client) }
         await sequence.poll()
-        await sequence.retry(.hitman)
-        #expect(await services.calls == ["client", "hitman"])
+        await sequence.retry(.game)
+        #expect(await services.calls == ["client", "game"])
     }
 
     @Test func hitmanThatNeverAppearsIsReported() async throws {
         await services.set { $0.hitmanAppears = false }
         try await sequence.play(game())
         await sequence.poll()
-        #expect(sequence.parts[.hitman] == .starting)
+        #expect(sequence.parts[.game] == .starting)
         for _ in 0..<45 { await sequence.poll() }
-        #expect(sequence.parts[.hitman] == .problem("HITMAN didn't open. Check Steam, then try again."))
+        #expect(sequence.parts[.game] == .problem("HITMAN didn't open. Check Steam, then try again."))
     }
 
     @Test func patcherTroubleIsShown() async throws {
@@ -286,7 +296,7 @@ actor FakeServices: Services {
 
     @Test func saveAndStopRefusesWhileHitmanRuns() async throws {
         try await playing()
-        #expect(await sequence.saveAndStop() == .hitmanOpen)
+        #expect(await sequence.saveAndStop() == .gameOpen)
         #expect(await services.calls.isEmpty)
         #expect(sequence.phase == .playing)
     }
@@ -321,8 +331,60 @@ actor FakeServices: Services {
         #expect(sequence.stopProblem == nil)
     }
 
+    @Test func serverOnlyGameStartsServerThenGame() async throws {
+        let g = try await store.create(name: "b", kind: .balatro, settings: ["goal": .string("beat_decks")])
+        await sequence.play(g)
+        await sequence.poll()
+        #expect(await services.calls == ["server", "game"])
+        #expect(sequence.parts == [.server: .running, .game: .running])
+        let run = try #require(await services.opened.first)
+        #expect(run.player == "balatro-1")
+        #expect(run.settings == ["goal": .string("beat_decks")])
+        #expect(run.saves == g.folder.appending(path: "Saves"))
+    }
+
+    @Test func serverOnlyGameStopsAfterItCloses() async throws {
+        await sequence.play(try await store.create(name: "b", kind: .balatro, settings: [:]))
+        await sequence.poll()
+        await services.clear()
+        #expect(await sequence.saveAndStop() == .gameOpen)
+        #expect(await services.calls.isEmpty)
+        await services.set { $0.openKinds = [] }
+        #expect(await sequence.saveAndStop() == .stopped)
+        #expect(await services.calls == ["stop server", "after close"])
+    }
+
+    @Test func failedTidyingUpIsReportedAndTriedAgain() async throws {
+        await sequence.play(try await store.create(name: "b", kind: .balatro, settings: [:]))
+        await services.set { $0.openKinds = []; $0.closing = "Your saves couldn't be put back." }
+        await sequence.poll()
+        await sequence.poll()
+        await services.set { $0.openKinds = [.balatro] }
+        await sequence.poll()
+        await services.set { $0.openKinds = [] }
+        await sequence.poll()
+        #expect(await sequence.saveAndStop() == .failed)
+        #expect(sequence.stopProblem == "Your saves couldn't be put back.")
+        #expect(sequence.phase == .playing)
+        await services.set { $0.closing = nil }
+        #expect(await sequence.saveAndStop() == .stopped)
+    }
+
+    @Test func leftoverServerWaitsForItsGameToClose() async throws {
+        await services.set { $0.found = [Leftover(part: .server, pid: 7, canStop: true)]; $0.openKinds = [.balatro] }
+        await sequence.play(try await store.create(name: "s", kind: .shapez, settings: [:]))
+        #expect(sequence.phase == .needsGameClosed(.balatro))
+        #expect(await services.calls.isEmpty)
+    }
+
+    @Test func peacockIsLeftAloneByOtherGames() async throws {
+        await services.set { $0.found = [Leftover(part: .peacock, pid: 7, canStop: true), Leftover(part: .patcher, pid: 8, canStop: true)] }
+        await sequence.play(try await store.create(name: "s", kind: .shapez, settings: [:]))
+        #expect(await services.calls == ["server", "game"])
+    }
+
     @Test func pressingPlayTwiceCreatesOneGame() async throws {
-        let form = SettingsForm(description: try await FakeHelper().describe(), last: nil, helper: FakeHelper())
+        let form = SettingsForm(game: .hitman, description: try await FakeHelper().describe(.hitman), last: nil, helper: FakeHelper())
         while form.isChecking { try await Task.sleep(for: .milliseconds(20)) }
         async let one = form.create(in: store)
         async let two = form.create(in: store)
@@ -335,7 +397,7 @@ actor FakeServices: Services {
         let helper = FakeHelper()
         await helper.setFails(true)
         let failing = GameStore(root: try temporaryFolder(), support: try temporaryFolder(), helper: helper)
-        let form = SettingsForm(description: try await realHelper().describe(), last: nil, helper: helper)
+        let form = SettingsForm(game: .hitman, description: try await realHelper().describe(.hitman), last: nil, helper: helper)
         while form.isChecking { try await Task.sleep(for: .milliseconds(20)) }
         let before = form.settings
         #expect(await form.create(in: failing) == nil)

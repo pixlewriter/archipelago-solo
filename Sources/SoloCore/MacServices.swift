@@ -16,8 +16,7 @@ public struct MacConfig: Sendable {
     public var patcher: URL
     public var wrapper: URL
     public var runAsAdmin: @Sendable ([String]) async throws -> PatcherResult
-    public var openHitmanCommand: [String]
-    public var hitmanSuffix: String
+    public var setups: [GameKind: any GameSetup]
     public var peacockLimit = 60.0, clientLimit = 60.0, serverLimit = 30.0
     /// After the goal is sent, the finished checks follow at once. This covers them.
     public var dataSettle = 2.0
@@ -26,12 +25,12 @@ public struct MacConfig: Sendable {
     public var ps = "/bin/ps"
     public var exitLimit = 15.0, stopLimit = 10.0
 
-    public static func live(resources: URL) -> MacConfig {
+    public static func live(resources: URL, logs: URL) -> MacConfig {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let ap = home.appending(path: "Archipelago"), folder = home.appending(path: "HITMAN-Archipelago")
         let python = ap.appending(path: "venv/bin/python").path
         return MacConfig(
-            logs: home.appending(path: "Library/Application Support/HITMAN solo archipelago/Logs"),
+            logs: logs,
             peacockCommand: [findNode(home: home), "--enable-source-maps", "--harmony", "chunk0.js", "--hmr"],
             peacockFolder: home.appending(path: "Peacock-AP"),
             peacockURL: URL(string: "http://127.0.0.1/_wf/archipelago")!,
@@ -44,8 +43,10 @@ public struct MacConfig: Sendable {
             patcher: home.appending(path: "peacock-src/patcher-darwin/build/PeacockPatcher"),
             wrapper: resources.appending(path: "patcher-wrapper.sh"),
             runAsAdmin: MacServices.askForPassword,
-            openHitmanCommand: ["/usr/bin/open", "steam://rungameid/1659040"],
-            hitmanSuffix: "Hitman WOA.app/Contents/MacOS/Hitman WOA")
+            setups: [.hitman: HitmanSetup(needs: [
+                (home.appending(path: "Peacock-AP/chunk0.js"), "Peacock isn't installed."),
+                (ap.appending(path: "custom_worlds/hitman_woa.apworld"), "The HITMAN Archipelago mod isn't installed."),
+            ])])
     }
 
     /// Steam gives apps a short PATH, so look in the usual places.
@@ -94,7 +95,7 @@ public actor MacServices: Services {
         return (response as? HTTPURLResponse)?.statusCode == 200
     }
 
-    public func startServer(_ gameFile: URL) async throws {
+    public func startServer(_ gameFile: URL, popups wanted: Bool = true) async throws {
         guard !portAnswers() else { throw SoloError("Something else is using the game's connection.") }
         let input = Pipe()
         let p = try launch(.server, config.serverCommand + [gameFile.path], in: config.serverFolder, input: input)
@@ -103,6 +104,7 @@ public actor MacServices: Services {
             await end(p)
             throw SoloError("The game server stopped while starting. Try again, or open its log.")
         }
+        guard wanted else { return }
         popups = try? spawn(config.popupCommand + ["--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
                             log: config.logs.appending(path: "popups.log"))
     }
@@ -157,29 +159,42 @@ public actor MacServices: Services {
         return .started
     }
 
-    public func openHitman() async throws {
-        if await hitmanIsRunning() { return }
-        let p = try spawn(config.openHitmanCommand, in: config.serverFolder, log: log(for: .hitman))
+    public func missing(_ k: GameKind) async -> String? {
+        guard let setup = config.setups[k] else { return "\(GameDefinition.of(k).title) isn't set up yet." }
+        return setup.missing()
+    }
+
+    public func openGame(_ r: Run) async throws {
+        let title = GameDefinition.of(r.game.kind).title
+        if let missing = await missing(r.game.kind) { throw SoloError(missing) }
+        if await gameIsRunning(r.game.kind) { return }
+        guard let setup = config.setups[r.game.kind] else { return }
+        try setup.prepare(r, port: config.port)
+        let c = setup.open(r)
+        let p = try spawn([c.program] + c.arguments, in: c.folder, log: log(for: .game), environment: c.environment)
+        guard c.handsOver else { return }
         guard await wait(20, until: { !p.isRunning }), p.terminationStatus == 0 else {
-            throw SoloError("Steam couldn't open HITMAN. Check Steam, then try again.")
+            throw SoloError("Steam couldn't open \(title). Check Steam, then try again.")
         }
     }
+
+    public func afterClose(_ r: Run) async throws { try config.setups[r.game.kind]?.afterClose(r) }
 
     // MARK: State
 
     func processID(_ p: Part) -> Int32? { running[p]?.processIdentifier }
 
-    /// If the list of programs can't be read, assume HITMAN is open: that's the answer that protects progress.
-    public func hitmanIsRunning() async -> Bool {
+    /// If the list of programs can't be read, assume the game is open: that's the answer that protects progress.
+    public func gameIsRunning(_ k: GameKind) async -> Bool {
+        guard let setup = config.setups[k] else { return false }
         let all = Self.processes(ps: config.ps)
-        return all.isEmpty || all.contains { $0.path.hasSuffix(config.hitmanSuffix) }
+        return all.isEmpty || all.contains { setup.matches(path: $0.path, command: $0.command) }
     }
 
     private func patcherRuns() -> Bool { Self.processes().contains { $0.path == config.patcher.path || $0.command.contains(config.patcher.path + " --") } }
 
     public func isAlive(_ p: Part) async -> Bool {
         switch p {
-        case .hitman: await hitmanIsRunning()
         case .patcher: patcherRuns()
         default: running[p]?.isRunning ?? false
         }
@@ -200,7 +215,7 @@ public actor MacServices: Services {
 
     public func stopPart(_ p: Part) async throws {
         switch p {
-        case .hitman: return  // never closed by the app
+        case .game: return  // never closed by the app
         case .patcher:
             guard patcherIsOurs else { return }
             FileManager.default.createFile(atPath: stopFile.path, contents: nil)
@@ -316,14 +331,15 @@ public actor MacServices: Services {
     }
 
     /// Output goes to a file, never a pipe, so programs keep working if the app quits unexpectedly.
-    private func spawn(_ command: [String], in folder: URL, log: URL, input: Pipe? = nil) throws -> Process {
+    private func spawn(_ command: [String], in folder: URL, log: URL, input: Pipe? = nil,
+                       environment: [String: String] = [:]) throws -> Process {
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let out = try FileHandle(forWritingTo: log)
         let p = Process()
         p.executableURL = URL(filePath: command[0])
         p.arguments = Array(command.dropFirst())
         p.currentDirectoryURL = folder
-        p.environment = Self.cleanEnvironment(ProcessInfo.processInfo.environment)
+        p.environment = Self.cleanEnvironment(ProcessInfo.processInfo.environment).merging(environment) { $1 }
         p.standardInput = input ?? FileHandle.nullDevice
         p.standardOutput = out
         p.standardError = out

@@ -42,20 +42,22 @@ public struct Progress: Codable, Equatable, Sendable {
     public let goalMode: String
     public let done, needed: Int
     public let complete: Bool
-    public let difficulty: String
-    public let checks: Int
+    /// A short extra fact about the run, such as its difficulty.
+    public let detail: String
+    public let checks, total: Int
 
-    public init(goalMode: String, done: Int, needed: Int, complete: Bool, difficulty: String, checks: Int) {
+    public init(goalMode: String, done: Int, needed: Int, complete: Bool, detail: String, checks: Int, total: Int = 0) {
         self.goalMode = goalMode; self.done = done; self.needed = needed
-        self.complete = complete; self.difficulty = difficulty; self.checks = checks
+        self.complete = complete; self.detail = detail; self.checks = checks; self.total = total
     }
 
-    enum CodingKeys: String, CodingKey { case goalMode = "goal_mode", done, needed, complete, difficulty, checks }
+    enum CodingKeys: String, CodingKey { case goalMode = "goal_mode", done, needed, complete, detail, checks, total }
 }
 
 public extension Progress {
     var text: String {
         if complete { return "Complete" }
+        if goalMode == "checks" { return "\(done) of \(needed) check\(needed == 1 ? "" : "s")" }
         let hasFinal = goalMode == "level_completion" || goalMode == "contract_collection_level_completion"
         if hasFinal && (goalMode == "level_completion" || done >= needed) { return "Final mission not finished" }
         let noun = goalMode == "number_of_completions" ? "mission" : "Contract Piece"
@@ -84,6 +86,9 @@ public struct Description: Codable, Equatable, Sendable {
 
 public struct Game: Identifiable, Equatable, Sendable {
     public let id: UUID
+    public let kind: GameKind
+    /// The name this run uses on its game server.
+    public let player: String
     public var name: String
     public let created: Date
     public var lastPlayed: Date?
@@ -91,19 +96,19 @@ public struct Game: Identifiable, Equatable, Sendable {
     /// False when the game's files are damaged. It is still listed, never removed.
     public var isReadable: Bool
 
-    public init(id: UUID, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool) {
-        self.id = id; self.name = name; self.created = created; self.lastPlayed = lastPlayed
+    public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool) {
+        self.id = id; self.kind = kind; self.player = player; self.name = name; self.created = created; self.lastPlayed = lastPlayed
         self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable
     }
 }
 
-/// An error whose text is written for the person using the app.
 /// The game's own files can't be read. Starting it would replace its progress with an empty game.
 public struct DamagedGame: LocalizedError, Equatable, Sendable {
     public init() {}
     public var errorDescription: String? { "This game's files can't be read, so it wasn't started. They haven't been changed." }
 }
 
+/// An error whose text is written for the person using the app.
 public struct SoloError: LocalizedError, Equatable, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }

@@ -15,10 +15,10 @@ struct RootView: View {
         .background(Color.page)
         .tint(.hitmanRed)
         .preferredColorScheme(.dark)
-        .alert("Quit HITMAN first", isPresented: .constant(model.sequence.phase == .needsHitmanClosed)) {
+        .alert("Quit \(blockingGame ?? "") first", isPresented: .constant(blockingGame != nil)) {
             Button("Try Again") { Task { await model.tryAgain() } }
             Button("Cancel", role: .cancel) { model.sequence.cancel() }
-        } message: { Text("Quit HITMAN, then try again. This keeps each game's checks separate.") }
+        } message: { Text("Quit \(blockingGame ?? ""), then try again. This keeps each game's checks separate.") }
         .alert("Another game is still running", isPresented: .constant(leftovers)) {
             Button("Stop Them and Continue") { Task { await model.sequence.stopLeftoversAndPlay() } }
             Button("Cancel", role: .cancel) { model.sequence.cancel() }
@@ -36,9 +36,13 @@ struct RootView: View {
             case .server: "the game server"
             case .client: "Archipelago and its client windows"
             case .patcher: "the patcher"
-            case .hitman: "HITMAN"
+            case .game: "the game"
             }
         }.formatted(.list(type: .and))
+    }
+
+    private var blockingGame: String? {
+        if case .needsGameClosed(let k) = model.sequence.phase { GameDefinition.of(k).title } else { nil }
     }
 
     private var leftovers: Bool { if case .needsLeftoversStopped = model.sequence.phase { true } else { false } }

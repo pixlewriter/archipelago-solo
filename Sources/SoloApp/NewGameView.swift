@@ -7,8 +7,8 @@ struct NewGameView: View {
     @State private var section: SectionID
     @State private var choosing: Field?
 
-    init(model: AppModel, form: SettingsForm, section: SectionID = .missions) {
-        self.model = model; self.form = form; _section = State(initialValue: section)
+    init(model: AppModel, form: SettingsForm, section: SectionID? = nil) {
+        self.model = model; self.form = form; _section = State(initialValue: section ?? form.sections[0])
     }
 
     var body: some View {
@@ -19,8 +19,8 @@ struct NewGameView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(section.rawValue).font(.title.bold()).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
                         ForEach(form.problems(in: section), id: \.message) { problem($0.message) }
-                        if section == .dlc {
-                            Text("Turn on only the packs you own.").foregroundStyle(Color.soft).padding(.bottom, 6)
+                        if let note = form.note(in: section) {
+                            Text(note).foregroundStyle(Color.soft).padding(.bottom, 6)
                         }
                         ForEach(form.fields(in: section)) { field in
                             FieldRow(form: form, field: field) { choosing = field }
@@ -39,7 +39,7 @@ struct NewGameView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 3) {
-            ForEach(SectionID.allCases) { s in
+            ForEach(form.sections) { s in
                 Button { section = s } label: {
                     HStack {
                         Text(s.rawValue).fontWeight(s == section ? .semibold : .regular)
@@ -57,7 +57,7 @@ struct NewGameView: View {
                 .accessibilityAddTraits(s == section ? .isSelected : [])
             }
             Spacer()
-            Button("Reset") { form.reset() }.buttonStyle(SoloButton()).help("Go back to the Freelancer-style settings")
+            Button("Reset") { form.reset() }.buttonStyle(SoloButton()).help(form.layout.resetHelp)
         }
         .padding(12).frame(width: 175).background(Color.panel.opacity(0.7))
     }

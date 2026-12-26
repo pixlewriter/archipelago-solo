@@ -30,23 +30,23 @@ import Testing
 
     @Test func createMovesFinishedGameIntoPlace() async throws {
         let settings: Settings = ["goal_amount": .int(3), "random_targets": .bool(true), "missions": .list(["paris"])]
-        let g = try await store.create(name: "Quick Paris run", settings: settings)
+        let g = try await store.create(name: "Quick Paris run", kind: .hitman, settings: settings)
         #expect(contents(g.folder) == ["AP_1.zip", "game.json", "settings.json"])
         #expect(contents(root) == [g.id.uuidString])
         #expect(store.games() == [g])
-        #expect(store.lastSettings == settings)
+        #expect(store.lastSettings(for: .hitman) == settings)
         #expect(try JSONDecoder().decode(Settings.self, from: Data(contentsOf: g.folder.appending(path: "settings.json"))) == settings)
     }
 
     @Test func failedCreateAddsNothing() async throws {
         await helper.setFails(true)
-        await #expect(throws: SoloError("Not enough levels")) { try await store.create(name: "x", settings: [:]) }
+        await #expect(throws: SoloError("Not enough levels")) { try await store.create(name: "x", kind: .hitman, settings: [:]) }
         #expect(store.games().isEmpty)
         #expect(contents(root).isEmpty)
     }
 
     @Test func damagedSaveIsShownAsUnreadable() async throws {
-        let g = try await store.create(name: "hurt", settings: [:])
+        let g = try await store.create(name: "hurt", kind: .hitman, settings: [:])
         await helper.setDamaged(true)
         await #expect(throws: DamagedGame()) { _ = try await store.progress(of: g) }
         #expect(store.games().map(\.isReadable) == [false])
@@ -57,7 +57,7 @@ import Testing
     }
 
     @Test func stoppedHelperDoesNotMarkGamesDamaged() async throws {
-        let g = try await store.create(name: "fine", settings: [:])
+        let g = try await store.create(name: "fine", kind: .hitman, settings: [:])
         await helper.setStopped(true)
         await #expect(throws: SoloError.self) { _ = try await store.progress(of: g) }
         #expect(store.games().map(\.isReadable) == [true])
@@ -66,7 +66,7 @@ import Testing
     @Test func realTruncatedSaveAndZipAreDamaged() async throws {
         let helper = realHelper()
         let real = GameStore(root: root, support: support, helper: helper)
-        let g = try await real.create(name: "real", settings: helper.describe().defaults)
+        let g = try await real.create(name: "real", kind: .hitman, settings: helper.describe(.hitman).defaults)
         #expect(try await real.progress(of: g).done == 0)
         let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")
         try Data([0x78, 0x9c, 1, 2, 3]).write(to: save)
@@ -78,23 +78,23 @@ import Testing
 
     @Test func awkwardNames() async throws {
         let long = String(repeating: "n", count: 300)
-        for name in ["a/b", "🎯", long, "same", "same"] { _ = try await store.create(name: name, settings: [:]) }
-        let blank = try await store.create(name: "   ", settings: [:])
+        for name in ["a/b", "🎯", long, "same", "same"] { _ = try await store.create(name: name, kind: .hitman, settings: [:]) }
+        let blank = try await store.create(name: "   ", kind: .hitman, settings: [:])
         #expect(blank.name == "My new run")
         #expect(store.games().map(\.name).sorted() == ["a/b", "🎯", long, "same", "same", "My new run"].sorted())
     }
 
     @Test func mostRecentlyPlayedComesFirst() async throws {
-        let a = try await store.create(name: "a", settings: [:])
-        _ = try await store.create(name: "b", settings: [:])
+        let a = try await store.create(name: "a", kind: .hitman, settings: [:])
+        _ = try await store.create(name: "b", kind: .hitman, settings: [:])
         try store.markPlayed(a)
         #expect(store.games().map(\.name) == ["a", "b"])
     }
 
     @Test func damagedGameIsListedNotRemoved() async throws {
-        let bad = try await store.create(name: "bad", settings: [:])
-        _ = try await store.create(name: "good", settings: [:])
-        _ = try await store.create(name: "good too", settings: [:])
+        let bad = try await store.create(name: "bad", kind: .hitman, settings: [:])
+        _ = try await store.create(name: "good", kind: .hitman, settings: [:])
+        _ = try await store.create(name: "good too", kind: .hitman, settings: [:])
         try Data("{".utf8).write(to: bad.folder.appending(path: "game.json"))
         #expect(store.games().count == 3)
         #expect(store.games().filter { !$0.isReadable }.map(\.id) == [bad.id])
@@ -103,7 +103,7 @@ import Testing
     }
 
     @Test func gameWithoutItsFileIsUnreadable() async throws {
-        let g = try await store.create(name: "half deleted", settings: [:])
+        let g = try await store.create(name: "half deleted", kind: .hitman, settings: [:])
         try FileManager.default.removeItem(at: g.gameFile)
         #expect(store.games().map(\.isReadable) == [false])
         #expect(store.games().map(\.name) == ["half deleted"])
@@ -132,24 +132,52 @@ import Testing
         #expect(try store.importExisting(from: old, serverRunning: false) != nil)
     }
 
+    @Test func gameWithoutAKindIsHitman() async throws {
+        let g = try await store.create(name: "old", kind: .hitman, settings: [:])
+        try Data(#"{"name":"old","created":0}"#.utf8).write(to: g.folder.appending(path: "game.json"))
+        let read = try #require(store.games().first)
+        #expect(read.isReadable)
+        #expect(read.kind == .hitman)
+        #expect(read.player == "Agent47")
+    }
+
+    @Test func kindAndPlayerAreKept() async throws {
+        _ = try await store.create(name: "s", kind: .stardew, settings: [:])
+        let read = try #require(store.games().first)
+        #expect(read.kind == .stardew)
+        #expect(read.player == "stardew-1")
+        try store.rename(read, to: "renamed")
+        #expect(store.games().first?.kind == .stardew)
+        #expect(store.games().first?.player == "stardew-1")
+    }
+
+    @Test func rememberedSettingsAreKeptPerGame() async throws {
+        _ = try await store.create(name: "h", kind: .hitman, settings: ["a": .int(1)])
+        _ = try await store.create(name: "t", kind: .terraria, settings: ["a": .int(2)])
+        #expect(store.lastSettings(for: .hitman) == ["a": .int(1)])
+        #expect(store.lastSettings(for: .terraria) == ["a": .int(2)])
+        #expect(store.lastSettings(for: .shapez) == nil)
+        #expect(contents(support) == ["last-settings-terraria.json", "last-settings.json"])
+    }
+
     @Test func renameKeepsFolder() async throws {
-        let g = try await store.create(name: "before", settings: [:])
+        let g = try await store.create(name: "before", kind: .hitman, settings: [:])
         try store.rename(g, to: "after")
         #expect(store.games().map(\.name) == ["after"])
         #expect(store.games().first?.folder == g.folder)
     }
 
     @Test func deleteMovesToTheTrash() async throws {
-        let g = try await store.create(name: "x", settings: [:])
+        let g = try await store.create(name: "x", kind: .hitman, settings: [:])
         try store.delete(g)
         #expect(store.games().isEmpty)
         #expect(contents(base.appending(path: "Trash")) == [g.id.uuidString])
     }
 
     @Test func damagedLastSettingsAreIgnored() throws {
-        store.lastSettings = ["a": .int(1)]
-        #expect(store.lastSettings == ["a": .int(1)])
+        store.remember(["a": .int(1)], for: .hitman)
+        #expect(store.lastSettings(for: .hitman) == ["a": .int(1)])
         try Data("nope".utf8).write(to: support.appending(path: "last-settings.json"))
-        #expect(store.lastSettings == nil)
+        #expect(store.lastSettings(for: .hitman) == nil)
     }
 }

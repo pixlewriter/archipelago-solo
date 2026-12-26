@@ -31,7 +31,7 @@ import SoloCore
         let folder = home.appending(path: "HITMAN-Archipelago")
         let support = home.appending(path: "Library/Application Support/HITMAN solo archipelago")
         let resources = Bundle.main.resourceURL ?? Bundle.main.bundleURL
-        let config = MacConfig.live(resources: resources)
+        let config = MacConfig.live(resources: resources, logs: support.appending(path: "Logs"))
         let services = MacServices(config: config)  // also makes the log folder
         let helper = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
                                   script: resources.appending(path: "solo_helper.py"),
@@ -68,10 +68,10 @@ import SoloCore
         } catch { message = "Your current run couldn't be copied. \(error.localizedDescription)" }
     }
 
-    func openNewGame() async {
+    func openNewGame(_ kind: GameKind = .hitman) async {
         do {
-            let description = try await helper.describe()
-            let form = SettingsForm(description: description, last: store.lastSettings, helper: helper)
+            let description = try await helper.describe(kind)
+            let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper)
             for option in form.unknownOptions { NSLog("The mod has a setting this app doesn't know: \(option)") }
             self.form = form
             screen = .newGame
@@ -94,13 +94,13 @@ import SoloCore
     }
 
     func updatePlayingProgress() async {
-        if let g = sequence.game, let p = try? await helper.progress(of: g.gameFile) { progress[g.id] = p }
+        if let g = sequence.game, let p = try? await helper.progress(of: g.gameFile, game: g.kind) { progress[g.id] = p }
     }
 
     func saveAndStop() async -> StopResult {
         let result = await sequence.saveAndStop()
         switch result {
-        case .hitmanOpen: message = "Quit HITMAN first, so your last checks are saved."
+        case .gameOpen: message = "Quit \(sequence.definition.title) first, so your last checks are saved."
         case .stopped: await refresh()
         case .failed: message = sequence.stopProblem
         }

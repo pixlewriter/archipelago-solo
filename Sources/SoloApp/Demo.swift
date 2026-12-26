@@ -10,33 +10,34 @@ import SwiftUI
     private actor SampleHelper: Helper {
         let real: HelperClient
         init(_ real: HelperClient) { self.real = real }
-        func describe() async throws -> Description { try await real.describe() }
-        func validate(_ s: SoloCore.Settings) async throws -> [Problem] { try await real.validate(s) }
-        func generate(_ s: SoloCore.Settings, into: URL) async throws -> URL {
+        func describe(_ g: GameKind) async throws -> Description { try await real.describe(g) }
+        func validate(_ s: SoloCore.Settings, game: GameKind) async throws -> [Problem] { try await real.validate(s, game: game) }
+        func generate(_ s: SoloCore.Settings, game: GameKind, into: URL) async throws -> MadeGame {
             let f = into.appending(path: "AP_1.zip")
             try Data().write(to: f)
-            return f
+            return MadeGame(file: f, player: "Agent47")
         }
-        func progress(of f: URL) async throws -> SoloCore.Progress {
+        func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
-            if info.contains("Paris") { return .init(goalMode: "contract_collection", done: 2, needed: 5, complete: false, difficulty: "casual", checks: 9) }
-            if info.contains("Silent") { return .init(goalMode: "level_completion", done: 1, needed: 1, complete: true, difficulty: "master", checks: 80) }
-            return .init(goalMode: "number_of_completions", done: 4, needed: 10, complete: false, difficulty: "professional", checks: 41)
+            if info.contains("Paris") { return .init(goalMode: "contract_collection", done: 2, needed: 5, complete: false, detail: "casual", checks: 9) }
+            if info.contains("Silent") { return .init(goalMode: "level_completion", done: 1, needed: 1, complete: true, detail: "master", checks: 80) }
+            return .init(goalMode: "number_of_completions", done: 4, needed: 10, complete: false, detail: "professional", checks: 41)
         }
     }
 
     private actor SampleServices: Services {
-        var hitman = false
         var alive: Set<Part> = []
         private func pause() async { try? await Task.sleep(for: .milliseconds(400)) }
-        func hitmanIsRunning() async -> Bool { false }
+        func missing(_ k: GameKind) async -> String? { nil }
+        func gameIsRunning(_ k: GameKind) async -> Bool { alive.contains(.game) }
+        func afterClose(_ r: Run) async throws {}
         func leftovers() async -> [Leftover] { [] }
         func stop(_ l: [Leftover]) async throws {}
         func startPeacock() async throws { await pause(); alive.insert(.peacock) }
-        func startServer(_ f: URL) async throws { await pause(); alive.insert(.server) }
+        func startServer(_ f: URL, popups: Bool) async throws { await pause(); alive.insert(.server) }
         func startClient() async throws { await pause(); alive.insert(.client) }
         func startPatcher() async throws -> PatcherResult { await pause(); alive.insert(.patcher); return .started }
-        func openHitman() async throws { alive.insert(.hitman) }
+        func openGame(_ r: Run) async throws { alive.insert(.game) }
         func isAlive(_ p: Part) async -> Bool { alive.contains(p) }
         func stopPart(_ p: Part) async throws { await pause(); alive.remove(p) }
         func trouble(_ p: Part) async -> String? {
@@ -78,14 +79,14 @@ import SwiftUI
     private static func takePictures(model: AppModel, window: NSWindow) async throws {
         while model.form == nil { try await Task.sleep(for: .milliseconds(50)) }
         for name in ["Silent Assassin only", "Quick Paris run with a very long name that keeps going well past the edge of the window", "Freelancer-style"] {
-            let g = try await model.store.create(name: name, settings: [:])
+            let g = try await model.store.create(name: name, kind: .hitman, settings: [:])
             try model.store.markPlayed(g)
         }
         model.screen = .start
         await model.refresh()
         guard let folder = ProcessInfo.processInfo.environment["SOLO_PICTURES"], let form = model.form else { return }
         try await picture("start", StartView(model: model), in: window, folder: folder)
-        for s in SectionID.allCases {
+        for s in form.sections {
             try await picture("new-\(s.rawValue)", NewGameView(model: model, form: form, section: s), in: window, folder: folder)
         }
         form.settings["goal_mode"] = .string("contract_collection_level_completion")

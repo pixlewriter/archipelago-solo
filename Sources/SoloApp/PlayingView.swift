@@ -11,7 +11,7 @@ struct PlayingView: View {
                 Text(sequence.game?.name ?? "").font(.title.bold()).lineLimit(2).accessibilityAddTraits(.isHeader)
                 Text(headline).foregroundStyle(Color.soft)
             }.padding(.bottom, 18)
-            ForEach(Part.allCases, id: \.self) { p in
+            ForEach(sequence.definition.parts, id: \.self) { p in
                 row(p)
                 Divider().overlay(Color.line)
             }
@@ -49,7 +49,7 @@ struct PlayingView: View {
         }
         if sequence.parts[.patcher] == .stopped { return "The patcher needs your Mac password before HITMAN can open." }
         if sequence.parts.values.contains(where: { if case .problem = $0 { true } else { false } }) { return "Something needs your attention." }
-        if sequence.parts[.hitman] == .stopped { return "HITMAN is closed. Reopen it, or save and stop." }
+        if sequence.parts[.game] == .stopped { return "HITMAN is closed. Reopen it, or save and stop." }
         return "In HITMAN, go to Campaigns, then Archipelago."
     }
 
@@ -63,9 +63,9 @@ struct PlayingView: View {
                 }
             }
             Spacer()
-            if p != .hitman { Button("Show log") { model.showLog(p) }.buttonStyle(.link).accessibilityLabel("Show log for \(name(p))") }
+            if p != .game { Button("Show log") { model.showLog(p) }.buttonStyle(.link).accessibilityLabel("Show log for \(name(p))") }
             if sequence.phase == .playing, canRetry(p, state) {
-                Button(p == .hitman && state == .stopped ? "Reopen HITMAN" : "Try again") { Task { await sequence.retry(p) } }
+                Button(p == .game && state == .stopped ? "Reopen HITMAN" : "Try again") { Task { await sequence.retry(p) } }
                     .buttonStyle(SoloButton(main: true))
             }
             status(state).frame(width: 90, alignment: .trailing)
@@ -76,7 +76,7 @@ struct PlayingView: View {
     private func canRetry(_ p: Part, _ state: PartState) -> Bool {
         switch state {
         case .problem: return true
-        case .stopped: return Part.allCases.prefix { $0 != p }.allSatisfy { sequence.parts[$0] == .running }
+        case .stopped: return sequence.definition.parts.prefix { $0 != p }.allSatisfy { sequence.parts[$0] == .running }
         default: return false
         }
     }
@@ -87,7 +87,7 @@ struct PlayingView: View {
         case .server: "Your game and item popups"
         case .client: "HITMAN client"
         case .patcher: "Patcher"
-        case .hitman: "HITMAN"
+        case .game: sequence.definition.title
         }
     }
 

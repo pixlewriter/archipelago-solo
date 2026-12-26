@@ -57,7 +57,7 @@ def generate(args):
             raise ValueError(failure_reason(run.stdout))
         target = out_dir / games[0].name
         shutil.move(games[0], target)
-    return {"file": str(target), "seed": target.stem.removeprefix("AP_")}
+    return {"file": str(target), "seed": target.stem.removeprefix("AP_"), "player": player["name"]}
 
 
 class DamagedGame(ValueError):

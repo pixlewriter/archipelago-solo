@@ -8,7 +8,7 @@ import Testing
 struct LiveRehearsal {
     @MainActor @Test func realProgramsStartInOrderAndStop() async throws {
         let base = try temporaryFolder(), files = FileManager.default
-        var config = MacConfig.live(resources: base)
+        var config = MacConfig.live(resources: base, logs: base.appending(path: "Logs"))
         let copy = base.appending(path: "Peacock")
         try files.createDirectory(at: copy, withIntermediateDirectories: true)
         for item in contents(config.peacockFolder) where !["userdata", "logs", "contractSessions"].contains(item) {
@@ -22,11 +22,11 @@ struct LiveRehearsal {
         config.popupCommand += ["--connect", "ws://localhost:38299", "--no-popup"]
         let services = MacServices(config: config)
         try #require(await services.leftovers().isEmpty)
-        try #require(await !services.hitmanIsRunning())
+        try #require(await !services.gameIsRunning(.hitman))
 
         let helper = realHelper()
         let store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "S"), helper: helper)
-        let game = try await store.create(name: "Rehearsal", settings: helper.describe().defaults)
+        let game = try await store.create(name: "Rehearsal", kind: .hitman, settings: helper.describe(.hitman).defaults)
 
         var failure: Error?
         do {
@@ -47,6 +47,6 @@ struct LiveRehearsal {
         }
         if let failure { throw failure }
         #expect(contents(game.folder).contains { $0.hasSuffix(".apsave") })
-        #expect(try await helper.progress(of: game.gameFile).needed == 10)
+        #expect(try await helper.progress(of: game.gameFile, game: .hitman).needed == 10)
     }
 }
