@@ -12,7 +12,7 @@ cp "$(swift build $flags --show-bin-path)/SoloApp" "$new/Contents/MacOS/Archipel
 strip -S -x "$new/Contents/MacOS/Archipelago"
 cp scripts/patcher-wrapper.sh "$new/Contents/Resources/"
 mkdir -p "$new/Contents/Resources/games"
-cp helper/solo_helper.py helper/generic.py "$new/Contents/Resources/"
+cp helper/{solo_helper,generic,website,shared,relay,check_keeper}.py "$new/Contents/Resources/"
 cp helper/games/*.py "$new/Contents/Resources/games/"
 cp "$icon" "$new/Contents/Resources/AppIcon.icns"
 chmod +x "$new/Contents/Resources/patcher-wrapper.sh"

@@ -18,6 +18,14 @@ func temporaryFolder() throws -> URL {
     return url
 }
 
+/// For tests that only care about the game's file.
+extension MacServices {
+    func startServer(_ file: URL, popups: Bool = true) async throws {
+        try await startServer(Game(id: UUID(), kind: .hitman, player: "Agent47", name: "x", created: .now, lastPlayed: nil,
+                                   folder: file.deletingLastPathComponent(), gameFile: file, isReadable: true), popups: popups)
+    }
+}
+
 func contents(_ url: URL) -> [String] {
     ((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []).sorted()
 }

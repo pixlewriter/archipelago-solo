@@ -5,6 +5,8 @@ import Foundation
     let root: URL
     private let support: URL
     private let helper: Helper
+    /// Asks the website. It has a helper of its own, so a slow website never holds up solo runs.
+    private let web: Helper
     private let trash: (URL) throws -> Void
     private let files = FileManager.default
     /// Games whose files were found damaged when last read.
@@ -16,9 +18,9 @@ import Foundation
         var kind: GameKind?; var player: String?
     }
 
-    public init(root: URL, support: URL, helper: Helper,
+    public init(root: URL, support: URL, helper: Helper, web: Helper? = nil,
                 trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
-        self.root = root; self.support = support; self.helper = helper; self.trash = trash
+        self.root = root; self.support = support; self.helper = helper; self.web = web ?? helper; self.trash = trash
         try? files.createDirectory(at: root, withIntermediateDirectories: true)
         try? files.createDirectory(at: support, withIntermediateDirectories: true)
     }
@@ -46,10 +48,13 @@ import Foundation
         guard let id = UUID(uuidString: folder.lastPathComponent) else { return nil }
         let info = try? JSONDecoder().decode(Info.self, from: Data(contentsOf: infoFile(folder)))
         let gameFile = Self.newestGame(in: folder)
+        // With a damaged room it is no solo run either: played as one, its checks would go nowhere.
+        let hasRoom = files.fileExists(atPath: RoomInfo.file(in: folder).path)
+        let room = hasRoom ? try? JSONDecoder().decode(RoomInfo.self, from: Data(contentsOf: RoomInfo.file(in: folder))) : nil
         return Game(id: id, kind: info?.kind ?? .hitman, player: info?.player ?? "Agent47", name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
                     lastPlayed: info?.lastPlayed, folder: root.appending(path: id.uuidString),
                     gameFile: root.appending(path: id.uuidString).appending(path: gameFile?.lastPathComponent ?? "missing.zip"),
-                    isReadable: info != nil && gameFile != nil && !damaged.contains(id))
+                    isReadable: info != nil && (hasRoom ? room != nil : gameFile != nil) && !damaged.contains(id), room: room)
     }
 
     public func create(name: String, kind: GameKind, settings: Settings) async throws -> Game {
@@ -83,7 +88,29 @@ import Foundation
         return game
     }
 
+    /// Adds a run for one player in a room, or gives the one that is there already.
+    public func join(_ r: RoomInfo, kind: GameKind) throws -> Game {
+        if let same = games().first(where: { $0.room?.room == r.room && $0.room?.slot == r.slot }) { return same }
+        let draft = root.appending(path: ".creating-\(UUID().uuidString)")
+        try files.createDirectory(at: draft, withIntermediateDirectories: true)
+        do {
+            try JSONEncoder().encode(r).write(to: RoomInfo.file(in: draft))
+            if kind == .terraria {
+                let mods = Settings(uniqueKeysWithValues: TerrariaSetup.optional.keys.map { ($0, .bool(true)) })
+                try JSONEncoder().encode(mods).write(to: draft.appending(path: "settings.json"))
+            }
+            return try finish(draft, name: r.runName, kind: kind, player: r.player, lastPlayed: nil)
+        } catch {
+            try? files.removeItem(at: draft)
+            throw error
+        }
+    }
+
+    /// How everyone is doing, or were when the website last answered.
+    public func shared(of g: Game) async throws -> SharedState { try await web.shared(run: g.folder, game: g.kind) }
+
     public func progress(of g: Game) async throws -> Progress {
+        if g.isShared { return try await shared(of: g).progress }
         do {
             let p = try await helper.progress(of: g.gameFile, game: g.kind)
             damaged.remove(g.id)
@@ -97,6 +124,7 @@ import Foundation
     /// Call before starting the game server. The server treats a damaged save as a new game and
     /// writes over it, so such a game must never start. Also backs up the progress so far.
     public func prepare(_ g: Game) async throws {
+        if g.isShared { return }  // its progress is in the room
         _ = try await progress(of: g)
         let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")
         guard files.fileExists(atPath: save.path) else { return }

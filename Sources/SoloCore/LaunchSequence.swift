@@ -25,10 +25,11 @@ public protocol Services: Sendable {
     func stop(_ l: [Leftover]) async throws
     /// Returns once Peacock answers.
     func startPeacock() async throws
-    /// Returns once the server accepts connections. Can also start the item popups.
-    func startServer(_ gameFile: URL, popups: Bool) async throws
+    /// Returns once the server accepts connections, or for a shared run, once its room is connected.
+    /// Can also start the item popups.
+    func startServer(_ g: Game, popups: Bool) async throws
     /// Returns once this game's data has reached Peacock.
-    func startClient() async throws
+    func startClient(player: String) async throws
     func startPatcher() async throws -> PatcherResult
     func openGame(_ r: Run) async throws
     /// Tidies up once the game has closed and every other part has stopped.
@@ -76,7 +77,7 @@ public protocol Services: Sendable {
     /// Shown while the game is open without its server.
     public var serverMessage: String? {
         guard phase == .playing, parts[.server] == .stopped, parts[.game] == .running else { return nil }
-        return ["The game server stopped. Press Try again.", definition.afterServerStops].filter { !$0.isEmpty }.joined(separator: " ")
+        return [game?.isShared == true ? "The connection to the room stopped. Press Try again." : "The game server stopped. Press Try again.", definition.afterServerStops].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     private func resetParts() { parts = Dictionary(uniqueKeysWithValues: definition.parts.map { ($0, .stopped) }) }
@@ -155,8 +156,8 @@ public protocol Services: Sendable {
                 try await services.startPeacock()
             case .server:
                 try await store.prepare(game)
-                try await services.startServer(game.gameFile, popups: definition.hasPopups)
-            case .client: try await services.startClient()
+                try await services.startServer(game, popups: definition.hasPopups)
+            case .client: try await services.startClient(player: game.player)
             case .patcher:
                 if try await services.startPatcher() == .cancelled { parts[p] = .stopped; return false }
             case .game:

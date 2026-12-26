@@ -1,0 +1,108 @@
+import Foundation
+
+public struct SharedPlayer: Codable, Equatable, Sendable {
+    public var name, game: String
+    public init(name: String, game: String) { self.name = name; self.game = game }
+}
+
+/// The room a shared run belongs to, and who this app plays there. Kept in the run's folder.
+public struct RoomInfo: Codable, Equatable, Sendable {
+    public var room, tracker: String
+    /// Nil in a joined run until it has been connected once. The relay fills it in.
+    public var seed: String?
+    /// Counted from 1.
+    public var slot: Int
+    public var player: String
+    /// Whether this app made the room.
+    public var mine: Bool
+    public var players: [SharedPlayer]
+
+    public init(room: String, tracker: String, seed: String?, slot: Int, player: String, mine: Bool, players: [SharedPlayer]) {
+        self.room = room; self.tracker = tracker; self.seed = seed; self.slot = slot
+        self.player = player; self.mine = mine; self.players = players
+    }
+
+    public var link: String { "https://archipelago.gg/room/\(room)" }
+    public var others: [SharedPlayer] { players.enumerated().filter { $0.offset != slot - 1 }.map(\.element) }
+
+    static func file(in run: URL) -> URL { run.appending(path: "room.json") }
+
+    /// "With Sam", or "With Sam and 3 others".
+    var runName: String {
+        switch others.count {
+        case 0: "Shared run"
+        case 1: "With \(others[0].name)"
+        case 2: "With \(others[0].name) and \(others[1].name)"
+        default: "With \(others[0].name) and \(others.count - 1) others"
+        }
+    }
+}
+
+public struct PlayerProgress: Codable, Equatable, Sendable {
+    public let name, game: String
+    public let done, total: Int
+    public let complete: Bool
+    public init(name: String, game: String, done: Int, total: Int, complete: Bool) {
+        self.name = name; self.game = game; self.done = done; self.total = total; self.complete = complete
+    }
+}
+
+/// How everyone in a room is doing.
+public struct SharedState: Codable, Equatable, Sendable {
+    public let progress: Progress
+    public let players: [PlayerProgress]
+    public let received: Received
+    /// Something to know before playing, such as another version of the game's add-on.
+    public let warning: String?
+    /// The website couldn't be asked, so this is its last answer.
+    public let old: Bool
+    public let gone: Bool
+    public init(progress: Progress, players: [PlayerProgress], received: Received, warning: String? = nil, old: Bool = false, gone: Bool = false) {
+        self.progress = progress; self.players = players; self.received = received; self.warning = warning; self.old = old; self.gone = gone
+    }
+}
+
+public enum RoomStatus: String, Codable, Sendable {
+    case connecting, connected, reconnecting, wrongRoom = "wrong room", gone, password
+
+    /// Why a run can't be started, when it can't.
+    var refusal: String? {
+        switch self {
+        case .connecting, .connected, .reconnecting: nil
+        case .wrongRoom: "The room at this link doesn't match this run, so nothing was sent to it."
+        case .gone: "This room no longer exists."
+        case .password: "Rooms with a password aren't supported yet."
+        }
+    }
+}
+
+/// Reads what the relay wrote. It starts empty each time the relay does.
+struct RelayLog {
+    private(set) var room: RoomStatus?
+    private(set) var playing = false
+    private(set) var unsent = 0
+    private(set) var items: [LogItem] = []
+    /// Why the room couldn't be reached on the last try.
+    private(set) var trouble: String?
+
+    private struct Line: Decodable {
+        var room: RoomStatus?, game: Bool?, unsent: Int?, trouble: String?
+        var item, place, from, kind: String?
+    }
+
+    init(_ text: String, player: String) {
+        // The last line may still be half written.
+        guard let end = text.lastIndex(of: "\n") else { return }
+        for line in text[..<end].split(separator: "\n") {
+            guard line.hasPrefix("{"), let l = try? JSONDecoder().decode(Line.self, from: Data(line.utf8)) else { continue }
+            if let r = l.room { room = r }
+            if let g = l.game { playing = g }
+            if let u = l.unsent { unsent = u }
+            if let t = l.trouble { trouble = t }
+            if let item = l.item, let place = l.place {
+                let source = ["", player].contains(l.from ?? "") ? place : "From \(l.from!): \(place)"
+                items.append(LogItem(item: item, source: source, kind: l.kind ?? ""))
+            }
+        }
+    }
+}

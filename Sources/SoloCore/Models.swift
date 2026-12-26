@@ -99,12 +99,15 @@ public struct Game: Identifiable, Equatable, Sendable {
     public let folder, gameFile: URL
     /// False when the game's files are damaged. It is still listed, never removed.
     public var isReadable: Bool
+    /// Set in a run shared with others.
+    public var room: RoomInfo?
+    public var isShared: Bool { room != nil }
 
     var lastUsed: Date { lastPlayed ?? created }
 
-    public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool) {
+    public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool, room: RoomInfo? = nil) {
         self.id = id; self.kind = kind; self.player = player; self.name = name; self.created = created; self.lastPlayed = lastPlayed
-        self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable
+        self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable; self.room = room
     }
 }
 

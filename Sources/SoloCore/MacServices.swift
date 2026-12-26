@@ -8,6 +8,8 @@ public struct MacConfig: Sendable {
     public var peacockFolder: URL
     public var peacockURL: URL
     public var serverCommand: [String]
+    /// Takes the server's place in a shared run.
+    public var relayCommand: [String]
     public var serverFolder: URL
     public var port: Int
     public var popupCommand: [String]
@@ -23,6 +25,8 @@ public struct MacConfig: Sendable {
     /// Steam's window appears a little before it has signed in.
     public var steamLimit = 60.0, steamSettle = 5.0
     public var peacockLimit = 60.0, clientLimit = 60.0, serverLimit = 30.0
+    /// A sleeping room takes up to a minute to wake.
+    public var roomLimit = 80.0
     /// After the goal is sent, the finished checks follow at once. This covers them.
     public var dataSettle = 2.0
     /// The client collects new checks from Peacock every 3 seconds.
@@ -41,10 +45,11 @@ public struct MacConfig: Sendable {
             peacockFolder: home.appending(path: "Peacock-AP"),
             peacockURL: URL(string: "http://127.0.0.1/_wf/archipelago")!,
             serverCommand: [python, "MultiServer.py", "--host", "localhost", "--port", "38281"],
+            relayCommand: [python, "-B", resources.appending(path: "relay.py").path, "--port", "38281"],
             serverFolder: ap, port: 38281,
             popupCommand: [python, folder.appending(path: "Item Popups/watch_items.py").path],
             clientCommand: [python, "Launcher.py", "HITMAN World of Assassination Client", "--",
-                            "--connect", "localhost:38281", "--name", "Agent47"],
+                            "--connect", "localhost:38281"],
             archipelagoLogs: ap.appending(path: "logs"),
             patcher: home.appending(path: "peacock-src/patcher-darwin/build/PeacockPatcher"),
             wrapper: resources.appending(path: "patcher-wrapper.sh"),
@@ -110,18 +115,32 @@ public actor MacServices: Services {
         return (response as? HTTPURLResponse)?.statusCode == 200
     }
 
-    public func startServer(_ gameFile: URL, popups wanted: Bool = true) async throws {
+    public func startServer(_ g: Game, popups wanted: Bool) async throws {
         guard !portAnswers() else { throw SoloError("Something else is using the game's connection.") }
         let input = Pipe()
-        let p = try launch(.server, config.serverCommand + [gameFile.path], in: config.serverFolder, input: input)
+        let p = try launch(.server, g.isShared ? config.relayCommand + ["--run", g.folder.path] : config.serverCommand + [g.gameFile.path], in: config.serverFolder, input: input)
         serverInput = input.fileHandleForWriting
         guard await wait(config.serverLimit, while: p, until: { self.portAnswers() }) else {
             await end(p)
             throw SoloError("The game server stopped while starting. Try again, or open its log.")
         }
+        if g.isShared { try await waitForRoom(p) }
         guard wanted else { return }
-        popups = try? spawn(config.popupCommand + ["--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
+        popups = try? spawn(config.popupCommand + ["--name", g.player, "--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
                             log: config.logs.appending(path: "popups.log"))
+    }
+
+    /// The game only opens once its room is there.
+    private func waitForRoom(_ p: Process) async throws {
+        var problem: String?
+        let connected = await wait(config.roomLimit, while: p) {
+            let l = RelayLog((try? String(contentsOf: self.log(for: .server), encoding: .utf8)) ?? "", player: "")
+            problem = l.room?.refusal ?? l.trouble
+            return l.room == .connected || problem != nil
+        }
+        if connected, problem == nil { return }
+        await end(p)
+        throw SoloError(problem ?? "archipelago.gg can't be reached.")
     }
 
     private func portAnswers() -> Bool {
@@ -136,9 +155,9 @@ public actor MacServices: Services {
         }
     }
 
-    public func startClient() async throws {
+    public func startClient(player: String) async throws {
         let existing = Set(launcherLogs())
-        let p = try launch(.client, config.clientCommand, in: config.serverFolder)
+        let p = try launch(.client, config.clientCommand + ["--name", player], in: config.serverFolder)
         let sent = await wait(config.clientLimit, while: p) {
             self.launcherLogs().contains { url in
                 !existing.contains(url)
@@ -314,6 +333,7 @@ public actor MacServices: Services {
         if has(python + #"MultiServer\.py( |$)"#) {
             return !c.contains("--port") || has(#"--port[ =]\#(port)( |$)"#) ? .server : nil
         }
+        if has(#"^\S*[Pp]ython[\d.]*( -B)? (/.*/)?relay\.py --port \#(port) --run "#) { return .server }
         // The old launcher's own window, the HITMAN client, or a client window the launcher opened.
         if has(python + #"Launcher\.py( HITMAN World of Assassination Client.*)?$"#) { return .client }
         if has(#"^\S*[Pp]ython[\d.]*( -\S+)* from multiprocessing\.spawn import spawn_main"#) { return .client }

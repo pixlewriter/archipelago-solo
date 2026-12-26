@@ -7,6 +7,11 @@ public protocol Helper: Sendable {
     func progress(of gameFile: URL, game: GameKind) async throws -> Progress
     func received(in gameFile: URL, game: GameKind) async throws -> Received
     func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog
+    func shared(run: URL, game: GameKind) async throws -> SharedState
+}
+
+public extension Helper {
+    func shared(run: URL, game: GameKind) async throws -> SharedState { throw SoloError("Shared runs aren't available here.") }
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -36,7 +41,7 @@ public actor HelperClient: Helper {
     private struct Args: Encodable {
         let game: String
         var settings: Settings?
-        var out_dir, game_file: String?
+        var out_dir, game_file, run_dir: String?
     }
 
     public func describe(_ game: GameKind) async throws -> Description { try await ask("describe", Args(game: game.rawValue)) }
@@ -63,6 +68,10 @@ public actor HelperClient: Helper {
 
     public func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog {
         try await ask("spoiler", Args(game: game.rawValue, game_file: gameFile.path))
+    }
+
+    public func shared(run: URL, game: GameKind) async throws -> SharedState {
+        try await ask("shared", Args(game: game.rawValue, run_dir: run.path))
     }
 
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }

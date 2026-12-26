@@ -208,15 +208,15 @@ struct Stage {
         try "[Client at now]: Goal information sent.\n".write(to: stage.config.archipelagoLogs.appending(path: "Launcher_old.txt"),
                                                               atomically: true, encoding: .utf8)
         try await Task.sleep(for: .milliseconds(1100))
-        stage.config.clientCommand = ["/bin/sleep", "30"]
+        stage.config.clientCommand = ["/bin/sh", "-c", "exec sleep 30"]
         let silent = MacServices(config: stage.config)
-        await #expect(throws: SoloError("The HITMAN client didn't connect. Try again, or open its log.")) { try await silent.startClient() }
+        await #expect(throws: SoloError("The HITMAN client didn't connect. Try again, or open its log.")) { try await silent.startClient(player: "Agent47") }
         #expect(await !silent.isAlive(.client))
 
         stage.config.clientCommand = ["/bin/sh", "-c", "sleep 0.3; printf '\(line)' > \"$0\"; exec sleep 30",
                                       stage.config.archipelagoLogs.appending(path: "Launcher_new.txt").path]
         let good = MacServices(config: stage.config)
-        try await good.startClient()
+        try await good.startClient(player: "Agent47")
         #expect(await good.isAlive(.client))
         try await good.stopPart(.client)
         #expect(await !good.isAlive(.client))
@@ -228,7 +228,7 @@ struct Stage {
         stage.config.clientCommand = ["/bin/sh", "-c", "echo 'Goal information sent.' > \"$0\"; sleep 0.3",
                                       stage.config.archipelagoLogs.appending(path: "Launcher_new.txt").path]
         await #expect(throws: SoloError("The HITMAN client closed. Try again, or open its log.")) {
-            try await MacServices(config: stage.config).startClient()
+            try await MacServices(config: stage.config).startClient(player: "Agent47")
         }
     }
 

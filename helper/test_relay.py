@@ -212,6 +212,14 @@ class RightRoom(Base):
         self.assertEqual("".join(r.errors), "")
 
 
+class NoWebsite(Base):
+    def test_the_reason_is_told(self):
+        self.site.down = True
+        r = self.relay()
+        self.assertTrue(until(lambda: r.all("trouble")))
+        self.assertEqual(r.all("trouble")[0], "archipelago.gg can't be reached.")
+
+
 class NoCheckIsLost(Base):
     def test_a_drop_before_the_check(self):
         r, g = self.ready()

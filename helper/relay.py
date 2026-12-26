@@ -115,6 +115,9 @@ class Own:
             except WrongRoom:  # usually another room that got the port of this one while it slept
                 wrong += 1
                 self.say_status("wrong room" if not self.room.info["seed"] or wrong > 5 else "reconnecting" if been else "connecting")
+            except Unreachable as e:
+                if not been:
+                    tell(trouble=str(e))
             except AWAY:
                 pass
             finally:

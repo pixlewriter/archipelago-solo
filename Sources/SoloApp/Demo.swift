@@ -50,8 +50,8 @@ import SwiftUI
         func leftovers() async -> [Leftover] { [] }
         func stop(_ l: [Leftover]) async throws {}
         func startPeacock() async throws { await pause(); alive.insert(.peacock) }
-        func startServer(_ f: URL, popups: Bool) async throws { await pause(); alive.insert(.server) }
-        func startClient() async throws { await pause(); alive.insert(.client) }
+        func startServer(_ g: Game, popups: Bool) async throws { await pause(); alive.insert(.server) }
+        func startClient(player: String) async throws { await pause(); alive.insert(.client) }
         func startPatcher() async throws -> PatcherResult { await pause(); alive.insert(.patcher); return .started }
         func openGame(_ r: Run) async throws { alive.insert(.game) }
         func isAlive(_ p: Part) async -> Bool { alive.contains(p) }

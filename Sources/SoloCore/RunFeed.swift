@@ -18,6 +18,9 @@ public struct LogItem: Codable, Equatable, Sendable {
 
     public func origin(in game: GameKind) -> String {
         guard game == .hitman else { return source }
+        if source.hasPrefix("From "), let colon = source.range(of: ": ") {
+            return source[..<colon.upperBound] + LogItem(item: item, source: String(source[colon.upperBound...])).origin(in: game)
+        }
         for (start, words) in [("Itempickup - ", "Picked up: "), ("Disguise - ", "Wore disguise: ")] where source.hasPrefix(start) {
             return words + source.dropFirst(start.count)
         }
@@ -63,19 +66,31 @@ struct ServerLog {
     public private(set) var items: [LogItem] = []
     private var saved = Received(items: [], kinds: [:])
     private var live: [LogItem] = []
+    /// How the connection to a shared run's room is doing. Nil in solo runs.
+    public private(set) var room: RoomStatus?
+    /// Checks the room hasn't confirmed yet.
+    public private(set) var unsent = 0
 
     public init() {}
 
     public func clear() {
-        connected = false; items = []; live = []
+        connected = false; items = []; live = []; room = nil; unsent = 0
         saved = Received(items: [], kinds: [:])
     }
 
     public func setSaved(_ r: Received) { saved = r; join() }
 
-    public func read(_ log: URL, player: String, serverIsRunning: Bool) {
+    public func read(_ log: URL, player: String, serverIsRunning: Bool, shared: Bool = false) {
         guard serverIsRunning, let data = try? Data(contentsOf: log) else {
             if connected { connected = false }
+            return
+        }
+        if shared {
+            let now = RelayLog(String(decoding: data, as: UTF8.self), player: player)
+            if connected != now.playing { connected = now.playing }
+            if room != now.room { room = now.room }
+            if unsent != now.unsent { unsent = now.unsent }
+            if live != now.items { live = now.items; join() }
             return
         }
         let now = ServerLog(String(decoding: data, as: UTF8.self), player: player)
@@ -86,6 +101,11 @@ struct ServerLog {
     /// The server saves about once a minute, so its log is ahead of the run's files.
     /// Each source gives its item only once.
     private func join() {
+        if room != nil {  // the relay lists every item each time, in the room's order
+            let all = live.count >= saved.items.count ? live : saved.items
+            if all != items { items = all }
+            return
+        }
         let known = Set(saved.items.map(\.source))
         let all = saved.items + live.filter { !known.contains($0.source) }
             .map { LogItem(item: $0.item, source: $0.source, kind: saved.kinds[$0.item] ?? "") }

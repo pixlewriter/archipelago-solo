@@ -42,8 +42,11 @@ import SoloCore
         let helper = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
                                   script: resources.appending(path: "solo_helper.py"),
                                   log: config.logs.appending(path: "helper.log"))
+        let web = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
+                               script: resources.appending(path: "solo_helper.py"),
+                               log: config.logs.appending(path: "website.log"))
         return AppModel(helper: helper, services: services,
-                        store: GameStore(root: storage.runs, support: storage.support, helper: helper),
+                        store: GameStore(root: storage.runs, support: storage.support, helper: helper, web: web),
                         old: storage.old)
     }
 
@@ -117,11 +120,12 @@ import SoloCore
             feed.clear()
             await loadReceived(g)
         }
-        feed.read(sequence.log(for: .server), player: g.player, serverIsRunning: sequence.parts[.server] == .running)
+        feed.read(sequence.log(for: .server), player: g.player, serverIsRunning: sequence.parts[.server] == .running, shared: g.isShared)
     }
 
     private func loadReceived(_ g: Game) async {
-        if let r = try? await helper.received(in: g.gameFile, game: g.kind), feedGame == g.id { feed.setSaved(r) }
+        let r = g.isShared ? try? await store.shared(of: g).received : try? await helper.received(in: g.gameFile, game: g.kind)
+        if let r, feedGame == g.id { feed.setSaved(r) }
     }
 
     func updatePlayingProgress() async {

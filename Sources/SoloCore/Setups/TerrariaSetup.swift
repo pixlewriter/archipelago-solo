@@ -12,7 +12,7 @@ public struct TerrariaSetup: GameSetup {
         .appending(path: "Library/Application Support/Steam/userdata")
 
     private static let needed = "SeldomArchipelago"
-    private static let optional = [
+    static let optional = [
         "mod_recipe_browser": ["RecipeBrowser"], "mod_boss_checklist": ["BossChecklist"],
         "mod_ore_excavator": ["OreExcavator"], "mod_magic_storage": ["MagicStorage", "SerousCommonLib"],
     ]

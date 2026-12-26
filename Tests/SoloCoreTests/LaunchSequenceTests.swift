@@ -38,10 +38,14 @@ actor FakeServices: Services {
         found.removeAll { x in l.contains { $0.pid == x.pid } }
     }
     func startPeacock() async throws { try start(.peacock) }
-    func startServer(_ gameFile: URL, popups: Bool) async throws { try start(.server) }
-    func startClient() async throws {
+    func startServer(_ g: Game, popups: Bool) async throws {
+        try start(.server)
+        if g.isShared { calls[calls.count - 1] = "relay" }
+    }
+    func startClient(player: String) async throws {
         if holdClient { await withCheckedContinuation { held = $0 } }
         try start(.client)
+        if player != "Agent47" { calls[calls.count - 1] = "client \(player)" }
     }
     func startPatcher() async throws -> PatcherResult {
         if patcherResult == .cancelled { calls.append("patcher"); return .cancelled }

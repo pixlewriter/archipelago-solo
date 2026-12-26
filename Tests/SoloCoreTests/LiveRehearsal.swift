@@ -33,7 +33,7 @@ struct LiveRehearsal {
             try await services.startPeacock()
             try await services.startServer(game.gameFile)
             let start = Date.now
-            try await services.startClient()
+            try await services.startClient(player: "Agent47")
             print("client ready after \(Date.now.timeIntervalSince(start)) s")
             let log = try String(contentsOf: services.log(for: .peacock), encoding: .utf8)
             let data = try #require(log.range(of: "Connected to AP with data"))
