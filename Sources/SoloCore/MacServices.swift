@@ -17,6 +17,11 @@ public struct MacConfig: Sendable {
     public var wrapper: URL
     public var runAsAdmin: @Sendable ([String]) async throws -> PatcherResult
     public var setups: [GameKind: any GameSetup]
+    /// Whether Steam is ready to start games. The games check in with it as they open.
+    public var steamIsOpen: @Sendable () -> Bool = MacServices.steamIsOpen
+    public var openSteam = ["/usr/bin/open", "-a", "Steam"]
+    /// Steam's window appears a little before it has signed in.
+    public var steamLimit = 60.0, steamSettle = 5.0
     public var peacockLimit = 60.0, clientLimit = 60.0, serverLimit = 30.0
     /// After the goal is sent, the finished checks follow at once. This covers them.
     public var dataSettle = 2.0
@@ -169,13 +174,28 @@ public actor MacServices: Services {
         if let missing = await missing(r.game.kind) { throw SoloError(missing) }
         if await gameIsRunning(r.game.kind) { return }
         guard let setup = config.setups[r.game.kind] else { return }
-        try setup.prepare(r, port: config.port)
         let c = setup.open(r)
+        if !c.handsOver { try await openSteam() }
+        try setup.prepare(r, port: config.port)
         let p = try spawn([c.program] + c.arguments, in: c.folder, log: log(for: .game), environment: c.environment)
         guard c.handsOver else { return }
         guard await wait(20, until: { !p.isRunning }), p.terminationStatus == 0 else {
             throw SoloError("Steam couldn't open \(title). Check Steam, then try again.")
         }
+    }
+
+    private func openSteam() async throws {
+        if config.steamIsOpen() { return }
+        _ = try spawn(config.openSteam, in: URL(filePath: "/"), log: config.logs.appending(path: "steam.log"))
+        guard await wait(config.steamLimit, until: { self.config.steamIsOpen() }) else {
+            throw SoloError("Steam didn't open. Open Steam, then try again.")
+        }
+        try? await Task.sleep(for: .seconds(config.steamSettle))
+    }
+
+    static func steamIsOpen() -> Bool {
+        let paths = processes().map(\.path)
+        return paths.contains { $0.hasSuffix("/steam_osx") } && paths.contains { $0.hasSuffix("/Steam Helper") }
     }
 
     public func afterClose(_ r: Run) async throws { try config.setups[r.game.kind]?.afterClose(r) }

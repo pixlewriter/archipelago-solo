@@ -2,18 +2,18 @@ import Foundation
 import Testing
 @testable import SoloCore
 
-private let python = home.appending(path: "Archipelago/venv/bin/python").path
+let python = home.appending(path: "Archipelago/venv/bin/python").path
 
-private func alive(_ pid: Int32) -> Bool { kill(pid, 0) == 0 }
-private func eventually(_ seconds: Double = 8, _ test: () async -> Bool) async -> Bool {
+func alive(_ pid: Int32) -> Bool { kill(pid, 0) == 0 }
+func eventually(_ seconds: Double = 8, isolation: isolated (any Actor)? = #isolation, _ test: () async -> Bool) async -> Bool {
     let end = Date.now + seconds
     while .now < end { if await test() { return true }; try? await Task.sleep(for: .milliseconds(50)) }
     return await test()
 }
-private func text(_ url: URL) -> String { (try? String(contentsOf: url, encoding: .utf8)) ?? "" }
+func text(_ url: URL) -> String { (try? String(contentsOf: url, encoding: .utf8)) ?? "" }
 
 /// Stand-ins for the real programs, each in a folder with spaces in its name.
-private struct Stage {
+struct Stage {
     let dir: URL
     let port = Int.random(in: 42000...48000)
     var config: MacConfig
@@ -27,6 +27,8 @@ private struct Stage {
         config.archipelagoLogs = logs
         config.serverFolder = dir; config.peacockFolder = dir
         config.port = port
+        config.steamIsOpen = { true }; config.steamSettle = 0
+        config.openSteam = ["/usr/bin/true"]
         config.popupCommand = ["/bin/sleep", "0.1"]
         config.dataSettle = 0.1; config.checkSettle = 0.1
         config.peacockLimit = 2; config.clientLimit = 2; config.exitLimit = 1; config.stopLimit = 5
