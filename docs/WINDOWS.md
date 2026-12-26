@@ -33,12 +33,13 @@ The installed version won't do, because the app runs Archipelago's own Python fi
 
 ### 2. The app
 
-There is no download yet, so [build it](#building-it) first. Then copy `windows/build/Archipelago Solo` into your
-user folder, or extract the zip there. You should then have
+Download `Archipelago-Solo-Windows.zip` from the
+[test version](https://github.com/pixlewriter/archipelago-solo/releases/tag/windows-v0.1.0), or [build it yourself](#building-it).
+Extract it into your user folder. You should then have
 `%USERPROFILE%\Archipelago Solo\App\Archipelago Solo.exe`. Open it from there: any other copy of the app
 uses separate test runs.
 
-The app isn't signed, so Windows may say it protected your PC. If you trust the copy you have, choose
+The app isn't signed, so Windows may say it protected your PC. If you trust this download, choose
 **More info > Run anyway**. To start it from Steam, use **Games > Add a Non-Steam Game to My Library**.
 
 ### 3. The games you want

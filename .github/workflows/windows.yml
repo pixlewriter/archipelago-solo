@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [windows-app]
+    branches: [main]
   pull_request:
 permissions:
   contents: read
