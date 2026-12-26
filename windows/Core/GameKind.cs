@@ -76,7 +76,8 @@ public sealed class GameDefinition
                        new("Enter this name for Archipelago:", r.Player)]
                     : [new("Load this run's farm.")],
                 GameKind.Shapez => r => [new(r.IsFirstTime ? "Press Connect, then start a new game." : "Open your save. Don't press Connect first.")],
-                _ => r => TerrariaSetup.Steps(r, Windows.Live.Steam.UserData),
+                GameKind.Terraria => r => TerrariaSetup.Steps(r, Windows.Live.Steam.UserData),
+                _ => throw new ArgumentOutOfRangeException(nameof(k), "This game has no steps."),
             },
             IsFirstTime = k switch
             {

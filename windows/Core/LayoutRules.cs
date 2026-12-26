@@ -130,13 +130,14 @@ internal static class LayoutRules
                 "mechanical_bosses" => "Beat the mechanical bosses to win",
                 var goal => $"Beat {Label(goal)} to win",
             },
-            _ => (s, _) => s.Text("goal") switch
+            GameKind.Shapez => (s, _) => s.Text("goal") switch
             {
                 "mam" => $"Finish level {s.Int("goal_amount")} to win",
                 "even_fasterer" => $"Upgrade everything to tier {s.Int("goal_amount")} to win",
                 "efficiency_iii" => "Deliver 256 blueprints per second to win",
                 _ => "Finish level 26 to win",
             },
+            _ => throw new ArgumentOutOfRangeException(nameof(k), "This game has no summary."),
         };
     }
 }

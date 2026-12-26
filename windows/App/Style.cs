@@ -84,7 +84,7 @@ internal static class Ui
     public static AControl Letter(GameKind k) => new Border
     {
         Width = 42, Height = 42, CornerRadius = new(9), VerticalAlignment = VerticalAlignment.Center,
-        Background = k switch { GameKind.Hitman => B(168, 28, 41), GameKind.Balatro => B(184, 87, 28), GameKind.Stardew => B(64, 125, 59), GameKind.Terraria => B(46, 112, 168), _ => B(107, 84, 168) },
+        Background = k switch { GameKind.Hitman => B(168, 28, 41), GameKind.Balatro => B(184, 87, 28), GameKind.Stardew => B(64, 125, 59), GameKind.Terraria => B(46, 112, 168), GameKind.Shapez => B(107, 84, 168), _ => Faint },
         Child = new TextBlock { Text = GameDefinition.Of(k).Letter, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Brushes.White,
                                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
     };

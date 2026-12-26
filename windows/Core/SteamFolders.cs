@@ -39,7 +39,8 @@ public static class GameArt
     private static string SteamId(GameKind k) => k switch
     {
         GameKind.Hitman => "1659040", GameKind.Balatro => "2379780", GameKind.Stardew => "413150",
-        GameKind.Terraria => "105600", _ => "1318690",
+        GameKind.Terraria => "105600", GameKind.Shapez => "1318690",
+        _ => throw new ArgumentOutOfRangeException(nameof(k), "This game has no Steam number."),
     };
 
     /// Steam keeps the picture beside the game's other artwork, or in a folder of its own after an update.

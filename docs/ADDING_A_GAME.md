@@ -3,7 +3,8 @@
 The example adds a made-up game called **Widgets**. The two parts to understand first:
 
 - The **helper** (Python) asks Archipelago which settings a game has, creates runs and reads progress.
-- The **app** (Swift) shows those settings, then prepares, opens and recognizes the game.
+- The **app** shows those settings, then prepares, opens and recognizes the game. There are two: one in Swift
+  for the Mac, and one in C# for Windows. Do the Mac one first, then [Windows](#7-windows).
 
 ## Before you write anything
 
@@ -166,3 +167,59 @@ Build with `scripts/build.sh` and open `build/Archipelago.app`. That copy uses t
 3. Quit, **Save and stop**, then **Continue**. The save and progress must still be there.
 4. Start a second run and check that it doesn't show the first one's save.
 5. `python3 scripts/saves.py compare widgets` must print `No changes`.
+
+## 7. Windows
+
+The Windows app reuses the helper and the wording of the settings screens. The rest needs its own version.
+
+**Check the save folder again.** What works on the Mac may not work on Windows:
+
+| Game | How on Windows |
+|---|---|
+| Balatro, shapez | `APPDATA` |
+| Terraria | `-tmlsavedirectory` |
+| Stardew Valley | nothing built in, so `windows/StardewSaveFolder` changes the answer Windows gives the game |
+
+`scripts/saves_windows.py` has the same three commands as `saves.py`. Add the normal folders to its `places()`,
+and the game's name to the list in `main()`.
+
+**Export the settings screen.** This writes the sections, labels and help from step 3 to `shared/layouts.json`:
+
+    UPDATE_LAYOUTS=1 scripts/swift-tests.sh
+
+Run it whenever a Mac settings screen changes. A test fails if you forget.
+
+**Then add the game to each of these:**
+
+| File | What to add |
+|---|---|
+| `windows/Core/Setups/WidgetsSetup.cs` | how it opens (below) |
+| `windows/Core/Windows/Live.cs` | the setup, with the game's folder: `steam.Game("Widgets", "Widgets.exe")` |
+| `windows/Core/GameKind.cs` | `Widgets` in `GameKind`, its `Steps`, and `IsUntested` until someone has played it on Windows |
+| `windows/Core/LayoutRules.cs` | its line in `Summary`, and in `Visible` any row that only shows sometimes |
+| `windows/Core/SteamFolders.cs` | its Steam app number |
+| `windows/App/Style.cs` | a color for its letter |
+
+```csharp
+namespace ArchipelagoSolo;
+
+public sealed class WidgetsSetup(string? game) : IGameSetup
+{
+    public string? Missing() => game is not null && File.Exists(Path.Combine(game, "Widgets.exe")) ? null : "Widgets isn't installed.";
+
+    public void Prepare(Run r, int port)
+    {
+        Directory.CreateDirectory(r.Saves);
+        SafeFile.Replace(Path.Combine(r.Saves, "connection.json"),
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { server = $"localhost:{port}", player = r.Player }));
+    }
+
+    public OpenCommand Open(Run r) => new(Path.Combine(game!, "Widgets.exe"), [],
+        new Dictionary<string, string> { ["WIDGETS_SAVES"] = r.Saves }, game!);
+
+    public bool Matches(ProgramInfo p) => p.Name.Equals("Widgets.exe", StringComparison.OrdinalIgnoreCase);
+}
+```
+
+Add tests to `windows/Core.Tests/SetupTests.cs`, then run `dotnet test windows`. It works on a Mac too, except
+for a few tests that need Windows. `windows/publish.sh` builds the zip. Repeat step 6 on a Windows PC.
