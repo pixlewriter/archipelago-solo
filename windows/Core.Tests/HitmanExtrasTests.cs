@@ -108,6 +108,24 @@ public sealed class HitmanExtrasTests : IDisposable
         Assert.Equal(": ", seen.Lists[^1]);
     }
 
+    /// What is picked up can go to a friend, so no item arrives here to say so.
+    [Fact] public async Task TheListFollowsSharedRunsToo()
+    {
+        helper.Missing = null;
+        helper.MissingShared = new(["Itempickup - Crowbar", "Itempickup - Brick"], "normal");
+        var x = Extras();
+        await x.Start(Game with { Room = SharedRunTests.Robins }, []);
+        contract = "x-b62a373801d3";
+        await x.Poll();
+        x.Update([New with { Source = "From Sam: Itempickup - Crowbar" }]);  // a friend's own crowbar
+        helper.MissingShared = new(["Itempickup - Crowbar"], "normal");
+        await x.Poll();
+        helper.MissingShared = null;
+        await x.Poll();
+        Assert.Equal(["Isle of Sgail: Brick, Crowbar", "Isle of Sgail: Crowbar"], seen.Lists);
+        Assert.Equal("Claw Hammer (Melee) | From Sam: Picked up: Crowbar", seen.Popups[^1]);
+    }
+
     /// The list is an extra. Whatever goes wrong with it, the game and popups carry on.
     [Fact] public async Task AProblemWithTheListLeavesThePopups()
     {

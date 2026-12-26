@@ -15,6 +15,8 @@ public sealed record LogItem(string Item, string Source, string Kind = "")
 
     public string Origin(GameKind k)
     {
+        if (k == GameKind.Hitman && Source.StartsWith("From ", StringComparison.Ordinal) && Source.IndexOf(": ", StringComparison.Ordinal) is > 0 and var colon)
+            return Source[..(colon + 2)] + (this with { Source = Source[(colon + 2)..] }).Origin(k);
         if (k == GameKind.Hitman)
             foreach (var (start, words) in new[] { ("Itempickup - ", "Picked up: "), ("Disguise - ", "Wore disguise: ") })
                 if (Source.StartsWith(start, StringComparison.Ordinal)) return words + Source[start.Length..];
@@ -64,23 +66,33 @@ public sealed class RunFeed
 
     public bool Connected { get; private set; }
     public IReadOnlyList<LogItem> Items { get; private set; } = [];
+    /// How the connection to a shared run's room is doing. Null in solo runs.
+    public RoomStatus? Room { get; private set; }
+    /// Checks the room hasn't confirmed yet.
+    public int Unsent { get; private set; }
     public event Action? Changed;
 
     public void Clear()
     {
-        (Connected, Items, live, saved) = (false, [], [], new([], []));
+        (Connected, Items, live, saved, Room, Unsent) = (false, [], [], new([], []), null, 0);
         Changed?.Invoke();
     }
 
     public void SetSaved(Received r) { saved = r; if (Join()) Changed?.Invoke(); }
 
-    public void Read(string log, string player, bool serverIsRunning)
+    public void Read(string log, string player, bool serverIsRunning, bool shared = false)
     {
-        var was = Connected;
+        var was = (Connected, Room, Unsent);
         var changed = false;
         try
         {
-            if (serverIsRunning)
+            if (serverIsRunning && shared)
+            {
+                var now = new RelayLog(Encoding.UTF8.GetString(SafeFile.ReadOnce(log)), player);
+                (Connected, Room, Unsent) = (now.Playing, now.Room, now.Unsent);
+                if (!live.SequenceEqual(now.Items)) { live = now.Items; changed = Join(); }
+            }
+            else if (serverIsRunning)
             {
                 var now = new ServerLog(Encoding.UTF8.GetString(SafeFile.ReadOnce(log)), player);
                 Connected = now.Connected;
@@ -89,7 +101,7 @@ public sealed class RunFeed
             else Connected = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Connected = false; }
-        if (changed || was != Connected) Changed?.Invoke();
+        if (changed || was != (Connected, Room, Unsent)) Changed?.Invoke();
     }
 
     /// The server saves about once a minute, so its log is ahead of the run's files.
@@ -97,7 +109,8 @@ public sealed class RunFeed
     private bool Join()
     {
         var known = saved.Items.Select(i => i.Source).ToHashSet();
-        List<LogItem> all = [.. saved.Items, .. live.Where(i => !known.Contains(i.Source))
+        // The relay lists every item each time, in the room's order.
+        List<LogItem> all = Room is not null ? live.Count >= saved.Items.Count ? live : saved.Items : [.. saved.Items, .. live.Where(i => !known.Contains(i.Source))
             .Select(i => i with { Kind = saved.Kinds.GetValueOrDefault(i.Item) ?? "" })];
         if (all.SequenceEqual(Items)) return false;
         Items = all;

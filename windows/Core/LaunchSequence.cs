@@ -21,10 +21,10 @@ public interface IServices
     Task Stop(IReadOnlyList<Leftover> l);
     /// Returns once Peacock answers.
     Task StartPeacock();
-    /// Returns once the server accepts connections.
-    Task StartServer(string gameFile);
+    /// Returns once the server accepts connections, or for a shared run, once its room is connected.
+    Task StartServer(Game g);
     /// Returns once this game's data has reached Peacock.
-    Task StartClient();
+    Task StartClient(string player);
     Task<PatcherResult> StartPatcher();
     Task OpenGame(Run r);
     /// Asks the server to save and close, and waits for it. For when Windows is about to end everything.
@@ -85,7 +85,7 @@ public sealed class LaunchSequence
     /// Shown while the game is open without its server.
     public string? ServerMessage =>
         Phase == Phase.Playing && parts[Part.Server] == PartState.Stopped && parts[Part.Game] == PartState.Running
-            ? $"The game server stopped. Press Try again. {Definition.AfterServerStops}".TrimEnd() : null;
+            ? $"{(Game?.IsShared == true ? "The connection to the room stopped." : "The game server stopped.")} Press Try again. {Definition.AfterServerStops}".TrimEnd() : null;
 
     private void Set(Part p, PartState s) { parts[p] = s; Changed?.Invoke(); }
     private void ResetParts() { parts.Clear(); foreach (var p in Definition.Parts) parts[p] = PartState.Stopped; }
@@ -166,9 +166,9 @@ public sealed class LaunchSequence
                     break;
                 case Part.Server:
                     await store.Prepare(g);
-                    await services.StartServer(g.GameFile);
+                    await services.StartServer(g);
                     break;
-                case Part.Client: await services.StartClient(); break;
+                case Part.Client: await services.StartClient(g.Player); break;
                 case Part.Patcher:
                     if (await services.StartPatcher() == PatcherResult.Cancelled) { Set(p, PartState.Stopped); return false; }
                     break;

@@ -64,7 +64,7 @@ public sealed class GameLayout
 }
 
 /// shared/layouts.json, which the Mac app's tests write.
-internal sealed record SharedLayout(string Title, string Letter, string Tagline, string AfterServerStops, string ResetHelp,
+internal sealed record SharedLayout(string Title, string Tagline, string AfterServerStops, string ResetHelp,
     string[] Parts, bool HasMore, SharedLayout.Block[] Sections, Dictionary<string, string> Labels,
     Dictionary<string, Dictionary<string, string>> OptionLabels)
 {

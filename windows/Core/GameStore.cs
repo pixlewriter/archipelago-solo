@@ -11,15 +11,17 @@ public sealed class GameStore
 {
     private readonly string root, support;
     private readonly IHelper helper;
+    /// Asks the website. It is a helper of its own, so a slow website never holds up solo runs.
+    private readonly IHelper web;
     private readonly Action<string> recycle;
     /// Games whose files were found damaged when last read.
     private readonly HashSet<Guid> damaged = [];
     /// What each game's file said when last read, for when another program holds it.
     private readonly Dictionary<Guid, Info> known = [];
 
-    public GameStore(string root, string support, IHelper helper, Action<string> recycle)
+    public GameStore(string root, string support, IHelper helper, Action<string> recycle, IHelper? web = null)
     {
-        (this.root, this.support, this.helper, this.recycle) = (root, support, helper, recycle);
+        (this.root, this.support, this.helper, this.recycle, this.web) = (root, support, helper, recycle, web ?? helper);
         Directory.CreateDirectory(root);
         Directory.CreateDirectory(support);
     }
@@ -52,32 +54,160 @@ public sealed class GameStore
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { info = known.GetValueOrDefault(id); }
         try { file = NewestGame(folder); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        // With a damaged room it is no solo run either: played as one, its checks would go nowhere.
+        var (hasRoom, room) = RoomIn(folder);
         return new(id, info?.Kind ?? GameKind.Hitman, info?.Player ?? "Agent47", info?.Name ?? "Unreadable game",
             info?.Created ?? DateTime.MinValue, info?.LastPlayed, folder, file ?? Path.Combine(folder, "missing.zip"),
-            info is not null && file is not null && !damaged.Contains(id));
+            info is not null && (hasRoom ? room is not null : file is not null) && !damaged.Contains(id), room);
+    }
+
+    /// What each room's file said when last read, for when another program holds it.
+    private readonly Dictionary<string, RoomInfo> rooms = [];
+
+    private (bool, RoomInfo?) RoomIn(string folder)
+    {
+        try
+        {
+            var room = JsonSerializer.Deserialize<RoomInfo>(SafeFile.Read(RoomFile(folder)), Json.Options);
+            if (room is not { IsComplete: true }) return (true, null);
+            rooms[folder] = room;
+            return (true, room);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return (false, null); }
+        catch (JsonException) { return (true, null); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (true, rooms.GetValueOrDefault(folder)); }
+    }
+
+    public async Task<Game> Create(string name, GameKind kind, Settings settings)
+    {
+        var game = await Build(name, kind, async folder =>
+        {
+            var made = await helper.Generate(settings, kind, folder);
+            Save(Path.Combine(folder, "settings.json"), settings);
+            return made.Player;
+        });
+        Remember(settings, kind);
+        return game;
     }
 
     /// Fills a hidden folder first, then moves it into place, so a half-made game is never listed.
-    public async Task<Game> Create(string name, GameKind kind, Settings settings)
+    /// Fill puts the run's files there and gives the player's name.
+    private async Task<Game> Build(string name, GameKind kind, Func<string, Task<string>> fill)
     {
         var draft = Path.Combine(root, $".creating-{Guid.NewGuid():D}");
         Directory.CreateDirectory(draft);
         try
         {
-            var made = await helper.Generate(settings, kind, draft);
-            File.WriteAllBytes(Path.Combine(draft, "settings.json"), JsonSerializer.SerializeToUtf8Bytes(settings));
-            Write(new(Clean(name), DateTime.UtcNow, null, kind, made.Player), draft);
+            var player = await fill(draft);
+            Write(new(Clean(name), DateTime.UtcNow, null, kind, player), draft);
             var folder = Path.Combine(root, Guid.NewGuid().ToString("D").ToUpperInvariant());
             await SafeFile.Retry(() => { Directory.Move(draft, folder); return true; });
-            if (Read(folder) is not { IsReadable: true } game) throw new SoloException("The new game couldn't be saved.");
-            Remember(settings, kind);
-            return game;
+            return Read(folder) is { IsReadable: true } game ? game : throw new SoloException("The new game couldn't be saved.");
         }
         catch
         {
             try { if (Directory.Exists(draft)) Directory.Delete(draft, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             throw;
         }
+    }
+
+    private static void Save(string file, object value) => File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(value, value.GetType(), Json.Options));
+
+    // Shared runs
+
+    private const string FriendsFolder = "Friends";
+    private static string RoomFile(string folder) => Path.Combine(folder, "room.json");
+    private string SessionFile => Path.Combine(support, "website-session");
+    private string NameFile => Path.Combine(support, "player-name");
+
+    private static string? TextOf(string file)
+    {
+        try { return System.Text.Encoding.UTF8.GetString(SafeFile.Read(file)).Trim(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public string PlayerName => TextOf(NameFile) ?? "";
+    public void RememberName(string name)
+    {
+        try { SafeFile.Replace(NameFile, System.Text.Encoding.UTF8.GetBytes(name)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    public Task<RoomLookup> RoomAt(string link) => web.RoomAt(link);
+
+    /// Adds a run for one player in a room, or gives the one that is there already.
+    public async Task<Game> Join(RoomInfo r, GameKind kind) =>
+        Games().FirstOrDefault(g => g.Room is { } m && m.Room == r.Room && m.Slot == r.Slot) ?? await Build(r.RunName, kind, folder =>
+        {
+            Save(RoomFile(folder), r);
+            if (kind == GameKind.Terraria) Save(Path.Combine(folder, "settings.json"), TerrariaSetup.UsualExtras);
+            return Task.FromResult(r.Player);
+        });
+
+    /// Creates the game on this computer. Nothing is uploaded until FinishMaking.
+    public async Task<Game> CreateShared(string name, GameKind kind, Settings settings, OwnPlayer player, string[] friends)
+    {
+        var game = await Build(name, kind, async folder =>
+        {
+            // The friends' files are kept, for making the game again if its room ever goes away.
+            var kept = Directory.CreateDirectory(Path.Combine(folder, FriendsFolder)).FullName;
+            var copies = friends.Select((f, n) => { var to = Path.Combine(kept, $"{n + 1}.yaml"); File.Copy(f, to); return to; }).ToArray();
+            var made = await helper.GenerateShared(settings, kind, player, copies, folder);
+            Save(Path.Combine(folder, "settings.json"), settings);
+            Save(Path.Combine(folder, "player.json"), player);
+            Save(RoomFile(folder), new RoomInfo("", "", made.Seed, made.Slot, player.Name, true, made.Players));
+            return player.Name;
+        });
+        Remember(settings, kind);
+        RememberName(player.Name);
+        return game;
+    }
+
+    /// Uploads the game and opens its room. Trying again after a failure carries on where it stopped.
+    public async Task<Game> FinishMaking(Game g) => g.NeedsRoom ? Put(await web.MakeRoom(g.Folder, SessionFile), g) : g;
+
+    /// Uses a room the person made at the website themselves.
+    public async Task<Game> UseRoom(string link, Game g) => Put(await web.UseRoom(link, g.Folder), g);
+
+    private Game Put(MadeRoom made, Game g)
+    {
+        if (g.Room is not { } room) throw new SoloException("This run isn't shared.");
+        SafeFile.Replace(RoomFile(g.Folder), JsonSerializer.SerializeToUtf8Bytes(room with { Room = made.Room, Tracker = made.Tracker }, Json.Options));
+        return Read(g.Folder) ?? throw new SoloException("The room couldn't be saved.");
+    }
+
+    private string? Session => TextOf(SessionFile) is { Length: > 0 } s ? s : null;
+    /// Opening this makes a browser the owner of this app's rooms.
+    public string? OwnerPage => Session is { } s ? $"https://archipelago.gg/session/{s}" : null;
+
+    private sealed record Making(string? Room);
+    /// Whether the room belongs to this app, and not to the browser it was made in.
+    public bool CanManage(Game g)
+    {
+        if (!g.IsShared || g.NeedsRoom || Session is null || TextOf(Path.Combine(g.Folder, "making.json")) is not { } text) return false;
+        try { return JsonSerializer.Deserialize<Making>(text, Json.Options)?.Room == g.Room!.Room; } catch (JsonException) { return false; }
+    }
+
+    public static bool CanStartOver(Game g) => g.Room is { Mine: true } && Directory.Exists(Path.Combine(g.Folder, FriendsFolder));
+
+    /// The same players and settings in a new game. The old run stays as it is.
+    public async Task<Game> StartOver(Game g)
+    {
+        if (!CanStartOver(g)) throw new SoloException("Only the person who created this game can start it over.");
+        var friends = Directory.GetFiles(Path.Combine(g.Folder, FriendsFolder), "*.yaml").OrderBy(f => int.TryParse(Path.GetFileNameWithoutExtension(f), out var n) ? n : 0).ToArray();
+        TValue Kept<TValue>(string file) => JsonSerializer.Deserialize<TValue>(SafeFile.Read(Path.Combine(g.Folder, file)), Json.Options)!;
+        return await CreateShared(g.Name, g.Kind, Kept<Settings>("settings.json"), Kept<OwnPlayer>("player.json"), friends);
+    }
+
+    /// How everyone is doing, or were when the website last answered.
+    public Task<SharedState> SharedOf(Game g) => web.SharedIn(g.Folder, g.Kind);
+
+    private sealed record KeptChecks(int[]? Waiting);
+    /// Checks from last time that the room hasn't confirmed.
+    public static int UnsentOf(Game g)
+    {
+        if (!g.IsShared || TextOf(Path.Combine(g.Folder, "unsent.json")) is not { } text) return 0;
+        try { return JsonSerializer.Deserialize<KeptChecks>(text, Json.Options)?.Waiting?.Length ?? 0; } catch (JsonException) { return 0; }
     }
 
     private static string SaveOf(Game g) => Path.ChangeExtension(g.GameFile, "apsave");
@@ -99,6 +229,7 @@ public sealed class GameStore
 
     public async Task<Progress> ProgressOf(Game g)
     {
+        if (g.IsShared) return (await SharedOf(g)).Progress;
         await ReadyFiles(g);
         try
         {
@@ -113,6 +244,8 @@ public sealed class GameStore
     /// writes over it, so such a game must never start. Also backs up the progress so far.
     public async Task Prepare(Game g)
     {
+        if (g.NeedsRoom) throw new SoloException("This run's room isn't made yet.");
+        if (g.IsShared) return;  // its progress is in the room
         await ProgressOf(g);
         if (await ReadyFiles(g) is { } save) SafeFile.Replace(Path.Combine(g.Folder, "Progress backup.apsave"), save);
     }

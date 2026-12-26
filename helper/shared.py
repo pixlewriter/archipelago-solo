@@ -90,6 +90,18 @@ def shared(args):
     return now
 
 
+def missing(args):
+    """This player's places not checked yet, by name. Answered from the run's folder alone, so it can be asked often."""
+    folder = Path(args["run_dir"])
+    info, kept = read(folder / "room.json"), read(folder / "unsent.json", {})
+    left = set(read(folder / "places.json", [])) - set(kept.get("sent", ())) - set(kept.get("waiting", ()))
+    load()
+    from worlds import network_data_package
+    names = network_data_package["games"].get(info["players"][info["slot"] - 1]["game"], {}).get("location_name_to_id", {})
+    return {"names": sorted(n for n, i in names.items() if i in left),
+            "difficulty": (read(folder / "names.json", {}).get("slot_data") or {}).get("difficulty", "")}
+
+
 def current(kind, folder, info):
     web = Website(SITE)
     try:

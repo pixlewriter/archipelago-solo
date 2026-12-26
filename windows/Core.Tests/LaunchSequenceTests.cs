@@ -38,9 +38,11 @@ public sealed class FakeServices : IServices
         return Task.CompletedTask;
     }
     public async Task StartPeacock() { await Task.Yield(); Start(Part.Peacock); }
-    public async Task StartServer(string f) { await Task.Yield(); Start(Part.Server); }
-    public async Task StartClient()
+    public async Task StartServer(Game g) { await Task.Yield(); if (g.IsShared) Calls.Add("relay"); Start(Part.Server); }
+    public readonly List<string> Players = [];
+    public async Task StartClient(string player)
     {
+        Players.Add(player);
         if (HoldClient is { } h) { ClientWaits = true; await h.Task; }
         Start(Part.Client);
     }

@@ -34,7 +34,6 @@ public sealed class GameDefinition
 {
     public required GameKind Kind { get; init; }
     public required string Title { get; init; }
-    public required string Letter { get; init; }
     public required string Tagline { get; init; }
     /// In the order they must start.
     public required Part[] Parts { get; init; }
@@ -65,7 +64,7 @@ public sealed class GameDefinition
         return new GameDefinition
         {
             IsUntested = true,  // turn off for each game once someone has played it on Windows
-            Kind = k, Title = shared.Title, Letter = shared.Letter, Tagline = shared.Tagline,
+            Kind = k, Title = shared.Title, Tagline = shared.Tagline,
             Parts = shared.Parts.Select(p => Enum.Parse<Part>(p, ignoreCase: true)).ToArray(),
             Layout = GameLayout.Make(k, shared), AfterServerStops = shared.AfterServerStops,
             Steps = k switch

@@ -7,14 +7,14 @@ struct LayoutExportTests {
     private struct Exported: Encodable {
         struct Row: Encodable { let id, label: String; let help: String? }
         struct Section: Encodable { let id: String; let note: String?; let rows: [Row] }
-        let title, letter, tagline, afterServerStops, resetHelp: String
+        let title, tagline, afterServerStops, resetHelp: String
         let parts: [String]
         let hasMore: Bool
         let sections: [Section]
         let labels: [String: String]
         let optionLabels: [String: [String: String]]
         init(_ d: GameDefinition) {
-            title = d.title; letter = d.letter; tagline = d.tagline; afterServerStops = d.afterServerStops
+            title = d.title; tagline = d.tagline; afterServerStops = d.afterServerStops
             parts = d.parts.map { "\($0)" }; resetHelp = d.layout.resetHelp; hasMore = d.layout.hasMore
             sections = d.layout.sections.map { s in
                 Section(id: s.id.rawValue, note: s.note, rows: s.rows.map { Row(id: $0.id, label: $0.label, help: $0.help) })

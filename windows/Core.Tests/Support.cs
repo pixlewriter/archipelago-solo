@@ -39,6 +39,9 @@ public static class T
     /// One helper for tests that only ask about settings, so they don't each load Archipelago.
     public static readonly HelperClient SettingsHelper = RealHelper();
 
+    /// A solo run, for tests that only start its server.
+    public static Game Solo(string file) => new(Guid.NewGuid(), GameKind.Shapez, "x", "x", default, null, Path.GetDirectoryName(file)!, file, true);
+
     public static async Task<bool> Eventually(Func<Task<bool>> test, double seconds = 8)
     {
         var end = DateTime.UtcNow.AddSeconds(seconds);
@@ -46,6 +49,24 @@ public static class T
         return await test();
     }
     public static Task<bool> Eventually(Func<bool> test, double seconds = 8) => Eventually(() => Task.FromResult(test()), seconds);
+}
+
+/// Archipelago's website, as far as the app uses it, with one room.
+internal sealed class StandInSite : IDisposable
+{
+    public string Url { get; }
+    public string Room { get; }
+    private readonly System.Diagnostics.Process p;
+    public StandInSite()
+    {
+        p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(T.Python, ["-W", "ignore", Path.Combine(T.Project, "Tests", "stand_in_room.py")])
+            { RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        var words = p.StandardOutput.ReadLine()!.Split(' ');
+        (Url, Room) = (words[0], words[1]);
+    }
+    public HelperClient Helper() => new(T.Python, Path.Combine(T.Project, "helper", "solo_helper.py"), null, "--site", Url);
+    public string[] Relay(int port) => [T.Python, "-B", Path.Combine(T.Project, "helper", "relay.py"), "--site", Url, "--port", $"{port}"];
+    public void Dispose() { p.StandardInput.Close(); if (!p.WaitForExit(5000)) p.Kill(true); p.Dispose(); }
 }
 
 /// Tests that only make sense on Windows are skipped elsewhere.
@@ -58,6 +79,8 @@ public sealed class FakeHelper : IHelper
     public int Generated;
     public MissingChecks? Missing;
     public Task<MissingChecks> MissingIn(string gameFile, GameKind k) => Missing is { } m ? Task.FromResult(m) : throw new SoloException("No");
+    public MissingChecks? MissingShared;
+    public Task<MissingChecks> MissingInRoom(string run, GameKind k) => MissingShared is { } m ? Task.FromResult(m) : throw new SoloException("No");
     public Task<Description> Describe(GameKind k) => Task.FromResult(new Description([], [], [], []));
     public Task<List<Problem>> Validate(Settings s, GameKind k) => Task.FromResult(new List<Problem>());
     public async Task<MadeGame> Generate(Settings s, GameKind k, string into)

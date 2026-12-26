@@ -110,6 +110,9 @@ public sealed record Progress([property: JsonPropertyName("goal_mode")] string G
 public sealed record Description(Dictionary<string, Description.Option> Options, List<Description.Level> Levels,
                                  List<string> Items, Settings Defaults)
 {
+    /// Whether the game can share deaths between players.
+    [JsonPropertyName("shared_deaths")] public bool? SharedDeaths { get; init; }
+
     /// Label and Help are the game's own wording, for settings the app has none for.
     /// Named holds special amounts that have a name. Some lie outside the range.
     public sealed record Option(string Kind, SettingValue Default, string[]? Choices = null, int Min = 0, int Max = 0,
@@ -122,8 +125,12 @@ public sealed record Description(Dictionary<string, Description.Option> Options,
 
 /// One run. IsReadable is false when its files are damaged. It is still listed, never removed.
 public sealed record Game(Guid Id, GameKind Kind, string Player, string Name, DateTime Created, DateTime? LastPlayed,
-                          string Folder, string GameFile, bool IsReadable)
+                          string Folder, string GameFile, bool IsReadable, RoomInfo? Room = null)
 {
+    /// A run with a room is shared with others.
+    public bool IsShared => Room is not null;
+    /// A shared run whose game is created, but not its room.
+    public bool NeedsRoom => Room is { Room: "" };
     internal DateTime LastUsed => LastPlayed ?? Created;
 }
 

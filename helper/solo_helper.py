@@ -97,6 +97,8 @@ def received(args):
 
 def missing(args):
     """Every place not checked yet, by name."""
+    if args.get("run_dir"):
+        return shared.missing(args)
     _, world, made, save = open_run(args)
     with damage():
         done = save["location_checks"].get((0, 1), ()) if save else ()

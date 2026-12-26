@@ -54,27 +54,33 @@ public sealed class HitmanExtras(string plugin, Func<Task<string?>> contract, IH
     private string difficulty = "", mission = "";
     private (string Title, IReadOnlyList<string> Items) shown = ("", []);
     private bool on;
+    private Game? game;
 
     /// Items the run already has get no popup.
     public async Task Start(Game g, IReadOnlyList<LogItem> already)
     {
         Stop();
-        on = true;
+        (on, game) = (true, g);
         seen.UnionWith(already.Select(i => (i.Item, i.Source)));
         overlays.Popup("Item popups are on", "You'll see new items here");
         try
         {
             book = new(await File.ReadAllTextAsync(plugin));
-            var left = await helper.MissingIn(g.GameFile, g.Kind);
-            (missing, difficulty) = ([.. left.Names], left.Difficulty);
-            missing.ExceptWith(seen.Select(s => s.Item2));
+            await LookUpMissing(g);
         }
         catch (Exception) { book = null; }  // the list must never stop the popups
     }
 
+    private async Task LookUpMissing(Game g)
+    {
+        var left = g.IsShared ? await helper.MissingInRoom(g.Folder, g.Kind) : await helper.MissingIn(g.GameFile, g.Kind);
+        (missing, difficulty) = ([.. left.Names], left.Difficulty);
+        missing.ExceptWith(seen.Select(s => s.Item2));
+    }
+
     public void Stop()
     {
-        (on, book, mission) = (false, null, "");
+        (on, book, mission, game) = (false, null, "", null);
         seen.Clear();
         Show();
     }
@@ -98,6 +104,9 @@ public sealed class HitmanExtras(string plugin, Func<Task<string?>> contract, IH
         string? now = null;
         try { now = await contract(); } catch (Exception) { }
         mission = book?.Mission(now) ?? "";
+        // What is picked up can go to a friend, so nothing arrives here to say that it was.
+        if (mission != "" && game is { IsShared: true } g)
+            try { await LookUpMissing(g); } catch (Exception) { }
         Show();
     }
 

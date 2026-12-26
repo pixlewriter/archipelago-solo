@@ -13,6 +13,17 @@ public interface IHelper
     Task<Received> ReceivedIn(string gameFile, GameKind k);
     Task<MissingChecks> MissingIn(string gameFile, GameKind k);
     Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k);
+
+    private static SoloException None => new("Shared runs aren't available here.");
+    Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k, int slot) => SpoilerIn(gameFile, k);
+    Task<MissingChecks> MissingInRoom(string run, GameKind k) => throw None;
+    Task<SharedState> SharedIn(string run, GameKind k) => throw None;
+    Task<RoomLookup> RoomAt(string link) => throw None;
+    Task<RoomLookup.Player[]> PlayersIn(string file) => throw None;
+    Task Export(Settings s, GameKind k, OwnPlayer player, string to) => throw None;
+    Task<MadeSharedGame> GenerateShared(Settings s, GameKind k, OwnPlayer player, string[] friends, string into) => throw None;
+    Task<MadeRoom> MakeRoom(string run, string session) => throw None;
+    Task<MadeRoom> UseRoom(string link, string run) => throw None;
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -23,7 +34,7 @@ public sealed record MadeGame(string File, string Player);
 
 /// Keeps one helper process running and matches replies to requests.
 /// If the helper dies, waiting requests fail and the next one starts a new helper.
-public sealed class HelperClient(string python, string script, string? log = null) : IHelper, IDisposable
+public sealed class HelperClient(string python, string script, string? log = null, params string[] arguments) : IHelper, IDisposable
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
     private readonly Lock gate = new();
@@ -33,10 +44,19 @@ public sealed class HelperClient(string python, string script, string? log = nul
 
     internal int? ProcessId { get { lock (gate) return process?.Id; } }
 
-    private sealed record Args([property: JsonPropertyName("game")] GameKind Game,
+    private sealed record Args([property: JsonPropertyName("game")] GameKind? Game = null,
         [property: JsonPropertyName("settings")] Settings? Settings = null,
         [property: JsonPropertyName("out_dir")] string? OutDir = null,
-        [property: JsonPropertyName("game_file")] string? GameFile = null);
+        [property: JsonPropertyName("game_file")] string? GameFile = null,
+        [property: JsonPropertyName("run_dir")] string? RunDir = null,
+        [property: JsonPropertyName("slot")] int? Slot = null,
+        [property: JsonPropertyName("link")] string? Link = null,
+        [property: JsonPropertyName("path")] string? Path = null,
+        [property: JsonPropertyName("name")] string? Name = null,
+        [property: JsonPropertyName("shared_deaths")] bool? SharedDeaths = null,
+        [property: JsonPropertyName("files")] string[]? Files = null,
+        [property: JsonPropertyName("session_file")] string? SessionFile = null);
+    private sealed record FilePlayers(RoomLookup.Player[] Players);
     private sealed record Request(int Id, string Cmd, Args Args);
     private sealed record Reply<TResult>(int? Id, bool Ok, string? Error, bool? Damaged, TResult? Result);
     private sealed record Problems([property: JsonPropertyName("problems")] List<Problem> Found);
@@ -49,6 +69,18 @@ public sealed class HelperClient(string python, string script, string? log = nul
     public Task<MissingChecks> MissingIn(string gameFile, GameKind k) => Ask<MissingChecks>("missing", new(k, GameFile: gameFile));
 
     public Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k) => Ask<SpoilerLog>("spoiler", new(k, GameFile: gameFile));
+    public Task<SpoilerLog> SpoilerIn(string gameFile, GameKind k, int slot) => Ask<SpoilerLog>("spoiler", new(k, GameFile: gameFile, Slot: slot));
+
+    public Task<MissingChecks> MissingInRoom(string run, GameKind k) => Ask<MissingChecks>("missing", new(k, RunDir: run));
+    public Task<SharedState> SharedIn(string run, GameKind k) => Ask<SharedState>("shared", new(k, RunDir: run));
+    public Task<RoomLookup> RoomAt(string link) => Ask<RoomLookup>("room", new(Link: link));
+    public async Task<RoomLookup.Player[]> PlayersIn(string file) => (await Ask<FilePlayers>("player_file", new(Path: file))).Players;
+    public Task Export(Settings s, GameKind k, OwnPlayer player, string to) =>
+        Ask<JsonElement>("export", new(k, s, Name: player.Name, Path: to, SharedDeaths: player.SharedDeaths));
+    public Task<MadeSharedGame> GenerateShared(Settings s, GameKind k, OwnPlayer player, string[] friends, string into) =>
+        Ask<MadeSharedGame>("generate_shared", new(k, s, OutDir: into, Name: player.Name, SharedDeaths: player.SharedDeaths, Files: friends));
+    public Task<MadeRoom> MakeRoom(string run, string session) => Ask<MadeRoom>("make_room", new(RunDir: run, SessionFile: session));
+    public Task<MadeRoom> UseRoom(string link, string run) => Ask<MadeRoom>("use_room", new(RunDir: run, Link: link));
 
     private static SoloException Gone => new("The settings helper stopped. Try again.");
 
@@ -82,7 +114,7 @@ public sealed class HelperClient(string python, string script, string? log = nul
             StandardInputEncoding = Utf8, StandardOutputEncoding = Utf8, StandardErrorEncoding = Utf8,
             CreateNoWindow = true, UseShellExecute = false,
         };
-        foreach (var a in new[] { "-B", "-W", "ignore", script }) start.ArgumentList.Add(a);  // -B: write nothing inside the app
+        foreach (var a in new[] { "-B", "-W", "ignore", script }.Concat(arguments)) start.ArgumentList.Add(a);  // -B: write nothing inside the app
         start.Environment.Clear();
         foreach (var (k, v) in CleanEnvironment.Now()) start.Environment[k] = v;
         Process p;

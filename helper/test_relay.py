@@ -204,6 +204,7 @@ class RightRoom(Base):
             {"item": "Meadow item 1", "place": "Meadow place 1001", "from": "Robin", "kind": "key"},
             {"item": "Meadow item 7", "place": "Quarry place 1001", "from": "Sam", "kind": "useful"}])
         self.assertEqual(json.loads((self.run_dir / "starting.json").read_text()), [9])
+        self.assertEqual(json.loads((self.run_dir / "places.json").read_text()), [1001, 1002, 1003, 1004])
 
     def other_run(self):
         folder = self.folder / "sam"

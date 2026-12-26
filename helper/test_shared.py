@@ -134,6 +134,20 @@ class Hitman(Base):
 
 
 class LookingUp(Base):
+    def test_places_left_are_listed_by_name(self):
+        names = {v: k for k, v in package("Terraria")["location_name_to_id"].items()}
+        a, b, c = sorted(names)[:3]
+        folder = self.folder / "r"
+        folder.mkdir()
+        ask = {"game": "terraria", "run_dir": str(folder)}
+        (folder / "room.json").write_text(json.dumps({"room": "x", "tracker": "t", "slot": 2, "player": "Sam", "mine": False,
+                                                      "players": [{"name": "Robin", "game": "Meadow"}, {"name": "Sam", "game": "Terraria"}]}))
+        self.assertEqual(solo_helper.missing(ask), {"names": [], "difficulty": ""})
+        (folder / "places.json").write_text(json.dumps([a, b, c]))
+        (folder / "unsent.json").write_text(json.dumps({"waiting": [a], "sent": [b], "finished": False}))
+        (folder / "names.json").write_text(json.dumps({"slot_data": {"difficulty": "hard"}}))
+        self.assertEqual(solo_helper.missing(ask), {"names": [names[c]], "difficulty": "hard"})
+
     def test_a_room_lists_what_this_app_can_play(self):
         players = [("Robin", HITMAN.WORLD, {}), ("Sam", "Minecraft", {}), ("Alex", "Terraria", {}), ("Kim", "Terraria", {}),
                    ("Lee", "Stardew Valley", {}), ("Max", "Stardew Valley", {})]

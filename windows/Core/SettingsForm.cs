@@ -4,7 +4,7 @@ namespace ArchipelagoSolo;
 /// The settings of a game that is being set up. Use it from one thread, the screen's.
 public sealed class SettingsForm
 {
-    public const string More = "More settings";
+    public const string More = "More settings", Players = "Players";
 
     private readonly Description description;
     private readonly IHelper helper;
@@ -19,6 +19,7 @@ public sealed class SettingsForm
     public IReadOnlyList<string> PickableItems { get; }
     public IReadOnlyList<Description.Level> Levels => description.Levels;
 
+    public SharedSetup Setup { get; }
     public string Name { get; set; } = "My new run";
     /// Change values with Set. A new copy is made each time.
     public Settings Settings { get; private set; }
@@ -30,8 +31,10 @@ public sealed class SettingsForm
     /// Raised after anything above changes.
     public event Action? Changed;
 
-    public SettingsForm(GameKind game, Description description, Settings? last, IHelper helper)
+    public SettingsForm(GameKind game, Description description, Settings? last, IHelper helper, string playerName = "")
     {
+        Setup = new(playerName, description.SharedDeaths == true, helper);
+        Setup.Changed += () => { CreationError = null; Changed?.Invoke(); };
         (Game, this.description, this.helper) = (game, description, helper);
         PickableItems = Layout.PickableItems(description.Items).ToList();
         var named = Layout.Sections.SelectMany(s => s.Rows).Select(r => r.Id).ToHashSet();
@@ -40,15 +43,17 @@ public sealed class SettingsForm
             .Select(o => new Row(o.Key, o.Value.Label ?? Layout.Label(o.Key), string.IsNullOrEmpty(o.Value.Help) ? null : o.Value.Help))
             .OrderBy(r => r.Label, byName).ToList();
         known = [.. named, .. more.Select(r => r.Id)];
-        Sections = [.. Layout.Sections.Select(s => s.Id), .. more.Count == 0 ? (string[])[] : [More]];
+        Sections = [.. Layout.Sections.Select(s => s.Id), .. more.Count == 0 ? (string[])[] : [More], Players];
         UnknownOptions = description.Options.Keys.Where(k => !known.Contains(k)).Order(StringComparer.Ordinal).ToList();
         Settings = Cleaned(last ?? []);
         _ = Check();
     }
 
-    public bool CanPlay => Problems.Count == 0 && !IsChecking;
+    public bool CanPlay => Problems.Count == 0 && !IsChecking && SetupProblem is null;
+    private Problem? SetupProblem => Setup is { WithFriends: true, Problem: { } p } ? new(Players, p) : null;
     public string Summary => Layout.Summary(Settings, description);
-    public IEnumerable<Problem> ProblemsIn(string section) => Problems.Where(p => p.Section == section);
+    public IEnumerable<Problem> ProblemsIn(string section) =>
+        (SetupProblem is { } mine ? Problems.Append(mine) : Problems).Where(p => p.Section == section);
 
     public void Set(string key, SettingValue value) => Use(new Settings(Settings) { [key] = value });
     public void Reset() => Use(Cleaned([]));
@@ -68,7 +73,11 @@ public sealed class SettingsForm
         IsCreating = true;
         CreationError = null;
         Changed?.Invoke();
-        try { return await store.Create(Name, Game, Settings); }
+        try
+        {
+            return Setup.WithFriends ? await store.CreateShared(Name, Game, Settings, Setup.Player, [.. Setup.Friends.Select(f => f.File)])
+                : await store.Create(Name, Game, Settings);
+        }
         catch (Exception e) { CreationError = e.Message; return null; }
         finally { IsCreating = false; Changed?.Invoke(); }
     }

@@ -11,6 +11,8 @@ public sealed record ServicesConfig
     public required string Python { get; init; }
     public required string ArchipelagoFolder { get; init; }
     public required string[] ServerCommand { get; init; }
+    /// Takes the server's place in a shared run.
+    public required string[] RelayCommand { get; init; }
     public required string[] ClientCommand { get; init; }
     public required string[] PeacockCommand { get; init; }
     public required string PeacockFolder { get; init; }
@@ -29,6 +31,8 @@ public sealed record ServicesConfig
     public double PeacockLimit { get; init; } = 60;
     public double ClientLimit { get; init; } = 60;
     public double ServerLimit { get; init; } = 30;
+    /// A sleeping room takes up to a minute to wake.
+    public double RoomLimit { get; init; } = 80;
     /// After the goal is sent, the finished checks follow at once. This covers them.
     public double DataSettle { get; init; } = 2;
     /// The client collects new checks from Peacock every 3 seconds.
@@ -71,13 +75,31 @@ public sealed partial class LiveServices : IServices
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return false; }
     }
 
-    public async Task StartServer(string gameFile)
+    public async Task StartServer(Game g)
     {
         if (await PortAnswers()) throw new SoloException("Something else is using the game's connection.");
-        var p = StartPart(Part.Server, [.. config.ServerCommand, gameFile], config.ArchipelagoFolder, takesInput: true);
-        if (await Wait(config.ServerLimit, PortAnswers, p)) return;
+        var p = StartPart(Part.Server, g.IsShared ? [.. config.RelayCommand, "--run", g.Folder] : [.. config.ServerCommand, g.GameFile], config.ArchipelagoFolder, takesInput: true);
+        if (!await Wait(config.ServerLimit, PortAnswers, p))
+        {
+            await End(p);
+            throw new SoloException("The game server stopped while starting. Try again, or open its log.");
+        }
+        if (g.IsShared) await WaitForRoom(p);
+    }
+
+    /// The game only opens once its room is there.
+    private async Task WaitForRoom(IProgram p)
+    {
+        string? problem = null;
+        var answered = await Wait(config.RoomLimit, () =>
+        {
+            var l = new RelayLog(TextOf(Log(Part.Server)), "");
+            problem = l.Room?.Problem() ?? l.Trouble;
+            return l.Room == RoomStatus.Connected || problem is not null;
+        }, p);
+        if (answered && problem is null) return;
         await End(p);
-        throw new SoloException("The game server stopped while starting. Try again, or open its log.");
+        throw new SoloException(problem ?? "archipelago.gg can't be reached.");
     }
 
     private async Task<bool> PortAnswers()
@@ -88,10 +110,10 @@ public sealed partial class LiveServices : IServices
         catch (Exception e) when (e is SocketException or OperationCanceledException) { return false; }
     }
 
-    public async Task StartClient()
+    public async Task StartClient(string player)
     {
         var before = LauncherLogs().ToHashSet();
-        var p = StartPart(Part.Client, config.ClientCommand, config.ArchipelagoFolder);
+        var p = StartPart(Part.Client, [.. config.ClientCommand, "--name", player], config.ArchipelagoFolder);
         var sent = await Wait(config.ClientLimit, () => LauncherLogs().Any(f => !before.Contains(f) && TextOf(f).Contains("Goal information sent.")), p);
         if (sent) await Task.Delay(TimeSpan.FromSeconds(config.DataSettle));
         if (!p.IsRunning) throw new SoloException("The HITMAN client closed. Try again, or open its log.");
@@ -248,6 +270,7 @@ public sealed partial class LiveServices : IServices
         if (name.StartsWith("PeacockPatcher", StringComparison.OrdinalIgnoreCase)) return Part.Patcher;
         if (ServerProgram().IsMatch(command))
             return !command.Contains("--port") || Regex.IsMatch(command, $"--port[ =]\"?{port}\"?( |$)") ? Part.Server : null;
+        if (RelayProgram().Match(command) is { Success: true } relay && relay.Groups["port"].Value == $"{port}") return Part.Server;
         if (ClientProgram().IsMatch(command) || ClientWindow().IsMatch(command)) return Part.Client;
         return PeacockProgram().IsMatch(command) ? Part.Peacock : null;
     }
@@ -256,6 +279,7 @@ public sealed partial class LiveServices : IServices
     private const string PythonStart = @"^(""[^""]*[\\/]|\S*)python[\d.]*w?(\.exe)?""?" + Switches + @" ""?([^\s""]*[\\/])?";
     [GeneratedRegex(@"^(python[\d.]*w?|node|PeacockPatcher)(\.exe)?$", RegexOptions.IgnoreCase)] private static partial Regex LikelyName();
     [GeneratedRegex(PythonStart + @"MultiServer\.py""?( |$)", RegexOptions.IgnoreCase)] private static partial Regex ServerProgram();
+    [GeneratedRegex(@"^(""[^""]*[\\/]|\S*)python[\d.]*w?(\.exe)?""?" + Switches + @" (""[^""]*[\\/]|/.*/|[^\s""]*[\\/])?""?relay\.py""? ""?--port""? ""?(?<port>\d+)""?( |$)", RegexOptions.IgnoreCase)] private static partial Regex RelayProgram();
     [GeneratedRegex(PythonStart + @"Launcher\.py""?( ""?HITMAN World of Assassination Client.*)?$", RegexOptions.IgnoreCase)] private static partial Regex ClientProgram();
     [GeneratedRegex(@"^(""[^""]*[\\/]|\S*)python[\d.]*w?(\.exe)?""?" + Switches + @" ""?from multiprocessing\.spawn import spawn_main", RegexOptions.IgnoreCase)] private static partial Regex ClientWindow();
     [GeneratedRegex(@"^(""[^""]*[\\/]|\S*)node(\.exe)?""?" + Switches + @" ""?([^\s""]*[\\/])?chunk0\.js""?( |$)", RegexOptions.IgnoreCase)] private static partial Regex PeacockProgram();

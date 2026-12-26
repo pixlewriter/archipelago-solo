@@ -180,7 +180,7 @@ public class SettingsFormTests
         Assert.Equal(d.Options.Keys.Order(), placed.Order());
         Assert.Empty(f.UnknownOptions);
         Assert.True(f.Settings.SameAs(d.Defaults));
-        Assert.All(f.Sections.Where(s => s != SettingsForm.More), s => Assert.NotEmpty(f.AllFields(s)));
+        Assert.All(f.Sections.Where(s => s is not (SettingsForm.More or SettingsForm.Players)), s => Assert.NotEmpty(f.AllFields(s)));
         Assert.Equal("name", f.Fields(f.Sections[0])[0].Id);
         Assert.NotEmpty(f.Summary);
         var named = GameDefinition.Of(k).Layout.Sections.SelectMany(s => s.Rows.Select(r => r.Id));

@@ -25,7 +25,6 @@
       "vanilla" : "In the usual order",
       "win_with_jokers_on_stake" : "Win with jokers on a stake"
     },
-    "letter" : "B",
     "optionLabels" : {
 
     },
@@ -200,7 +199,6 @@
       "so" : "Suit Only",
       "suit_only" : "Suit Only"
     },
-    "letter" : "H",
     "optionLabels" : {
 
     },
@@ -458,7 +456,6 @@
       "sphere_1" : "Right at the start",
       "vanilla" : "Usual"
     },
-    "letter" : "Z",
     "optionLabels" : {
       "goal" : {
         "vanilla" : "Finish level 26"
@@ -571,7 +568,6 @@
       "random" : "Surprise me",
       "starting_npcs" : "Starting villagers"
     },
-    "letter" : "S",
     "optionLabels" : {
 
     },
@@ -753,7 +749,6 @@
       "moon_lord" : "Moon Lord",
       "zenith" : "Craft the Zenith"
     },
-    "letter" : "T",
     "optionLabels" : {
 
     },

@@ -172,6 +172,7 @@ class Own:
         self.players = slots
         has = set(c["checked_locations"])
         self.places = has | set(c["missing_locations"])
+        (self.room.file.parent / "places.json").write_text(json.dumps(sorted(self.places)), encoding="utf-8")
         self.keeper.only(self.places)
         self.keeper.confirm(has)
         self.keeper.lost(self.keeper.sent - has)

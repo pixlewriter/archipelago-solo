@@ -15,7 +15,7 @@ public sealed class LiveServicesTests : IDisposable
     {
         stage.Config = stage.Config with { ServerCommand = stage.Server() };
         var s = stage.Services();
-        await s.StartServer(stage.Dir["AP_1.zip"]);
+        await s.StartServer(T.Solo(stage.Dir["AP_1.zip"]));
         Assert.True(await s.IsAlive(Part.Server));
         await s.StopPart(Part.Server);
         Assert.False(await s.IsAlive(Part.Server));
@@ -26,7 +26,7 @@ public sealed class LiveServicesTests : IDisposable
     {
         stage.Config = stage.Config with { ServerCommand = stage.Server(ignoresExit: true), ExitLimit = 1 };
         var s = stage.Services();
-        await s.StartServer(stage.Dir["AP_1.zip"]);
+        await s.StartServer(T.Solo(stage.Dir["AP_1.zip"]));
         await s.StopPart(Part.Server);
         Assert.EndsWith("/exit\nSAVED\n", stage.Events);
         Assert.False(await s.IsAlive(Part.Server));
@@ -36,29 +36,29 @@ public sealed class LiveServicesTests : IDisposable
     {
         stage.Config = stage.Config with { ServerCommand = stage.Server() };
         var first = stage.Services();
-        await first.StartServer(stage.Dir["AP_1.zip"]);
-        await Says("Something else is using the game's connection.", () => stage.Services().StartServer(stage.Dir["AP_2.zip"]));
+        await first.StartServer(T.Solo(stage.Dir["AP_1.zip"]));
+        await Says("Something else is using the game's connection.", () => stage.Services().StartServer(T.Solo(stage.Dir["AP_2.zip"])));
         await first.StopPart(Part.Server);
     }
 
     [Fact] public async Task ServerThatQuitsIsReported()
     {
         stage.Config = stage.Config with { ServerCommand = stage.Py("quits.py", "") };
-        await Says("The game server stopped while starting. Try again, or open its log.", () => stage.Services().StartServer("x"));
+        await Says("The game server stopped while starting. Try again, or open its log.", () => stage.Services().StartServer(T.Solo("x")));
     }
 
     [Fact] public async Task ProgramThatIsGoneIsReported()
     {
         var gone = stage.Dir["gone.exe"];
         stage.Config = stage.Config with { ServerCommand = [gone] };
-        await Says($"{gone} couldn't be opened. Is it still installed?", () => stage.Services().StartServer("x"));
+        await Says($"{gone} couldn't be opened. Is it still installed?", () => stage.Services().StartServer(T.Solo("x")));
     }
 
     [Fact] public async Task LeftoverServerIsFoundAndSaves()
     {
         stage.Config = stage.Config with { ServerCommand = stage.Server() };
         LiveServices before = stage.Services(), after = stage.Services();
-        await before.StartServer(stage.Dir["AP_1.zip"]);
+        await before.StartServer(T.Solo(stage.Dir["AP_1.zip"]));
         Assert.DoesNotContain(await before.Leftovers(), l => l.Part == Part.Server && Mine(l.Pid));
         // Only ever stop this test's own server, whatever else is running.
         var found = (await after.Leftovers()).Where(l => l.Part == Part.Server && Mine(l.Pid)).ToList();
@@ -89,6 +89,10 @@ public sealed class LiveServicesTests : IDisposable
     [InlineData(@"C:\v\python.exe Launcher.py", Part.Client)]
     [InlineData(@"C:\v\python.exe Launcher.py ""Minecraft Client""", null)]
     [InlineData(@"""C:\v\python.exe"" ""-c"" ""from multiprocessing.spawn import spawn_main; spawn_main(parent_pid=5, pipe_handle=7)"" ""--multiprocessing-fork""", Part.Client)]
+    [InlineData(@"""C:\v\python.exe"" -B ""C:\My Apps\helper\relay.py"" --port 38281 --run ""C:\a b\c""", Part.Server)]
+    [InlineData(@"C:\v\python.exe -B C:\h\relay.py --port 38999 --run C:\a", null)]
+    [InlineData(@"C:\v\python.exe C:\h\other_relay.py --port 38281 --run C:\a", null)]
+    [InlineData(@"notepad C:\h\relay.py --port 38281", null)]
     [InlineData(@"notepad MultiServer.py", null)]
     [InlineData(@"cmd /c python MultiServer.py", null)]
     public void LeftoverMatchingIsCareful(string command, Part? expected) => Assert.Equal(expected, LiveServices.PartOf("python.exe", command, 38281));
@@ -163,7 +167,7 @@ public sealed class LiveServicesTests : IDisposable
         stage.Dir.Put("logs/Launcher_old.txt", "[Client at now]: Goal information sent.\n");
         stage.Config = stage.Config with { ClientCommand = stage.Py("silent.py", Sleep), ClientLimit = 1.5 };
         var silent = stage.Services();
-        await Says("The HITMAN client didn't connect. Try again, or open its log.", silent.StartClient);
+        await Says("The HITMAN client didn't connect. Try again, or open its log.", () => silent.StartClient("Agent47"));
         Assert.False(await silent.IsAlive(Part.Client));
 
         stage.Config = stage.Config with { ClientLimit = 15, ClientCommand = stage.Py("good.py", """
@@ -171,7 +175,7 @@ public sealed class LiveServicesTests : IDisposable
             f = open("logs/Launcher_new.txt", "w"); time.sleep(0.3); f.write("Goal information sent.\n"); f.flush(); time.sleep(60)
             """) };
         var good = stage.Services();
-        await good.StartClient();
+        await good.StartClient("Agent47");
         Assert.True(await good.IsAlive(Part.Client));
         await good.StopPart(Part.Client);
         Assert.False(await good.IsAlive(Part.Client));
@@ -183,7 +187,7 @@ public sealed class LiveServicesTests : IDisposable
             import time
             open("logs/Launcher_new.txt", "w").write("Goal information sent.\n"); time.sleep(0.4)
             """) };
-        await Says("The HITMAN client closed. Try again, or open its log.", stage.Services().StartClient);
+        await Says("The HITMAN client closed. Try again, or open its log.", () => stage.Services().StartClient("Agent47"));
     }
 
     [Fact] public async Task PatcherStartsAndStops()
@@ -241,7 +245,7 @@ public sealed class LiveServicesTests : IDisposable
             ServerCommand = [T.Python, "MultiServer.py", "--host", "localhost", "--port", $"{stage.Port}"],
         };
         var s = stage.Services();
-        await s.StartServer(made.File);
+        await s.StartServer(T.Solo(made.File));
         await SendOneCheck(stage.Port, made.Player, "shapez");
         await s.StopPart(Part.Server);
         Assert.False(await s.IsAlive(Part.Server));
@@ -260,7 +264,7 @@ public sealed class LiveServicesTests : IDisposable
         };
         var s = stage.Services();
         s.SaveBeforeShutdown(TimeSpan.FromSeconds(4));  // nothing runs yet: no harm
-        await s.StartServer(made.File);
+        await s.StartServer(T.Solo(made.File));
         await SendOneCheck(stage.Port, made.Player, "shapez");
         s.SaveBeforeShutdown(TimeSpan.FromSeconds(10));
         Assert.False(await s.IsAlive(Part.Server));
@@ -389,7 +393,7 @@ public sealed class DirectGameTests : IDisposable
     [Fact] public async Task GameLeftFromACrashIsFound()
     {
         var (before, r) = (stage.Services(), await NewRun());
-        await before.StartServer(r.Game.GameFile);
+        await before.StartServer(r.Game);
         await before.OpenGame(r);
         var seq = new LaunchSequence(stage.Services(), store);
         await seq.Play(r.Game);

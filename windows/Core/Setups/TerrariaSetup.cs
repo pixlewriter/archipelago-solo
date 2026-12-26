@@ -13,6 +13,10 @@ public sealed class TerrariaSetup(string? game, string? workshop, string? cloud,
         ["mod_recipe_browser"] = ["RecipeBrowser"], ["mod_boss_checklist"] = ["BossChecklist"],
         ["mod_ore_excavator"] = ["OreExcavator"], ["mod_magic_storage"] = ["MagicStorage", "SerousCommonLib"],
     };
+    internal static Settings UsualExtras
+    {
+        get { var s = new Settings(); foreach (var k in Optional.Keys) s[k] = true; return s; }
+    }
     /// start-tModLoader.bat only passes everything on to this, but loses some letters and signs on the way.
     private const string Program = "LaunchUtils/busybox64.exe";
     private string DotNet => Path.Combine(game!, "dotnet", "dotnet.exe");

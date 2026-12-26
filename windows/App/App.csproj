@@ -15,7 +15,7 @@
     <ProjectReference Include="../Core/Core.csproj" />
     <InternalsVisibleTo Include="ArchipelagoSolo.App.Tests" />
     <EmbeddedResource Include="App.ico" LogicalName="App.ico" />
-    <Content Include="../../helper/**/*.py" Exclude="../../helper/**/*test*.py" LinkBase="helper" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="../../helper/**/*.py" Exclude="../../helper/**/*test*.py;../../helper/fake_website.py" LinkBase="helper" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <ProjectReference Include="../StardewSaveFolder/StardewSaveFolder.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
