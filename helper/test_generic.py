@@ -99,6 +99,32 @@ class Base:
         self.assertTrue(h.progress(ask)["complete"])
         self.assertEqual(sorted(os.listdir(ARCHIPELAGO / "output")), before)
 
+    def test_received_items_have_names_and_sources(self):
+        made = self.make(h.describe({"game": self.game})["defaults"])
+        ask = {"game": self.game, "game_file": made["file"]}
+        with zipfile.ZipFile(made["file"]) as z:
+            data = z.read(next(n for n in z.namelist() if n.endswith(".archipelago")))
+        from NetUtils import NetworkItem
+        from Utils import restricted_loads
+        from worlds.AutoWorld import AutoWorldRegister
+        made_data = restricted_loads(zlib.decompress(data[1:]))
+        place, (item, _, flags) = next(iter(made_data["locations"][1].items()))
+        world = AutoWorldRegister.world_types[h.GAMES[self.game].WORLD]
+        started = len(made_data["precollected_items"][1])
+        before = h.received(ask)
+        self.assertEqual(len(before["items"]), started)
+        self.assertTrue(all(i["source"] == "Starting item" for i in before["items"]))
+        import pickle
+        save = {"received_items": {(0, 1, True): [NetworkItem(item, place, 1, flags), NetworkItem(item, -1, 0, 0)],
+                                   (0, 1, False): []}}
+        Path(made["file"]).with_suffix(".apsave").write_bytes(zlib.compress(pickle.dumps(save)))
+        after = h.received(ask)
+        name = world.item_id_to_name[item]
+        self.assertEqual(after["items"][started:], [
+            {"item": name, "source": world.location_id_to_name[place], "kind": after["kinds"].get(name, "")},
+            {"item": name, "source": "Sent by the server", "kind": after["kinds"].get(name, "")}])
+        self.assertLessEqual(set(after["kinds"].values()), {"key", "useful", "trap"})
+
     def test_every_setting_reaches_the_game(self):
         s = with_something_else(h.describe({"game": self.game}), CHANGES[self.game])
         self.assertEqual(h.validate({"game": self.game, "settings": s}), {"problems": []})

@@ -39,6 +39,7 @@ actor FakeHelper: Helper {
         try Data("game \(generated)".utf8).write(to: file)
         return MadeGame(file: file, player: game == .hitman ? "Agent47" : "\(game.rawValue)-1")
     }
+    func received(in gameFile: URL, game: GameKind) async throws -> Received { Received(items: [], kinds: [:]) }
     func progress(of gameFile: URL, game: GameKind) async throws -> SoloCore.Progress {
         if damaged { throw DamagedGame() }
         if stopped { throw SoloError("The settings helper stopped. Try again.") }

@@ -17,6 +17,15 @@ import SwiftUI
             try Data().write(to: f)
             return MadeGame(file: f, player: game == .hitman ? "Agent47" : "S-Ab12Cd34")
         }
+        func received(in f: URL, game: GameKind) async throws -> Received {
+            guard game != .hitman else {
+                return Received(items: [LogItem(item: "Level - Mendoza", source: "Starting item", kind: "key"),
+                                        LogItem(item: "Melee - Claw Hammer", source: "Itempickup - Crowbar"),
+                                        LogItem(item: "Level - Paris", source: "Disguise - Chef (Mendoza)", kind: "key")], kinds: [:])
+            }
+            return Received(items: (1...14).map { LogItem(item: $0 % 5 == 0 ? "Progressive Pickaxe" : "Resource Pack: \($0 * 10) Wood", source: "Quest \($0): a check with rather a long name",
+                                                          kind: ["", "key", "useful", "trap"][$0 % 4]) }, kinds: [:])
+        }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
             if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
@@ -124,12 +133,14 @@ import SwiftUI
         await playing.value
         await model.sequence.poll()
         await model.sequence.poll()
+        await model.updateFeed()
         try await picture("playing", PlayingView(model: model), in: window, folder: folder)
         await services.closeGame()
         _ = await model.saveAndStop()
         if let g = model.games.first(where: { $0.kind == .stardew }) {
             await model.play(g)
             await model.sequence.poll()
+            await model.updateFeed()
             await model.updatePlayingProgress()
             try await picture("playing-stardew", PlayingView(model: model), in: window, folder: folder)
         }

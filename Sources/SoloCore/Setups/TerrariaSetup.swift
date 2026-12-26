@@ -3,6 +3,8 @@ import Foundation
 /// tModLoader can keep everything, including which mods are on, in a folder of its own.
 public struct TerrariaSetup: GameSetup {
     let game, workshop: URL
+    /// Steam's folder for each user, where cloud saves are kept.
+    let cloud: URL
 
     private static let needed = "SeldomArchipelago"
     private static let optional = [
@@ -45,11 +47,21 @@ public struct TerrariaSetup: GameSetup {
     }
 
     public func open(_ r: Run) -> OpenCommand {
-        OpenCommand(program: program.path, arguments: ["-tmlsavedirectory", r.saves.path], folder: game)
+        let last = TerrariaSave.last(in: r.saves)?.openArgument(cloud: cloud)
+        return OpenCommand(program: program.path,
+                           arguments: ["-tmlsavedirectory", r.saves.path] + (last.map { ["-skipselect", $0] } ?? []), folder: game)
     }
 
     public func matches(path: String, command: String) -> Bool {
         command.contains("tModLoader.dll") && !command.contains(" -server")
+    }
+
+    static func saveName(_ saves: URL) -> String? { TerrariaSave.last(in: saves).map { "\($0.character) in \($0.world)" } }
+
+    static func steps(_ r: Run) -> [Step] {
+        if r.isFirstTime { return [Step("Make a new character and world, then open them.")] }
+        guard let s = TerrariaSave.last(in: r.saves) else { return [Step("Open this run's world.")] }
+        return [Step("Your character \(s.character) and world \(s.world) should open by themselves. If they don't, choose them.")]
     }
 
     static func isFirstTime(_ saves: URL) -> Bool {

@@ -6,6 +6,7 @@ extension Color {
     static let page = Color(red: 0.08, green: 0.08, blue: 0.09)
     static let panel = Color(red: 0.13, green: 0.13, blue: 0.145)
     static let line = Color.white.opacity(0.1)
+    static let good = Color(red: 0.35, green: 0.82, blue: 0.5)
     static let soft = Color(red: 0.70, green: 0.70, blue: 0.73)
 }
 

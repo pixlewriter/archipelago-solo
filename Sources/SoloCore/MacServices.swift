@@ -57,7 +57,8 @@ public struct MacConfig: Sendable {
                 .shapez: ShapezSetup(app: steam.appending(path: "shapez.io/shapez.app"),
                                      normal: home.appending(path: "Library/Preferences/shapez.io")),
                 .terraria: TerrariaSetup(game: steam.appending(path: "tModLoader"),
-                                         workshop: steam.deletingLastPathComponent().appending(path: "workshop/content/1281930")),
+                                         workshop: steam.deletingLastPathComponent().appending(path: "workshop/content/1281930"),
+                                         cloud: steam.deletingLastPathComponent().deletingLastPathComponent().appending(path: "userdata")),
                 .stardew: StardewSetup(game: steam.appending(path: "Stardew Valley/Contents/MacOS"),
                                        mods: folder.appending(path: "Mods/Stardew Valley"))])
     }

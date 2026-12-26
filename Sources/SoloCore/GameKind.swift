@@ -32,6 +32,8 @@ public struct GameDefinition: Sendable {
     public var layout = GameLayout(sections: [])
     public var steps: @Sendable (Run) -> [Step] = { _ in [] }
     var isFirstTime: @Sendable (URL) -> Bool = { !FileManager.default.fileExists(atPath: $0.path) }
+    /// What this run's save is called inside the game, when it can be told.
+    public var saveName: @Sendable (URL) -> String? = { _ in nil }
     /// What to do in the game once a stopped server is back.
     public var afterServerStops = ""
 
@@ -54,9 +56,8 @@ public struct GameDefinition: Sendable {
                                : [Step("Load this run's farm.")]
                        }, isFirstTime: StardewSetup.isFirstTime),
         GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game],
-                       layout: TerrariaLayout.layout, steps: { r in
-                           [Step(r.isFirstTime ? "Make a new character and world, then open them." : "Open this run's world.")]
-                       }, isFirstTime: TerrariaSetup.isFirstTime, afterServerStops: "Then reload your world."),
+                       layout: TerrariaLayout.layout, steps: TerrariaSetup.steps,
+                       isFirstTime: TerrariaSetup.isFirstTime, saveName: TerrariaSetup.saveName, afterServerStops: "Then reload your world."),
         GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game],
                        layout: ShapezLayout.layout, steps: { r in
                            [Step(r.isFirstTime ? "Press Connect, then start a new game." : "Open your save. Don't press Connect first.")]

@@ -5,6 +5,7 @@ public protocol Helper: Sendable {
     func validate(_ s: Settings, game: GameKind) async throws -> [Problem]
     func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame
     func progress(of gameFile: URL, game: GameKind) async throws -> Progress
+    func received(in gameFile: URL, game: GameKind) async throws -> Received
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -53,6 +54,10 @@ public actor HelperClient: Helper {
 
     public func progress(of gameFile: URL, game: GameKind) async throws -> Progress {
         try await ask("progress", Args(game: game.rawValue, game_file: gameFile.path))
+    }
+
+    public func received(in gameFile: URL, game: GameKind) async throws -> Received {
+        try await ask("received", Args(game: game.rawValue, game_file: gameFile.path))
     }
 
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }

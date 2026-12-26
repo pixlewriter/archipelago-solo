@@ -100,7 +100,7 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
 }
 
 @MainActor final class TerrariaSetupTests: SetupStage {
-    private var setup: TerrariaSetup { TerrariaSetup(game: dir.appending(path: "tModLoader"), workshop: dir.appending(path: "workshop")) }
+    private var setup: TerrariaSetup { TerrariaSetup(game: dir.appending(path: "tModLoader"), workshop: dir.appending(path: "workshop"), cloud: dir.appending(path: "cloud")) }
     private let all = ["SeldomArchipelago", "RecipeBrowser", "BossChecklist", "OreExcavator", "MagicStorage", "SerousCommonLib"]
     private func install(_ mods: [String]) throws {
         try put("tModLoader/start-tModLoader.sh")
@@ -159,6 +159,56 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
         try put("Games/\(r.game.folder.lastPathComponent)/Saves/Worlds/My world.wld")
         #expect(!d.isFirstTime(r.saves))
         #expect(d.steps(Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)) == [Step("Open this run's world.")])
+    }
+
+    /// The start of a real Terraria file, with only the name in it.
+    private func character(_ name: String) throws -> Data {
+        var d = Data([0x17, 1, 0, 0]) + Data("relogic".utf8) + Data([3]) + Data(count: 12)
+        d += Data([UInt8(name.utf8.count)]) + Data(name.utf8)
+        d += Data(count: 64 - d.count % 16)
+        return try #require(TerrariaSave.crypt(d, encrypt: true))
+    }
+    private func world(_ name: String) -> Data {
+        var d = Data([0x17, 1, 0, 0]) + Data("relogic".utf8) + Data([2]) + Data(count: 12)
+        d += Data([1, 0, 34, 0, 0, 0, 0, 0, 0, 0] as [UInt8])  // one section, starting at byte 34
+        return d + Data([UInt8(name.utf8.count)]) + Data(name.utf8) + Data(count: 8)
+    }
+    private func save(_ d: Data, _ f: URL, age: Double = 0) throws {
+        try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try d.write(to: f)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: f.path)
+    }
+
+    @Test func theLastPlayedSaveOpensByItself() async throws {
+        let r = try await run(.terraria), cloud = dir.appending(path: "userdata")
+        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: cloud)
+        #expect(setup.open(r).arguments == ["-tmlsavedirectory", r.saves.path])
+        try save(character("Old one"), r.saves.appending(path: "Players/a.plr"), age: 100)
+        try save(character("Zoë B"), r.saves.appending(path: "Players/b.plr"))
+        #expect(setup.open(r).arguments.count == 2)
+        try save(world("The Deep: Two"), r.saves.appending(path: "Worlds/w.wld"))
+        #expect(setup.open(r).arguments == ["-tmlsavedirectory", r.saves.path, "-skipselect", "Zoë B:The Deep: Two"])
+        #expect(TerrariaSave.last(in: r.saves) == TerrariaSave(character: "Zoë B", world: "The Deep: Two"))
+        let again = Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)
+        #expect(GameDefinition.of(.terraria).steps(again).first?.text.contains("Zoë B") == true)
+        #expect(GameDefinition.of(.terraria).saveName(r.saves) == "Zoë B in The Deep: Two")
+        #expect(GameDefinition.of(.balatro).saveName(r.saves) == nil)
+        // A cloud save with the same name could be opened by mistake.
+        try save(world("The Deep: Two"), cloud.appending(path: "1/105600/remote/tModLoader/worlds/x.wld"))
+        #expect(setup.open(r).arguments.count == 2)
+    }
+
+    @Test func namesTheGameWouldMisreadAreLeftToThePerson() async throws {
+        let r = try await run(.terraria)
+        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: dir)
+        try save(world("W"), r.saves.appending(path: "Worlds/w.wld"))
+        for name in ["a:b", "-x", "+x"] {
+            try save(character(name), r.saves.appending(path: "Players/a.plr"))
+            #expect(setup.open(r).arguments.count == 2)
+        }
+        try save(Data("broken".utf8), r.saves.appending(path: "Players/a.plr"))
+        #expect(TerrariaSave.last(in: r.saves) == nil)
+        #expect(setup.open(r).arguments.count == 2)
     }
 
     @Test func dedicatedServersAreNotTheGame() {

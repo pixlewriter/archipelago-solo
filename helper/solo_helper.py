@@ -3,7 +3,7 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed Archipelago games decide which options and values exist.
 """
-import json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
+import contextlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 from pathlib import Path
 
 from games import GAMES
@@ -64,7 +64,8 @@ class DamagedGame(ValueError):
     """The game's own files can't be read, as opposed to any other problem."""
 
 
-def progress(args):
+def open_run(args):
+    """The run as it was created, and its save, or None before the first one."""
     game = game_module(args)
     load()
     from Utils import restricted_loads
@@ -72,20 +73,50 @@ def progress(args):
     if game.WORLD not in AutoWorldRegister.world_types:  # not the run's fault
         raise ValueError(f"Archipelago's part for {game.WORLD} isn't installed.")
     file = Path(args["game_file"])
-    try:
+    with damage():
         with zipfile.ZipFile(file) as z:
             data = z.read(next(n for n in z.namelist() if n.endswith(".archipelago")))
         made = restricted_loads(zlib.decompress(data[1:]))
         save_file = file.with_suffix(".apsave")
         save = restricted_loads(zlib.decompress(save_file.read_bytes())) if save_file.exists() else None
-        checks = len(save["location_checks"].get((0, 1), ())) if save else 0
-        total = len(made["locations"][1])
-        return game.progress(made["slot_data"][1], save, checks, total) | {"checks": checks, "total": total}
+    return game, AutoWorldRegister.world_types[game.WORLD], made, save
+
+
+@contextlib.contextmanager
+def damage():
+    try:
+        yield
     except Exception as e:
         raise DamagedGame(f"This game's files couldn't be read ({type(e).__name__}).") from e
 
 
-COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress}
+def progress(args):
+    game, _, made, save = open_run(args)
+    with damage():
+        checks = len(save["location_checks"].get((0, 1), ())) if save else 0
+        total = len(made["locations"][1])
+        return game.progress(made["slot_data"][1], save, checks, total) | {"checks": checks, "total": total}
+
+
+def received(args):
+    """Every item the player has been given, oldest first, and the kind of each item in the run."""
+    _, world, made, save = open_run(args)
+    kinds = {}
+    for item, player, flags in made["locations"][1].values():
+        kind = "trap" if flags & 4 else "key" if flags & 1 else "useful" if flags & 2 else ""
+        if player == 1 and kind:
+            kinds[world.item_id_to_name.get(item, f"Item {item}")] = kind
+
+    def entry(item, source):
+        name = world.item_id_to_name.get(item, f"Item {item}")
+        return {"item": name, "source": source, "kind": kinds.get(name, "")}
+    with damage():
+        got = save["received_items"].get((0, 1, True), []) if save else []
+        return {"kinds": kinds, "items": [entry(i, "Starting item") for i in made["precollected_items"].get(1, [])] + [
+            entry(i.item, world.location_id_to_name.get(i.location, "Sent by the server")) for i in got]}
+
+
+COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received}
 
 
 def main():

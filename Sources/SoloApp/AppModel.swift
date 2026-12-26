@@ -18,6 +18,8 @@ import SoloCore
     var message: String?
 
     let sequence: LaunchSequence
+    let feed = RunFeed()
+    private var feedGame: UUID?
     let store: GameStore
     private let helper: Helper
     private let services: Services
@@ -52,6 +54,7 @@ import SoloCore
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             await sequence.poll()
+            await updateFeed()
         }
     }
 
@@ -104,7 +107,23 @@ import SoloCore
         await sequence.play(g)
     }
 
+    /// Follows whichever run is being played.
+    func updateFeed() async {
+        guard let g = sequence.game, isPlaying else { feedGame = nil; feed.clear(); return }
+        if feedGame != g.id {
+            feedGame = g.id
+            feed.clear()
+            await loadReceived(g)
+        }
+        feed.read(sequence.log(for: .server), player: g.player, serverIsRunning: sequence.parts[.server] == .running)
+    }
+
+    private func loadReceived(_ g: Game) async {
+        if let r = try? await helper.received(in: g.gameFile, game: g.kind), feedGame == g.id { feed.setSaved(r) }
+    }
+
     func updatePlayingProgress() async {
+        if let g = sequence.game, feedGame == g.id { await loadReceived(g) }
         if let g = sequence.game, let p = try? await helper.progress(of: g.gameFile, game: g.kind) { progress[g.id] = p }
     }
 

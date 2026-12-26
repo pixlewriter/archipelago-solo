@@ -60,6 +60,9 @@ struct StartView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
                 Text(details(g, p)).font(.callout).foregroundStyle(Color.soft)
+                if let save = GameDefinition.of(g.kind).saveName(g.folder.appending(path: "Saves")) {
+                    Text(save).font(.callout).foregroundStyle(Color.soft).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if let p {
