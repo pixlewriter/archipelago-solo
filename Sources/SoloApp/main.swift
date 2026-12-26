@@ -12,7 +12,7 @@ import SwiftUI
         NSApp.mainMenu = menu()
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "HITMAN solo archipelago"
+        window.title = "Archipelago"
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentMinSize = NSSize(width: 820, height: 600)
         window.contentView = NSHostingView(rootView: RootView(model: model))
@@ -44,7 +44,7 @@ import SwiftUI
             return .terminateCancel
         }
         ask.messageText = "Save and stop your game?"
-        ask.informativeText = "HITMAN needs this app to be open while you play."
+        ask.informativeText = "Your game needs this app to be open while you play."
         ask.addButton(withTitle: "Save and Stop")
         ask.addButton(withTitle: "Keep Playing")
         guard ask.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
@@ -60,8 +60,8 @@ import SwiftUI
             return item
         }
         let main = NSMenu()
-        main.addItem(submenu("HITMAN solo archipelago", [
-            ("Hide", #selector(NSApplication.hide(_:)), "h"), ("Quit HITMAN solo archipelago", #selector(NSApplication.terminate(_:)), "q")]))
+        main.addItem(submenu("Archipelago", [
+            ("Hide", #selector(NSApplication.hide(_:)), "h"), ("Quit Archipelago", #selector(NSApplication.terminate(_:)), "q")]))
         main.addItem(submenu("Edit", [
             ("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
             ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")]))

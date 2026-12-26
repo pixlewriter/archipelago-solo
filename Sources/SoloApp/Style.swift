@@ -1,3 +1,4 @@
+import SoloCore
 import SwiftUI
 
 extension Color {
@@ -6,6 +7,24 @@ extension Color {
     static let panel = Color(red: 0.13, green: 0.13, blue: 0.145)
     static let line = Color.white.opacity(0.1)
     static let soft = Color(red: 0.70, green: 0.70, blue: 0.73)
+}
+
+/// A coloured letter in place of the game's own artwork.
+struct GameLetter: View {
+    let kind: GameKind
+    private var color: Color {
+        switch kind {
+        case .hitman: Color(red: 0.66, green: 0.11, blue: 0.16)
+        case .balatro: Color(red: 0.72, green: 0.34, blue: 0.11)
+        case .stardew: Color(red: 0.25, green: 0.49, blue: 0.23)
+        case .terraria: Color(red: 0.18, green: 0.44, blue: 0.66)
+        case .shapez: Color(red: 0.42, green: 0.33, blue: 0.66)
+        }
+    }
+    var body: some View {
+        Text(GameDefinition.of(kind).letter).font(.title3.bold()).foregroundStyle(.white)
+            .frame(width: 42, height: 42).background(color, in: .rect(cornerRadius: 9)).accessibilityHidden(true)
+    }
 }
 
 struct SoloButton: ButtonStyle {

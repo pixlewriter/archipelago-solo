@@ -376,7 +376,7 @@ public actor MacServices: Services {
             "repeat with a in argv",
             "set c to c & quoted form of (a as text) & \" \"",
             "end repeat",
-            "do shell script c & \">/dev/null 2>&1 </dev/null &\" with prompt \"HITMAN solo archipelago needs your password to connect HITMAN to Peacock.\" with administrator privileges",
+            "do shell script c & \">/dev/null 2>&1 </dev/null &\" with prompt \"Archipelago needs your password to connect HITMAN to Peacock.\" with administrator privileges",
             "end run",
         ]
         return lines.flatMap { ["-e", $0] } + command

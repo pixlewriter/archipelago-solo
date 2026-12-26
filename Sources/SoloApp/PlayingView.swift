@@ -15,6 +15,19 @@ struct PlayingView: View {
                 row(p)
                 Divider().overlay(Color.line)
             }
+            if !sequence.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("In the game").font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(sequence.steps, id: \.text) { step in
+                        HStack(spacing: 12) {
+                            Text(step.text)
+                            Spacer(minLength: 0)
+                            if let text = step.copy { CopyButton(text: text) }
+                        }
+                    }
+                }
+                .padding(14).background(Color.panel, in: .rect(cornerRadius: 9)).padding(.top, 14)
+            }
             if let g = sequence.game, let p = model.progress[g.id] {
                 HStack {
                     Text("Progress")
@@ -25,7 +38,9 @@ struct PlayingView: View {
             }
             Spacer()
             HStack {
-                Text("Progress saves automatically. To get hints, type in the HITMAN client window.").foregroundStyle(Color.soft)
+                Text(sequence.definition.parts.contains(.client)
+                     ? "Progress saves automatically. To get hints, type in the HITMAN client window."
+                     : "Progress saves automatically.").foregroundStyle(Color.soft)
                 Spacer()
                 Button(sequence.phase == .stopping ? "Saving…" : "Save and stop") { Task { _ = await model.saveAndStop() } }
                     .buttonStyle(SoloButton()).disabled(sequence.phase != .playing)
@@ -47,10 +62,11 @@ struct PlayingView: View {
         case .starting: return "Getting everything ready…"
         default: break
         }
+        let title = sequence.definition.title
         if sequence.parts[.patcher] == .stopped { return "The patcher needs your Mac password before HITMAN can open." }
         if sequence.parts.values.contains(where: { if case .problem = $0 { true } else { false } }) { return "Something needs your attention." }
-        if sequence.parts[.game] == .stopped { return "HITMAN is closed. Reopen it, or save and stop." }
-        return "In HITMAN, go to Campaigns, then Archipelago."
+        if sequence.parts[.game] == .stopped { return "\(title) is closed. Reopen it, or save and stop." }
+        return sequence.steps.isEmpty ? "\(title) is running." : "Follow the steps below in \(title)."
     }
 
     private func row(_ p: Part) -> some View {
@@ -65,7 +81,7 @@ struct PlayingView: View {
             Spacer()
             if p != .game { Button("Show log") { model.showLog(p) }.buttonStyle(.link).accessibilityLabel("Show log for \(name(p))") }
             if sequence.phase == .playing, canRetry(p, state) {
-                Button(p == .game && state == .stopped ? "Reopen HITMAN" : "Try again") { Task { await sequence.retry(p) } }
+                Button(p == .game && state == .stopped ? "Reopen \(sequence.definition.title)" : "Try again") { Task { await sequence.retry(p) } }
                     .buttonStyle(SoloButton(main: true))
             }
             status(state).frame(width: 90, alignment: .trailing)
@@ -84,7 +100,7 @@ struct PlayingView: View {
     private func name(_ p: Part) -> String {
         switch p {
         case .peacock: "Peacock"
-        case .server: "Your game and item popups"
+        case .server: sequence.definition.hasPopups ? "Your game and item popups" : "Game server"
         case .client: "HITMAN client"
         case .patcher: "Patcher"
         case .game: sequence.definition.title
@@ -98,5 +114,18 @@ struct PlayingView: View {
         case .stopped: Text(sequence.phase == .starting ? "Waiting" : "Stopped").foregroundStyle(Color.soft)
         case .problem: Text("Problem").foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58))
         }
+    }
+}
+
+struct CopyButton: View {
+    let text: String
+    @State private var copied = false
+    var body: some View {
+        Button(copied ? "Copied" : "Copy \(text)") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            copied = true
+            Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+        }.buttonStyle(SoloButton())
     }
 }

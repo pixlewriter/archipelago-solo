@@ -39,11 +39,12 @@ public struct GameDefinition: Sendable {
     public static func of(_ k: GameKind) -> GameDefinition { all[k]! }
 
     private static let all: [GameKind: GameDefinition] = Dictionary(uniqueKeysWithValues: [
-        GameDefinition(kind: .hitman, title: "HITMAN", letter: "H", tagline: "Missions, disguises and gear",
-                       parts: [.peacock, .server, .client, .patcher, .game], hasPopups: true, layout: HitmanLayout.layout),
-        GameDefinition(kind: .balatro, title: "Balatro", letter: "B", tagline: "Jokers, decks and stakes", parts: [.server, .game]),
-        GameDefinition(kind: .stardew, title: "Stardew Valley", letter: "S", tagline: "Tools, seasons and bundles", parts: [.server, .game]),
-        GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses, events and achievements", parts: [.server, .game]),
+        GameDefinition(kind: .hitman, title: "HITMAN", letter: "H", tagline: "Missions, targets and gear",
+                       parts: [.peacock, .server, .client, .patcher, .game], hasPopups: true, layout: HitmanLayout.layout,
+                       steps: { _ in [Step("Go to Campaigns, then Archipelago.")] }),
+        GameDefinition(kind: .balatro, title: "Balatro", letter: "B", tagline: "Jokers, vouchers and packs", parts: [.server, .game]),
+        GameDefinition(kind: .stardew, title: "Stardew Valley", letter: "S", tagline: "Tools, seasons and buildings", parts: [.server, .game]),
+        GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game]),
         GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game]),
     ].map { ($0.kind, $0) })
 }

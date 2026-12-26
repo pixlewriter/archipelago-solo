@@ -96,6 +96,8 @@ public struct Game: Identifiable, Equatable, Sendable {
     /// False when the game's files are damaged. It is still listed, never removed.
     public var isReadable: Bool
 
+    var lastUsed: Date { lastPlayed ?? created }
+
     public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool) {
         self.id = id; self.kind = kind; self.player = player; self.name = name; self.created = created; self.lastPlayed = lastPlayed
         self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable

@@ -39,6 +39,7 @@ struct NewGameView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 3) {
+            Text(GameDefinition.of(form.game).title).font(.headline).padding(.horizontal, 12).padding(.vertical, 8)
             ForEach(form.sections) { s in
                 Button { section = s } label: {
                     HStack {
@@ -70,7 +71,7 @@ struct NewGameView: View {
 
     private var footer: some View {
         HStack(spacing: 16) {
-            Button("Back") { model.screen = .start }.buttonStyle(SoloButton()).keyboardShortcut(.cancelAction)
+            Button("Back") { Task { await model.openPicker() } }.buttonStyle(SoloButton()).keyboardShortcut(.cancelAction)
             Text(form.creationError ?? form.problems.first?.message ?? form.summary)
                 .foregroundStyle(form.creationError == nil && form.problems.isEmpty ? Color.soft : Color(red: 1, green: 0.6, blue: 0.58))
                 .frame(maxWidth: .infinity).multilineTextAlignment(.center).lineLimit(3)

@@ -4,13 +4,15 @@ import SoloCore
 
 /// Joins the parts together and decides which screen shows.
 @MainActor @Observable final class AppModel {
-    enum Screen { case start, newGame }
+    enum Screen { case start, picker, newGame }
 
     var screen = Screen.start
     private(set) var games: [Game] = []
     private(set) var progress: [UUID: SoloCore.Progress] = [:]
     private(set) var form: SettingsForm?
     private(set) var isReady = false
+    /// Games that can't be played yet, and what is missing.
+    private(set) var unavailable: [GameKind: String] = [:]
     /// The old launcher's server is still running, so its game can't be copied yet.
     private(set) var importIsWaiting = false
     var message: String?
@@ -19,9 +21,10 @@ import SoloCore
     let store: GameStore
     private let helper: Helper
     private let services: Services
-    private let oldRun: URL
+    /// The old launcher's run, copied once. Nil for test copies of the app.
+    private let oldRun: URL?
 
-    init(helper: Helper, services: Services, store: GameStore, oldRun: URL) {
+    init(helper: Helper, services: Services, store: GameStore, oldRun: URL?) {
         self.helper = helper; self.services = services; self.store = store; self.oldRun = oldRun
         sequence = LaunchSequence(services: services, store: store)
     }
@@ -29,16 +32,16 @@ import SoloCore
     static func live() -> AppModel {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let folder = home.appending(path: "HITMAN-Archipelago")
-        let support = home.appending(path: "Library/Application Support/HITMAN solo archipelago")
+        let storage = AppStorage.of(app: Bundle.main.bundleURL, home: home)
         let resources = Bundle.main.resourceURL ?? Bundle.main.bundleURL
-        let config = MacConfig.live(resources: resources, logs: support.appending(path: "Logs"))
+        let config = MacConfig.live(resources: resources, logs: storage.support.appending(path: "Logs"))
         let services = MacServices(config: config)  // also makes the log folder
         let helper = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
                                   script: resources.appending(path: "solo_helper.py"),
                                   log: config.logs.appending(path: "helper.log"))
         return AppModel(helper: helper, services: services,
-                        store: GameStore(root: folder.appending(path: "Games"), support: support, helper: helper),
-                        oldRun: folder.appending(path: "Solo Run/Game"))
+                        store: GameStore(root: storage.runs, support: storage.support, helper: helper),
+                        oldRun: storage.isReal ? folder.appending(path: "Solo Run/Game") : nil)
     }
 
     var isPlaying: Bool { [.starting, .playing, .stopping].contains(sequence.phase) }
@@ -46,7 +49,7 @@ import SoloCore
     func begin() async {
         await refresh()
         isReady = true
-        if games.isEmpty && !importIsWaiting { await openNewGame() }
+        if games.isEmpty && !importIsWaiting { await openPicker() }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             await sequence.poll()
@@ -61,6 +64,7 @@ import SoloCore
     }
 
     private func importOldRun() async {
+        guard let oldRun else { return }
         let serverRunning = await services.leftovers().contains { $0.part == .server }
         do {
             _ = try store.importExisting(from: oldRun, serverRunning: serverRunning)
@@ -68,7 +72,12 @@ import SoloCore
         } catch { message = "Your current run couldn't be copied. \(error.localizedDescription)" }
     }
 
-    func openNewGame(_ kind: GameKind = .hitman) async {
+    func openPicker() async {
+        for k in GameKind.allCases { unavailable[k] = await services.missing(k) }
+        screen = .picker
+    }
+
+    func openNewGame(_ kind: GameKind) async {
         do {
             let description = try await helper.describe(kind)
             let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper)

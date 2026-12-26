@@ -25,9 +25,19 @@ import Foundation
     /// Most recently played first. Damaged games come last.
     public func games() -> [Game] {
         let folders = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return folders.compactMap(read).sorted {
-            $0.isReadable != $1.isReadable ? $0.isReadable
-                : ($0.lastPlayed ?? $0.created) > ($1.lastPlayed ?? $1.created)
+        return Self.newestFirst(folders.compactMap(read))
+    }
+
+    private static func newestFirst(_ games: [Game]) -> [Game] {
+        games.sorted { $0.isReadable != $1.isReadable ? $0.isReadable : $0.lastUsed > $1.lastUsed }
+    }
+
+    /// One group per game with runs. The game played most recently comes first.
+    public static func grouped(_ games: [Game]) -> [(kind: GameKind, games: [Game])] {
+        let groups = Dictionary(grouping: newestFirst(games), by: \.kind).map { (kind: $0.key, games: $0.value) }
+        return groups.sorted {
+            let a = $0.games[0], b = $1.games[0]  // the newest readable run, if there is one
+            return a.isReadable != b.isReadable ? a.isReadable : a.lastUsed > b.lastUsed
         }
     }
 

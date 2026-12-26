@@ -15,10 +15,11 @@ import SwiftUI
         func generate(_ s: SoloCore.Settings, game: GameKind, into: URL) async throws -> MadeGame {
             let f = into.appending(path: "AP_1.zip")
             try Data().write(to: f)
-            return MadeGame(file: f, player: "Agent47")
+            return MadeGame(file: f, player: game == .hitman ? "Agent47" : "S-Ab12Cd34")
         }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
+            if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
             if info.contains("Paris") { return .init(goalMode: "contract_collection", done: 2, needed: 5, complete: false, detail: "casual", checks: 9) }
             if info.contains("Silent") { return .init(goalMode: "level_completion", done: 1, needed: 1, complete: true, detail: "master", checks: 80) }
             return .init(goalMode: "number_of_completions", done: 4, needed: 10, complete: false, detail: "professional", checks: 41)
@@ -28,7 +29,8 @@ import SwiftUI
     private actor SampleServices: Services {
         var alive: Set<Part> = []
         private func pause() async { try? await Task.sleep(for: .milliseconds(400)) }
-        func missing(_ k: GameKind) async -> String? { nil }
+        func closeGame() { alive.remove(.game) }
+        func missing(_ k: GameKind) async -> String? { k == .shapez ? "shapez's Archipelago mod isn't installed." : nil }
         func gameIsRunning(_ k: GameKind) async -> Bool { alive.contains(.game) }
         func afterClose(_ r: Run) async throws {}
         func leftovers() async -> [Leftover] { [] }
@@ -47,6 +49,8 @@ import SwiftUI
         nonisolated func log(for p: Part) -> URL { URL(filePath: "/nowhere") }
     }
 
+    private static let services = SampleServices()
+
     static func model() -> AppModel {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let base = FileManager.default.temporaryDirectory.appending(path: "solo demo \(UUID().uuidString)")
@@ -56,7 +60,7 @@ import SwiftUI
         let store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "Support"), helper: helper) {
             try FileManager.default.removeItem(at: $0)  // demo games never reach the real Trash
         }
-        return AppModel(helper: helper, services: SampleServices(), store: store, oldRun: base.appending(path: "none"))
+        return AppModel(helper: helper, services: services, store: store, oldRun: nil)
     }
 
     static func takePicturesIfAsked(model: AppModel, window: NSWindow) {
@@ -77,15 +81,24 @@ import SwiftUI
     }
 
     private static func takePictures(model: AppModel, window: NSWindow) async throws {
+        while !model.isReady { try await Task.sleep(for: .milliseconds(50)) }
+        await model.openNewGame(.hitman)
         while model.form == nil { try await Task.sleep(for: .milliseconds(50)) }
-        for name in ["Silent Assassin only", "Quick Paris run with a very long name that keeps going well past the edge of the window", "Freelancer-style"] {
-            let g = try await model.store.create(name: name, kind: .hitman, settings: [:])
+        let samples: [(GameKind, String)] = [
+            (.terraria, "First world"), (.shapez, "Factory"), (.stardew, "Community Center run"), (.balatro, "Quick one"),
+            (.hitman, "Silent Assassin only"), (.hitman, "Quick Paris run with a very long name that keeps going well past the edge of the window"),
+            (.balatro, "Jokers first"), (.hitman, "Freelancer-style"),
+        ]
+        for (kind, name) in samples {
+            let g = try await model.store.create(name: name, kind: kind, settings: [:])
             try model.store.markPlayed(g)
         }
         model.screen = .start
         await model.refresh()
         guard let folder = ProcessInfo.processInfo.environment["SOLO_PICTURES"], let form = model.form else { return }
         try await picture("start", StartView(model: model), in: window, folder: folder)
+        await model.openPicker()
+        try await picture("picker", PickerView(model: model), in: window, folder: folder)
         for s in form.sections {
             try await picture("new-\(s.rawValue)", NewGameView(model: model, form: form, section: s), in: window, folder: folder)
         }
@@ -105,6 +118,14 @@ import SwiftUI
         await model.sequence.poll()
         await model.sequence.poll()
         try await picture("playing", PlayingView(model: model), in: window, folder: folder)
+        await services.closeGame()
+        _ = await model.saveAndStop()
+        if let g = model.games.first(where: { $0.kind == .stardew }) {
+            await model.play(g)
+            await model.sequence.poll()
+            await model.updatePlayingProgress()
+            try await picture("playing-stardew", PlayingView(model: model), in: window, folder: folder)
+        }
         exit(0)
     }
 }

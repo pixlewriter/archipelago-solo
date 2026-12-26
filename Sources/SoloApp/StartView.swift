@@ -12,7 +12,7 @@ struct StartView: View {
             HStack {
                 Text("Continue game").font(.title.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("New game") { Task { await model.openNewGame() } }.buttonStyle(SoloButton()).keyboardShortcut("n")
+                Button("New game") { Task { await model.openPicker() } }.buttonStyle(SoloButton()).keyboardShortcut("n")
             }
             if model.importIsWaiting {
                 HStack {
@@ -27,7 +27,13 @@ struct StartView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 9) { ForEach(model.games) { row($0) } }
+                    LazyVStack(alignment: .leading, spacing: 9) {
+                        ForEach(GameStore.grouped(model.games), id: \.kind) { group in
+                            Text(GameDefinition.of(group.kind).title).font(.headline).foregroundStyle(Color.soft)
+                                .padding(.top, 8).accessibilityAddTraits(.isHeader)
+                            ForEach(group.games) { row($0) }
+                        }
+                    }
                 }
             }
         }
@@ -41,12 +47,16 @@ struct StartView: View {
                presenting: deleting) { g in
             Button("Move to Trash", role: .destructive) { model.delete(g) }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text("You can get it back from there.") }
+        } message: { g in
+            Text(g.kind == .hitman ? "You can get it back from there."
+                 : "This also moves its farm, world or save. You can get it back from there.")
+        }
     }
 
     private func row(_ g: Game) -> some View {
         let p = model.progress[g.id]
         return HStack(spacing: 18) {
+            GameLetter(kind: g.kind)
             VStack(alignment: .leading, spacing: 3) {
                 Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
                 Text(details(g, p)).font(.callout).foregroundStyle(Color.soft)
@@ -82,7 +92,8 @@ struct StartView: View {
         guard g.isReadable else { return "This game's files can't be read. They haven't been changed." }
         let played = g.lastPlayed.map { "last played \(day($0))" } ?? "not played yet"
         guard let p else { return played.prefix(1).uppercased() + played.dropFirst() }
-        return "\(GameDefinition.of(g.kind).layout.label(p.detail)) · \(played)"
+        let detail = GameDefinition.of(g.kind).layout.label(p.detail)
+        return detail.isEmpty ? played.prefix(1).uppercased() + played.dropFirst() : "\(detail) · \(played)"
     }
 
     private func day(_ d: Date) -> String {
