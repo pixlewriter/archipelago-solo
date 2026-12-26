@@ -142,8 +142,9 @@ public sealed class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        // Windows is shutting down: the server keeps the game safe, and this must not hold it up.
-        if (canClose || !model.IsPlaying || e.CloseReason == WindowCloseReason.OSShutdown) return;
+        if (canClose || !model.IsPlaying) return;
+        // Windows allows about five seconds, then ends the server too, which would lose its last minute.
+        if (e.CloseReason == WindowCloseReason.OSShutdown) { model.Services.SaveBeforeShutdown(TimeSpan.FromSeconds(4)); return; }
         e.Cancel = true;
         if (model.Sequence.Phase != Phase.Playing) Ask("", "Your game is still starting or saving.", "Try again in a moment.", ("OK", true, () => { }));
         else Ask("", "Save and stop your game?", "Your game needs this app to be open while you play.", ("Save and Stop", true, () => _ = model.Attempt(async () =>

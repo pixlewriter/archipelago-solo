@@ -1,11 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Stands in for the app in one test: it starts a program, then is killed. -->
   <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>ArchipelagoSolo.TestStarter</RootNamespace></PropertyGroup>
-  <!-- A copy of Harmony where SMAPI keeps it, for the test of Stardew Valley's add-on. -->
-  <ItemGroup>
-    <PackageReference Include="Lib.Harmony" Version="2.4.3" ExcludeAssets="all" GeneratePathProperty="true" />
-    <Content Include="$(PkgLib_Harmony)/lib/net10.0/0Harmony.dll" Link="smapi-internal/0Harmony.dll" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="../StardewSaveFolder/StardewSaveFolder.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" SkipGetTargetFrameworkProperties="true" />
-  </ItemGroup>
   <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
 </Project>

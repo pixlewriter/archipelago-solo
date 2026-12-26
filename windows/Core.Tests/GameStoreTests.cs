@@ -95,6 +95,46 @@ public sealed class GameStoreTests : IDisposable
         Assert.False(File.Exists(Path.Combine(g.Folder, "Progress backup.apsave")));
     }
 
+    [Fact] public async Task ABrieflyLockedRunIsListedAsUsual()
+    {
+        var g = await store.Create("busy", GameKind.Balatro, new() { ["x"] = 1 });
+        Hold.For(Path.Combine(g.Folder, "game.json"), 500);
+        var seen = Assert.Single(store.Games());
+        Assert.Equal(("busy", GameKind.Balatro, true), (seen.Name, seen.Kind, seen.IsReadable));
+        Hold.For(Path.Combine(g.Folder, "game.json"), 500);
+        store.Rename(g, "new name");
+        Assert.Equal("new name", store.Games().Single().Name);
+        Hold.For(Path.Combine(g.Folder, "settings.json"), 500);
+        Assert.True(store.RunFor(g).Settings!.ContainsKey("x"));
+    }
+
+    [Fact] public async Task ARunLockedForLongKeepsItsNameAndGame()
+    {
+        var g = await store.Create("busy", GameKind.Balatro, []);
+        using var hold = new Hold(Path.Combine(g.Folder, "game.json"));
+        var seen = Assert.Single(store.Games());
+        Assert.Equal(("busy", GameKind.Balatro, true), (seen.Name, seen.Kind, seen.IsReadable));
+    }
+
+    [Fact] public async Task UnreadableSettingsAreNotTakenForNone()
+    {
+        var g = await Create("x");
+        File.WriteAllText(Path.Combine(g.Folder, "settings.json"), "{broken");
+        Assert.Null(store.RunFor(g).Settings);
+        File.Delete(Path.Combine(g.Folder, "settings.json"));
+        Assert.Empty(store.RunFor(g).Settings!);
+    }
+
+    [Fact] public async Task AFolderThatCannotBeOpenedDoesNotHideTheOthers()
+    {
+        if (OperatingSystem.IsWindows()) return;  // folder permissions work differently there
+        await Create("fine");
+        var shut = Directory.CreateDirectory(Path.Combine(Root, Guid.NewGuid().ToString("D"))).FullName;
+        File.SetUnixFileMode(shut, UnixFileMode.None);
+        try { Assert.Equal(["fine", "Unreadable game"], store.Games().Select(g => g.Name)); }
+        finally { File.SetUnixFileMode(shut, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+    }
+
     [Fact] public async Task AwkwardNames()
     {
         var names = new[] { "a/b", "🎯", new string('n', 300), "same", "same" };

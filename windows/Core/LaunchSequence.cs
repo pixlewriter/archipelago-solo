@@ -27,6 +27,8 @@ public interface IServices
     Task StartClient();
     Task<PatcherResult> StartPatcher();
     Task OpenGame(Run r);
+    /// Asks the server to save and close, and waits for it. For when Windows is about to end everything.
+    void SaveBeforeShutdown(TimeSpan limit);
     /// Tidies up once the game has closed and every other part has stopped.
     Task AfterClose(Run r);
     /// For every part except the game, which GameIsRunning covers.

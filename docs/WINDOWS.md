@@ -1,9 +1,20 @@
 # Archipelago Solo on Windows
 
-The same screens and games as the Mac app, for 64-bit Windows 10 and 11.
+The Windows version of the Mac app, for 64-bit Windows 10 and 11.
 
-**This is an early version.** See [what has been tested](#what-has-been-tested) before you rely on it, and
-back up your saves first.
+**This is an early version, and nobody has played a game with it yet.** Back up your saves first.
+
+## What has been tested
+
+| | |
+|---|---|
+| Creating runs, settings, progress, starting and stopping the game server | Automated tests on Windows |
+| The screens | Automated tests on Windows, without a real window |
+| Stardew Valley's save folder | Automated test on Windows with SMAPI 4.5.2's own files, but not the game |
+| Opening and playing Balatro, shapez, Terraria, Stardew Valley or HITMAN | **Not tested** |
+| Popups and the corner list over HITMAN | **Not tested** |
+
+The app says "Not tested on Windows yet" beside each game until someone has played it.
 
 ## Setting it up
 
@@ -22,11 +33,12 @@ The installed version won't do, because the app runs Archipelago's own Python fi
 
 ### 2. The app
 
-Download `Archipelago-Solo-Windows.zip` and extract it into your user folder. You should then have
+There is no download yet, so [build it](#building-it) first. Then copy `windows/build/Archipelago Solo` into your
+user folder, or extract the zip there. You should then have
 `%USERPROFILE%\Archipelago Solo\App\Archipelago Solo.exe`. Open it from there: any other copy of the app
 uses separate test runs.
 
-The app isn't signed, so Windows may say it protected your PC. If you trust this download, choose
+The app isn't signed, so Windows may say it protected your PC. If you trust the copy you have, choose
 **More info > Run anyway**. To start it from Steam, use **Games > Add a Non-Steam Game to My Library**.
 
 ### 3. The games you want
@@ -72,7 +84,7 @@ Playing modded HITMAN is at your own risk.
 You need the .NET 10 SDK. It builds on Windows or on a Mac.
 
     dotnet test windows       every test; the ones that need Windows are skipped elsewhere
-    windows/publish.sh        builds the zip into windows/build/
+    windows/publish.sh        builds the app into windows/build/ (on Windows, run it in Git Bash)
 
 - `windows/Core`: runs, settings, the start and stop order, and the programs it runs
 - `windows/App`: the screens, popups and corner list

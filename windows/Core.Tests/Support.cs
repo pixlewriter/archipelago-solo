@@ -76,3 +76,18 @@ public sealed class FakeHelper : IHelper
         return Task.FromResult(new Progress("number_of_completions", 0, 10, false, "professional", 0));
     }
 }
+
+/// Keeps a file from being read, as antivirus does for a moment.
+internal sealed class Hold : IDisposable
+{
+    private readonly FileStream? file;
+    private readonly string path;
+    public Hold(string path)
+    {
+        this.path = path;
+        if (OperatingSystem.IsWindows()) file = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        else File.SetUnixFileMode(path, UnixFileMode.None);
+    }
+    public static void For(string path, int milliseconds) { var h = new Hold(path); _ = Task.Run(async () => { await Task.Delay(milliseconds); h.Dispose(); }); }
+    public void Dispose() { file?.Dispose(); if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+}

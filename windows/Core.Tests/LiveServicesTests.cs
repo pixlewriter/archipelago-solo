@@ -249,6 +249,24 @@ public sealed class LiveServicesTests : IDisposable
         Assert.NotEmpty((await T.SettingsHelper.ReceivedIn(made.File, GameKind.Shapez)).Items);
     }
 
+    /// Windows is shutting down: there are only a few seconds, and nothing else will run meanwhile.
+    [Fact] public async Task ShuttingDownWindowsStillSaves()
+    {
+        var made = await T.SettingsHelper.Generate((await T.SettingsHelper.Describe(GameKind.Shapez)).Defaults, GameKind.Shapez, stage.Dir.Path);
+        stage.Config = stage.Config with
+        {
+            ArchipelagoFolder = Path.Combine(T.Home, "Archipelago"), ServerLimit = 60,
+            ServerCommand = [T.Python, "MultiServer.py", "--host", "localhost", "--port", $"{stage.Port}"],
+        };
+        var s = stage.Services();
+        s.SaveBeforeShutdown(TimeSpan.FromSeconds(4));  // nothing runs yet: no harm
+        await s.StartServer(made.File);
+        await SendOneCheck(stage.Port, made.Player, "shapez");
+        s.SaveBeforeShutdown(TimeSpan.FromSeconds(10));
+        Assert.False(await s.IsAlive(Part.Server));
+        Assert.True((await T.SettingsHelper.ProgressOf(made.File, GameKind.Shapez)).Checks >= 1);
+    }
+
     internal static async Task SendOneCheck(int port, string player, string game)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -383,7 +401,7 @@ public sealed class DirectGameTests : IDisposable
 
     private void SteamOpensSlowly(double settle = 0) => stage.Config = stage.Config with
     {
-        OpenSteam = [T.Python, stage.Dir.Put("steam.py", "import os, sys; open(os.path.join(os.path.dirname(sys.argv[0]), 'steam open'), 'w')")], SteamIsOpen = _ => File.Exists(stage.Dir["steam open"]), SteamSettle = settle,
+        OpenSteam = () => [T.Python, stage.Dir.Put("steam.py", "import os, sys; open(os.path.join(os.path.dirname(sys.argv[0]), 'steam open'), 'w')")], SteamIsOpen = _ => File.Exists(stage.Dir["steam open"]), SteamSettle = settle,
     };
 
     [Fact] public async Task ANormalCopyOpenedDuringStartupIsRefused()

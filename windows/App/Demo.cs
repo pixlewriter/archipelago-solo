@@ -44,6 +44,7 @@ internal static class Demo
         public async Task<PatcherResult> StartPatcher() { await Start(Part.Patcher); return PatcherResult.Started; }
         public Task OpenGame(Run r) { Alive.Add(Part.Game); return Task.CompletedTask; }
         public Task<bool> IsAlive(Part p) => Task.FromResult(Alive.Contains(p));
+        public void SaveBeforeShutdown(TimeSpan limit) => Alive.Remove(Part.Server);
         public async Task StopPart(Part p) { await Task.Delay(50); Alive.Remove(p); }
         public Task<string?> Trouble(Part p) => Task.FromResult<string?>(null);
         public string Log(Part p) => Path.Combine(Path.GetTempPath(), "nowhere");

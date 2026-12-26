@@ -18,7 +18,7 @@ public sealed record ServicesConfig
     public required string[] PatcherCommand { get; init; }
     public required int Port { get; init; }
     public required IReadOnlyDictionary<GameKind, IGameSetup> Setups { get; init; }
-    public required string[] OpenSteam { get; init; }
+    public required Func<string[]> OpenSteam { get; init; }
     /// Whether Steam is ready to start games. The games check in with it as they open.
     public required Func<IReadOnlyList<ProgramInfo>, bool> SteamIsOpen { get; init; }
 
@@ -143,7 +143,7 @@ public sealed partial class LiveServices : IServices
     {
         bool Ready() => programs.All() is { } all && config.SteamIsOpen(all);
         if (Ready()) return;
-        Start(config.OpenSteam, config.Logs, Path.Combine(config.Logs, "steam.log"));
+        Start(config.OpenSteam(), config.Logs, Path.Combine(config.Logs, "steam.log"));
         if (!await Wait(config.SteamLimit, Ready)) throw new SoloException("Steam didn't open. Open Steam, then try again.");
         await Task.Delay(TimeSpan.FromSeconds(config.SteamSettle));
     }
@@ -189,6 +189,13 @@ public sealed partial class LiveServices : IServices
         }
         await End(x);
         if (x.IsRunning) throw StillClosing(p switch { Part.Client => "The HITMAN client", Part.Patcher => "The patcher", _ => "Peacock" });
+    }
+
+    public void SaveBeforeShutdown(TimeSpan limit)
+    {
+        if (running.GetValueOrDefault(Part.Server) is not { IsRunning: true } server) return;
+        server.Send("/exit");
+        for (var end = DateTime.UtcNow + limit; server.IsRunning && DateTime.UtcNow < end;) Thread.Sleep(50);
     }
 
     private static SoloException StillClosing(string what) => new($"{what} is still closing. Try again in a moment.");

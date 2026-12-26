@@ -35,7 +35,9 @@ public sealed class ShapezSetup(string? game, string normal) : IGameSetup
         var version = Path.GetFileNameWithoutExtension(mod)[Mod.Length..];
         var file = Path.Combine(saves, $"modsettings_shapezipelago__{version}.json");
         JsonObject? all = null;
-        try { all = JsonNode.Parse(SafeFile.ReadOnce(file)) as JsonObject; } catch (Exception e) when (e is IOException or JsonException) { }
+        try { all = JsonNode.Parse(SafeFile.Read(file)) as JsonObject; }
+        catch (Exception e) when (e is FileNotFoundException or JsonException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new SoloException("Another program is using this run's files. Try again in a moment."); }
         all ??= [];
         (all["player"], all["address"], all["port"], all["password"]) = (r.Player, "localhost", port, "");
         SafeFile.Replace(file, JsonSerializer.SerializeToUtf8Bytes(all));

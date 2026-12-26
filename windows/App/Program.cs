@@ -48,6 +48,8 @@ public static class Program
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<SoloApplication>().UsePlatformDetect();
 
+    [System.Runtime.InteropServices.DllImport("kernel32")] private static extern bool SetProcessShutdownParameters(uint level, uint flags);
+
     [STAThread] public static void Main(string[] args)
     {
         // Steam starts a new copy each time. If one is already open, show that one instead.
@@ -56,6 +58,8 @@ public static class Program
             show = new(false, EventResetMode.AutoReset, Mark, out var first);
             if (!first) { show.Set(); return; }
         }
+        // Asked before other programs when Windows shuts down, while the game server is still there to save.
+        if (OperatingSystem.IsWindows()) SetProcessShutdownParameters(0x3FF, 0);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

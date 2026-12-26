@@ -117,6 +117,18 @@ public sealed class ShapezSetupTests : SetupStage
         Assert.Equal(["modsettings_shapezipelago__0.6.3.json", "savegame-1.bin"], T.Contents(Dir["normal/shapez.io/saves"]));
     }
 
+    [Fact] public async Task ABrieflyLockedSettingsFileKeepsWhatItHad()
+    {
+        Install();
+        var r = await NewRun(GameKind.Shapez);
+        Setup.Prepare(r, 1);
+        var file = In(r, Settings("0.6.3"));
+        File.WriteAllText(file, """{"mine":1}""");
+        Hold.For(file, 500);
+        Setup.Prepare(r, 1);
+        Assert.Contains("\"mine\":1", File.ReadAllText(file));
+    }
+
     [Fact] public async Task ModVersionFollowsTheNewestInstalled()
     {
         Install("0.6.3");
@@ -160,6 +172,30 @@ public sealed class ShapezSetupTests : SetupStage
     }
 }
 
+public sealed class FreshSetupTests
+{
+    [Fact] public void AGameInstalledWhileTheAppIsOpenIsFound()
+    {
+        using var dir = new TempFolder();
+        dir.Put("steam/steamapps/libraryfolders.vdf", "");
+        var all = Windows.Live.Config(dir["home"], dir["logs"], () => new(Directory.Exists(dir["steam"]) ? dir["steam"] : null)).Setups;
+        Assert.Equal("Balatro isn't installed.", all[GameKind.Balatro].Missing());
+        dir.Put("steam/steamapps/common/Balatro/Balatro.exe");
+        Assert.Equal("Balatro's mod loader isn't installed.", all[GameKind.Balatro].Missing());
+    }
+
+    [Fact] public void SteamInstalledWhileTheAppIsOpenIsFound()
+    {
+        using var dir = new TempFolder();
+        string? steam = null;
+        var c = Windows.Live.Config(dir["home"], dir["logs"], () => new(steam));
+        Assert.Equal("Steam isn't installed.", c.Setups[GameKind.Hitman].Missing());
+        steam = dir["steam"];
+        Assert.Equal("Peacock isn't installed.", c.Setups[GameKind.Hitman].Missing());
+        Assert.Equal([Path.Combine(steam, "steam.exe")], c.OpenSteam());
+    }
+}
+
 public sealed class TerrariaSetupTests : SetupStage
 {
     private TerrariaSetup Setup => new(Dir["tModLoader"], Dir["workshop"], Dir["userdata"], Dir["backups"]);
@@ -168,9 +204,10 @@ public sealed class TerrariaSetupTests : SetupStage
     {
         Dir.Put("tModLoader/start-tModLoader.bat");
         Dir.Put("tModLoader/LaunchUtils/busybox64.exe");
+        Dir.Put("tModLoader/dotnet/dotnet.exe");
         foreach (var m in mods) Dir.Put($"workshop/{m.Length}{m[0]}/2026.5/{m}.tmod");
     }
-    private static string[] Start(Run r) => ["bash", "./LaunchUtils/ScriptCaller.sh", "-tmlsavedirectory", r.Saves];
+    private static string[] Start(Run r) => ["tModLoader.dll", "-tmlsavedirectory", r.Saves];  // these folders have a letter outside plain English
 
     [Fact] public async Task OnlyChosenModsAreOn()
     {
@@ -179,6 +216,54 @@ public sealed class TerrariaSetupTests : SetupStage
         Setup.Prepare(r, 38281);
         Same("""["SeldomArchipelago","OreExcavator","RecipeBrowser"]""", In(r, "Mods/enabled.json"));
         Same($$"""{"name":"{{r.Player}}","address":"localhost","port":38281}""", In(r, "ModConfigs/SeldomArchipelago_Config.json"));
+    }
+
+    [Fact] public async Task UnreadableSettingsStopTerraria()
+    {
+        Install(All);
+        var r = await NewRun(GameKind.Terraria) with { Settings = null };
+        Assert.Equal("This run's settings can't be read, so Terraria wasn't opened. Without them, mods your world needs could be left out.",
+            Assert.Throws<SoloException>(() => Setup.Prepare(r, 1)).Message);
+        Assert.False(File.Exists(In(r, "Mods/enabled.json")));
+    }
+
+    /// The starter loses letters that this PC's own language doesn't have, so .NET is started directly, as the starter would.
+    [Fact] public async Task FoldersInAnyAlphabetReachTheGame()
+    {
+        Install(All);
+        var r = await NewRun(GameKind.Terraria);
+        r = r with { Saves = Dir["Łukasz/Saves"] };
+        File.Delete(Dir["tModLoader/dotnet/dotnet.exe"]);
+        Assert.Equal("Open tModLoader from Steam once and close it again, then try again. It has to finish setting itself up.",
+            Assert.Throws<SoloException>(() => Setup.Prepare(r, 1)).Message);
+        Dir.Put("tModLoader/dotnet/dotnet.exe");
+        Setup.Prepare(r, 1);
+        var c = Setup.Open(r);
+        Assert.Equal(Dir["tModLoader/dotnet/dotnet.exe"], c.Program);
+        Assert.Equal(["tModLoader.dll", "-tmlsavedirectory", r.Saves], c.Arguments);
+        Assert.Equal("Disable", c.Environment["DOTNET_ROLL_FORWARD"]);
+        Assert.StartsWith(Dir["tModLoader/Libraries/Native/Windows"] + ";", c.Environment["PATH"]);
+        Assert.Equal(Dir["tModLoader"], c.Folder);
+        Assert.True(Setup.Matches(Program(c.Program, $"\"{c.Program}\" tModLoader.dll -tmlsavedirectory")));
+    }
+
+    [Fact] public async Task PlainFoldersUseTheGamesOwnStarter()
+    {
+        var game = Path.GetFullPath("/Steam/tModLoader");
+        var c = new TerrariaSetup(game, null, null, "/b").Open(await NewRun(GameKind.Terraria) with { Saves = "/Runs/Saves" });
+        Assert.Equal(Path.Combine(game, "LaunchUtils", "busybox64.exe"), c.Program);
+        Assert.Equal(["bash", "./LaunchUtils/ScriptCaller.sh", "-tmlsavedirectory", "/Runs/Saves"], c.Arguments);
+        Assert.Equal("10", c.Environment["WINDOWS_MAJOR"]);
+    }
+
+    [Fact] public async Task ABrieflyLockedCloudSaveIsStillBackedUp()
+    {
+        Install(All);
+        var r = await NewRun(GameKind.Terraria);
+        Dir.Put("userdata/7/105600/remote/a.plr", "one");
+        Hold.For(Dir["userdata/7/105600/remote/a.plr"], 500);
+        Setup.Prepare(r, 1);
+        Assert.Single(T.Contents(Dir["backups"]));
     }
 
     [Fact] public async Task MagicStorageBringsItsLibrary()
@@ -329,7 +414,7 @@ public sealed class StardewSetupTests : SetupStage
         var c = Setup.Open(r);
         Assert.Equal((Dir["Stardew/StardewModdingAPI.exe"], Dir["Stardew"], false), (c.Program, c.Folder, c.HandsOver));
         Assert.Equal(["--no-terminal", "--mods-path", Dir["Mods/Stardew Valley"]], c.Arguments);
-        Assert.Equal(new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = Dir["App/StardewSaveFolder.dll"], ["SOLO_STARDEW_SAVES"] = r.Saves }, c.Environment);
+        Assert.Equal(new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = Dir["App/StardewSaveFolder.dll"], ["DOTNET_TieredCompilation"] = "0", ["SOLO_STARDEW_SAVES"] = r.Saves }, c.Environment);
         Setup.Prepare(r, 38281);
         Assert.True(Directory.Exists(r.Saves));
     }
@@ -371,11 +456,15 @@ public sealed class StardewSetupTests : SetupStage
 /// Runs a real program with the add-on, as Stardew Valley is.
 public sealed class StardewSaveFolderTests
 {
-    private static (int Code, string[] Lines) Ask(string? saves)
+    private static readonly string BuiltTo = Path.GetFileName(Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('/', '\\')))!;
+    private static string Built(string net) => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "FolderCheck", "bin", BuiltTo, net));
+    private static readonly string StandIn = Built("net10.0");
+
+    private static (int Code, string[] Lines) Ask(string? saves, string folder, bool compileOnce = true)
     {
-        var here = AppContext.BaseDirectory;
-        var info = new System.Diagnostics.ProcessStartInfo("dotnet", [Path.Combine(here, "TestStarter.dll"), "--folders"]) { RedirectStandardOutput = true, RedirectStandardError = true };
-        info.Environment["DOTNET_STARTUP_HOOKS"] = Path.Combine(here, "StardewSaveFolder.dll");
+        var info = new System.Diagnostics.ProcessStartInfo("dotnet", [Path.Combine(folder, "FolderCheck.dll")]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        info.Environment["DOTNET_STARTUP_HOOKS"] = Path.Combine(folder, "StardewSaveFolder.dll");
+        if (compileOnce) info.Environment["DOTNET_TieredCompilation"] = "0";
         if (saves is not null) info.Environment["SOLO_STARDEW_SAVES"] = saves;
         using var p = System.Diagnostics.Process.Start(info)!;
         var said = p.StandardOutput.ReadToEndAsync();
@@ -384,17 +473,40 @@ public sealed class StardewSaveFolderTests
         return (p.ExitCode, said.Result.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
     }
 
-    [Fact] public void TheGameSeesOnlyTheRunsFolder()
+    private static void SeesOnlyTheRunsFolder(string folder)
     {
         using var dir = new TempFolder();
-        var (code, lines) = Ask(dir["Saves of Zoë"]);
+        var saves = dir["Saves of Zoë"];
+        var (code, lines) = Ask(saves, folder);
         Assert.Equal(0, code);
-        Assert.Equal([dir["Saves of Zoë"], dir["Saves of Zoë"], Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)], lines);
+        Assert.Equal([saves, saves, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "0 wrong"], lines);
+    }
+
+    [Fact] public void TheGameSeesOnlyTheRunsFolder() => SeesOnlyTheRunsFolder(StandIn);
+
+    /// SOLO_SMAPI is a folder with the real SMAPI for this system. GitHub's Windows run downloads it.
+    [Fact] public void TheRealSmapiFilesWork()
+    {
+        if (Environment.GetEnvironmentVariable("SOLO_SMAPI") is not { Length: > 0 } smapi) return;
+        using var dir = new TempFolder();
+        foreach (var f in Directory.GetFiles(Built("net6.0"))) File.Copy(f, dir[Path.GetFileName(f)]);
+        Directory.CreateDirectory(dir["smapi-internal"]);
+        foreach (var f in Directory.GetFiles(Path.Combine(smapi, "smapi-internal"), "*.dll")) File.Copy(f, dir["smapi-internal/" + Path.GetFileName(f)]);
+        SeesOnlyTheRunsFolder(dir.Path);
     }
 
     [Fact] public void WithoutAFolderTheGameDoesNotOpen()
     {
-        var (code, lines) = Ask(null);
+        var (code, lines) = Ask(null, StandIn);
+        Assert.NotEqual(0, code);
+        Assert.Empty(lines);
+    }
+
+    /// .NET would otherwise recompile the changed code after a while, and the normal farms would be back.
+    [Fact] public void IfNetMayUndoTheChangeTheGameDoesNotOpen()
+    {
+        using var dir = new TempFolder();
+        var (code, lines) = Ask(dir["Saves"], StandIn, compileOnce: false);
         Assert.NotEqual(0, code);
         Assert.Empty(lines);
     }

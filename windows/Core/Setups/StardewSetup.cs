@@ -18,7 +18,7 @@ public sealed class StardewSetup(string? game, string mods, string addOn) : IGam
 
     /// .NET runs the add-on before the game's first line. If it can't, the game doesn't open at all.
     public OpenCommand Open(Run r) => new(Path.Combine(game!, Loader), ["--no-terminal", "--mods-path", mods],
-        new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = addOn, ["SOLO_STARDEW_SAVES"] = r.Saves }, game!);
+        new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = addOn, ["DOTNET_TieredCompilation"] = "0", ["SOLO_STARDEW_SAVES"] = r.Saves }, game!);
 
     public bool Matches(ProgramInfo p) => new[] { Loader, "Stardew Valley.exe" }.Contains(p.Name, StringComparer.OrdinalIgnoreCase);
 

@@ -194,8 +194,8 @@ Run it whenever a Mac settings screen changes. A test fails if you forget.
 | File | What to add |
 |---|---|
 | `windows/Core/Setups/WidgetsSetup.cs` | how it opens (below) |
-| `windows/Core/Windows/Live.cs` | the setup, with the game's folder: `steam.Game("Widgets", "Widgets.exe")` |
-| `windows/Core/GameKind.cs` | `Widgets` in `GameKind`, its `Steps`, and `IsUntested` until someone has played it on Windows |
+| `windows/Core/Windows/Live.cs` | `new FreshSetup(() => new WidgetsSetup(steam().Game("Widgets", "Widgets.exe")))` |
+| `windows/Core/GameKind.cs` | `Widgets` in `GameKind`, and its `Steps` |
 | `windows/Core/LayoutRules.cs` | its line in `Summary`, and in `Visible` any row that only shows sometimes |
 | `windows/Core/SteamFolders.cs` | its Steam app number |
 | `windows/App/Style.cs` | a color for its letter |

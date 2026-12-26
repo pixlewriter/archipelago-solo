@@ -63,7 +63,7 @@ public class ScreenTests
         await s.Picker();
         Assert.Contains("shapez's Archipelago mod isn't installed.", s.Texts());
         Assert.False(s.ButtonNamed("shapez. shapez's Archipelago mod isn't installed.").IsEffectivelyEnabled);
-        Assert.Equal(1, s.Texts().Count(t => t.Contains("Not tested on Windows yet.")));
+        Assert.Equal(GameKinds.All.Length - 1, s.Texts().Count(t => t.Contains("Not tested on Windows yet.")));
     });
 
     [Fact] public Task StartGroupsRunsByGame() => Run(async s =>
@@ -273,6 +273,19 @@ public class ScreenTests
         await s.Until(() => s.Says("Save and stop your game?"));
         s.Click("Save and Stop");
         await s.Until(() => !s.Window.IsVisible);
+    });
+
+    [Fact] public Task ShuttingDownWindowsSavesWithoutAsking() => Run(async s =>
+    {
+        await WithRuns(s);
+        s.Click("Continue Freelancer-style");
+        await s.Until(() => s.Model.Sequence.Phase == Phase.Playing);
+        Assert.True(await s.Model.Services.IsAlive(Part.Server));
+        var ending = (WindowClosingEventArgs)Activator.CreateInstance(typeof(WindowClosingEventArgs),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [WindowCloseReason.OSShutdown, false], null)!;
+        typeof(MainWindow).GetMethod("OnClosing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(s.Window, [ending]);
+        Assert.False(ending.Cancel);
+        Assert.False(await s.Model.Services.IsAlive(Part.Server));
     });
 
     [Fact] public Task AnOpenGameMustCloseFirst() => Run(async s =>

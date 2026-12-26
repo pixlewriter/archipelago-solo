@@ -45,7 +45,7 @@ public sealed class AppModel : IDisposable
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var storage = AppStorage.Of(AppContext.BaseDirectory, home, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         var logs = Path.Combine(storage.Support, "Logs");
-        var config = Live.Config(home, logs, Live.Steam);
+        var config = Live.Config(home, logs, () => Live.Steam);
         var services = new LiveServices(config, new WindowsPrograms(config.Python));  // also makes the log folder
         var helper = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "helper.log"));
         return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move), new Overlays(),

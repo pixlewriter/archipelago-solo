@@ -1,14 +1,6 @@
 using ArchipelagoSolo;
 using ArchipelagoSolo.Windows;
 
-// TestStarter --folders: says which folders Windows gives it
-if (args is ["--folders"])
-{
-    foreach (var f in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.UserProfile })
-        Console.WriteLine(Environment.GetFolderPath(f));
-    return 0;
-}
-
 // TestStarter <log> <folder> <program> <arguments...>
 if (!OperatingSystem.IsWindows()) return 1;
 var environment = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()

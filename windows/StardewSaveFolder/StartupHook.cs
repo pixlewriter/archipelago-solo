@@ -13,10 +13,14 @@ internal static class StartupHook
     {
         var saves = Environment.GetEnvironmentVariable("SOLO_STARDEW_SAVES");
         if (string.IsNullOrEmpty(saves)) throw new InvalidOperationException("No folder was given for this run's farm.");
+        // Otherwise .NET recompiles busy code after a while, and the change made here would be gone.
+        if (Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") != "0") throw new InvalidOperationException("DOTNET_TieredCompilation has to be 0.");
         // Programs the game starts are none of this file's business.
         Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS", null);
-        AssemblyLoadContext.Default.Resolving += (context, name) => name.Name == "0Harmony"
-            ? context.LoadFromAssemblyPath(Path.Combine(AppContext.BaseDirectory, "smapi-internal", "0Harmony.dll")) : null;
+        // Harmony comes in several files, which only SMAPI knows how to find.
+        var parts = Path.Combine(AppContext.BaseDirectory, "smapi-internal");
+        AssemblyLoadContext.Default.Resolving += (context, name) =>
+            Path.Combine(parts, name.Name + ".dll") is var file && File.Exists(file) ? context.LoadFromAssemblyPath(file) : null;
         SaveFolder.Use(Directory.CreateDirectory(saves).FullName);
     }
 }

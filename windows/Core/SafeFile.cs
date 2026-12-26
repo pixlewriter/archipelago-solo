@@ -15,6 +15,15 @@ internal static class SafeFile
             try { return work(); } catch (Exception e) when (MayPass(e) && DateTime.UtcNow < end) { await Task.Delay(100); }
     }
 
+    /// The same, for work that can't wait any other way.
+    internal static TResult Patiently<TResult>(Func<TResult> work)
+    {
+        for (var end = DateTime.UtcNow + Patience; ;)
+            try { return work(); } catch (Exception e) when (MayPass(e) && DateTime.UtcNow < end) { Thread.Sleep(50); }
+    }
+
+    internal static byte[] Read(string path) => Patiently(() => ReadOnce(path));
+
     internal static byte[] ReadOnce(string path)
     {
         using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -30,9 +39,7 @@ internal static class SafeFile
         try
         {
             File.WriteAllBytes(draft, data);
-            for (var end = DateTime.UtcNow + Patience; ;)
-                try { File.Move(draft, path, overwrite: true); return; }
-                catch (Exception e) when (MayPass(e) && DateTime.UtcNow < end) { Thread.Sleep(50); }
+            Patiently(() => { File.Move(draft, path, overwrite: true); return true; });
         }
         catch { try { File.Delete(draft); } catch (Exception) { } throw; }
     }

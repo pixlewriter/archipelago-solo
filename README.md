@@ -20,7 +20,7 @@ Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria an
 This is a personal, unofficial project. It isn't connected to Archipelago or to any of the games'
 makers. You need your own copy of each game. **Back up your saves first.**
 
-A Windows version is planned. There isn't one yet.
+There is also an early [Windows version](docs/WINDOWS.md). Nobody has played a game with it yet.
 
 ## Setting it up
 

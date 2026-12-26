@@ -14,6 +14,8 @@ public sealed class GameStore
     private readonly Action<string> recycle;
     /// Games whose files were found damaged when last read.
     private readonly HashSet<Guid> damaged = [];
+    /// What each game's file said when last read, for when another program holds it.
+    private readonly Dictionary<Guid, Info> known = [];
 
     public GameStore(string root, string support, IHelper helper, Action<string> recycle)
     {
@@ -41,10 +43,15 @@ public sealed class GameStore
     {
         if (!Guid.TryParseExact(Path.GetFileName(folder), "D", out var id)) return null;
         Info? info = null;
-        try { info = JsonSerializer.Deserialize<Info>(SafeFile.ReadOnce(InfoFile(folder)), Json.Options); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-        if (info?.Name is null) info = null;
-        var file = NewestGame(folder);
+        string? file = null;
+        try
+        {
+            info = JsonSerializer.Deserialize<Info>(SafeFile.Read(InfoFile(folder)), Json.Options);
+            if (info?.Name is null) info = null; else known[id] = info;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { info = known.GetValueOrDefault(id); }
+        try { file = NewestGame(folder); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return new(id, info?.Kind ?? GameKind.Hitman, info?.Player ?? "Agent47", info?.Name ?? "Unreadable game",
             info?.Created ?? DateTime.MinValue, info?.LastPlayed, folder, file ?? Path.Combine(folder, "missing.zip"),
             info is not null && file is not null && !damaged.Contains(id));
@@ -132,20 +139,22 @@ public sealed class GameStore
     /// HITMAN keeps the file name it has in the Mac app.
     private string LastSettingsFile(GameKind k) => Path.Combine(support, k == GameKind.Hitman ? "last-settings.json" : $"last-settings-{k.Id()}.json");
 
-    public Settings? LastSettings(GameKind k) => ReadSettings(LastSettingsFile(k));
+    public Settings? LastSettings(GameKind k) => ReadSettings(LastSettingsFile(k)) is { Count: > 0 } s ? s : null;
     public void Remember(Settings s, GameKind k)
     {
         try { SafeFile.Replace(LastSettingsFile(k), JsonSerializer.SerializeToUtf8Bytes(s)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// Empty when there is no such file, null when it can't be read.
     private static Settings? ReadSettings(string file)
     {
         try
         {
-            var s = JsonSerializer.Deserialize<Settings>(SafeFile.ReadOnce(file));
+            var s = JsonSerializer.Deserialize<Settings>(SafeFile.Read(file));
             return s is null || s.Values.Any(v => v is null) ? null : s;
         }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException) { return null; }
     }
 
@@ -153,7 +162,7 @@ public sealed class GameStore
     public Run RunFor(Game g)
     {
         var saves = Path.Combine(g.Folder, "Saves");
-        return new(g, ReadSettings(Path.Combine(g.Folder, "settings.json")) ?? [], saves, GameDefinition.Of(g.Kind).IsFirstTime(saves));
+        return new(g, ReadSettings(Path.Combine(g.Folder, "settings.json")), saves, GameDefinition.Of(g.Kind).IsFirstTime(saves));
     }
 
     // Files
@@ -161,7 +170,7 @@ public sealed class GameStore
     private static string InfoFile(string folder) => Path.Combine(folder, "game.json");
     private static void Write(Info info, string folder) => SafeFile.Replace(InfoFile(folder), JsonSerializer.SerializeToUtf8Bytes(info, Json.Options));
     private static void Update(Game g, Func<Info, Info> change) =>
-        Write(change(JsonSerializer.Deserialize<Info>(SafeFile.ReadOnce(InfoFile(g.Folder)), Json.Options)!), g.Folder);
+        Write(change(JsonSerializer.Deserialize<Info>(SafeFile.Read(InfoFile(g.Folder)), Json.Options)!), g.Folder);
 
     private static string Clean(string name) => name.Trim() is { Length: > 0 } t ? t : "My new run";
 

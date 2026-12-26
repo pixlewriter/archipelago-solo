@@ -132,8 +132,13 @@ internal sealed class Overlays : IOverlays, IDisposable
         [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint w, int what);
         [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint w, int what, nint value);
 
+        [DllImport("user32")] private static extern bool SetLayeredWindowAttributes(nint w, uint color, byte opacity, uint what);
+
         /// Clicks go to whatever is below, and the window can't be switched to.
-        internal static void LetEverythingThrough(nint w) =>
+        internal static void LetEverythingThrough(nint w)
+        {
             SetWindowLongPtr(w, -20, GetWindowLongPtr(w, -20) | 0x80000 /* layered */ | 0x20 /* transparent */ | 0x80 /* tool window */ | 0x8000000 /* no activate */);
+            SetLayeredWindowAttributes(w, 0, 255, 2 /* opacity */);  // some PCs show a layered window only after this
+        }
     }
 }

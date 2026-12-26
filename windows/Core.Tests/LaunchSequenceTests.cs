@@ -68,6 +68,7 @@ public sealed class FakeServices : IServices
         return Task.CompletedTask;
     }
     public Task<string?> Trouble(Part p) => Task.FromResult(Troubles.GetValueOrDefault(p));
+    public void SaveBeforeShutdown(TimeSpan limit) => Alive.Remove(Part.Server);
     public string Log(Part p) => "log";
 }
 
@@ -381,7 +382,7 @@ public sealed class LaunchSequenceTests : IDisposable
         Calls("server > game");
         Assert.Equal([Part.Server, Part.Game], seq.Parts.Keys.Order());
         var run = services.Opened.Single();
-        Assert.Equal(("balatro-1", "beat_decks", Path.Combine(g.Folder, "Saves")), (run.Player, run.Settings.Text("goal"), run.Saves));
+        Assert.Equal(("balatro-1", "beat_decks", Path.Combine(g.Folder, "Saves")), (run.Player, run.Settings!.Text("goal"), run.Saves));
         Assert.Single(seq.Steps);
     }
 

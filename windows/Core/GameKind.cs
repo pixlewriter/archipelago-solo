@@ -23,7 +23,8 @@ public enum Part { Peacock, Server, Client, Patcher, Game }
 public sealed record Step(string Text, string? Copy = null);
 
 /// Everything needed to open one game. Saves is this run's own farm, world, save or profile.
-public sealed record Run(Game Game, Settings Settings, string Saves, bool IsFirstTime)
+/// Settings is null when they are there but can't be read.
+public sealed record Run(Game Game, Settings? Settings, string Saves, bool IsFirstTime)
 {
     public string Player => Game.Player;
 }
@@ -63,7 +64,7 @@ public sealed class GameDefinition
         var shared = SharedLayout.All[k.Id()];
         return new GameDefinition
         {
-            IsUntested = k == GameKind.Hitman,
+            IsUntested = true,  // turn off for each game once someone has played it on Windows
             Kind = k, Title = shared.Title, Letter = shared.Letter, Tagline = shared.Tagline,
             Parts = shared.Parts.Select(p => Enum.Parse<Part>(p, ignoreCase: true)).ToArray(),
             Layout = GameLayout.Make(k, shared), AfterServerStops = shared.AfterServerStops,

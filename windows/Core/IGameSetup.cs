@@ -17,3 +17,15 @@ public interface IGameSetup
     /// Called after the game has closed and everything else has stopped.
     void AfterClose(Run r) { }
 }
+
+/// Looks for the game again each time, so one installed while the app is open is found.
+public sealed class FreshSetup(Func<IGameSetup> look) : IGameSetup
+{
+    // Recognising the running game doesn't depend on where it is installed, and is asked very often.
+    private readonly IGameSetup any = look();
+    public string? Missing() => look().Missing();
+    public void Prepare(Run r, int port) => look().Prepare(r, port);
+    public OpenCommand Open(Run r) => look().Open(r);
+    public bool Matches(ProgramInfo p) => any.Matches(p);
+    public void AfterClose(Run r) => look().AfterClose(r);
+}

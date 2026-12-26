@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../TestStarter/TestStarter.csproj" />
+    <ProjectReference Include="../FolderCheck/FolderCheck.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

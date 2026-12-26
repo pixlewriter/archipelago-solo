@@ -24,7 +24,9 @@ jobs:
       - uses: actions/setup-dotnet@v5
         if: matrix.part != 'helper'
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            6.0.x
+            10.0.x
       - name: Get Archipelago
         shell: pwsh
         run: |
@@ -39,6 +41,19 @@ jobs:
           if (!(Test-Path host.yaml)) { throw "Archipelago didn't write its settings file" }
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Get the real SMAPI
+        if: matrix.part == 'Core.Tests'
+        shell: pwsh
+        run: |
+          gh release download 4.5.2 -R Pathoschild/SMAPI -p SMAPI-4.5.2-installer.zip -D "$env:RUNNER_TEMP"
+          Expand-Archive "$env:RUNNER_TEMP\SMAPI-4.5.2-installer.zip" "$env:RUNNER_TEMP\installer"
+          $files = Get-ChildItem "$env:RUNNER_TEMP\installer" -Recurse -Filter install.dat | Where-Object { $_.Directory.Name -eq "windows" }
+          Copy-Item $files.FullName "$env:RUNNER_TEMP\smapi.zip"
+          Expand-Archive "$env:RUNNER_TEMP\smapi.zip" "$env:RUNNER_TEMP\smapi"
+          if (!(Test-Path "$env:RUNNER_TEMP\smapi\smapi-internal\0Harmony.dll")) { throw "SMAPI's files weren't found" }
+          "SOLO_SMAPI=$env:RUNNER_TEMP\smapi" >> $env:GITHUB_ENV
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Test the app
         if: matrix.part != 'helper'
         run: dotnet test windows/${{ matrix.part }} --logger "console;verbosity=normal"
@@ -48,3 +63,7 @@ jobs:
         run: |
           cd helper
           & "$HOME\Archipelago\venv\Scripts\python" -W ignore -m unittest -v test_generic.Shapez test_generic.Terraria test_generic.Stardew test_generic.Balatro test_solo_helper.Games.test_missing_lists_unchecked_places_by_name
+      - name: Build the app as the guide says
+        if: matrix.part == 'App.Tests'
+        shell: bash
+        run: windows/publish.sh

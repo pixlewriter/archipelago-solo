@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for Stardew Valley in the add-on's tests, with Harmony split up in smapi-internal, as SMAPI ships it. -->
+  <PropertyGroup>
+    <!-- net6.0 is what the game runs on, for the test with SMAPI's real files. net10.0 runs wherever this is built. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net6.0;net10.0</TargetFrameworks>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <RollForward>Major</RollForward>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony.Thin" Version="2.4.3" />
+    <ProjectReference Include="../StardewSaveFolder/StardewSaveFolder.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net6.0" />
+  </ItemGroup>
+  <Target Name="KeepHarmonyWhereSmapiDoes" AfterTargets="CopyFilesToOutputDirectory">
+    <Move SourceFiles="@(ReferenceCopyLocalPaths->WithMetadataValue('Extension', '.dll')->'$(OutDir)%(Filename)%(Extension)')" DestinationFolder="$(OutDir)smapi-internal" />
+  </Target>
+</Project>
