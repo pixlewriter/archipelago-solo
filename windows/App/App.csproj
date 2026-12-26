@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>ArchipelagoSolo.App</RootNamespace>
+    <AssemblyName>Archipelago Solo</AssemblyName>
+    <Version>1.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.*" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.*" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.*" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <InternalsVisibleTo Include="ArchipelagoSolo.App.Tests" />
+    <Content Include="../../helper/**/*.py" Exclude="../../helper/**/*test*.py" LinkBase="helper" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
