@@ -3,8 +3,9 @@ from copy import deepcopy
 from pathlib import Path
 
 import solo_helper as h
+from games import hitman
 
-D = lambda: deepcopy(h.DEFAULTS)
+D = lambda: deepcopy(hitman.DEFAULTS)
 validate = lambda s: h.validate({"settings": s})["problems"]
 
 
@@ -51,19 +52,26 @@ class Describe(unittest.TestCase):
         r = h.describe({})
         self.assertEqual(set(r["options"]), set(r["defaults"]))
 
+    def test_missing_game_means_hitman(self):
+        self.assertEqual(h.describe({}), h.describe({"game": "hitman"}))
+
+    def test_unknown_game_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "Unknown game: chess"):
+            h.describe({"game": "chess"})
+
 
 class Yaml(unittest.TestCase):
     def test_random_start_leaves_out_final_mission(self):
         s = D() | {"goal_mode": "level_completion", "goal_level": "paris"}
-        start = h.to_yaml_options(s)["starting_location"]
+        start = hitman.to_yaml_options(s)["starting_location"]
         self.assertNotIn("paris", start)
         self.assertEqual(len(start), 19)
 
     def test_random_start_ignores_final_mission_when_goal_has_none(self):
-        self.assertEqual(len(h.to_yaml_options(D() | {"goal_level": "paris"})["starting_location"]), 20)
+        self.assertEqual(len(hitman.to_yaml_options(D() | {"goal_level": "paris"})["starting_location"]), 20)
 
     def test_app_keys_become_mod_options(self):
-        y = h.to_yaml_options(D() | {"missions": ["paris", "miami", "new_york", "berlin"],
+        y = hitman.to_yaml_options(D() | {"missions": ["paris", "miami", "new_york", "berlin"],
                                     "completion_checks": False, "rating_checks": ["sa", "sna"],
                                     "starting_location": "miami"})
         self.assertEqual(y["included_s1_locations"], ["paris"])
@@ -128,7 +136,7 @@ class Process(unittest.TestCase):
     def test_stdout_is_only_json(self):
         lines = [json.dumps({"id": 1, "cmd": "describe", "args": {}}), "not json",
                  json.dumps({"id": 2, "cmd": "nope", "args": {}}),
-                 json.dumps({"id": 3, "cmd": "validate", "args": {"settings": h.DEFAULTS}})]
+                 json.dumps({"id": 3, "cmd": "validate", "args": {"settings": hitman.DEFAULTS}})]
         out = subprocess.run([sys.executable, h.__file__], input="\n".join(lines) + "\n",
                              capture_output=True, text=True, timeout=60).stdout
         replies = {r["id"]: r for r in map(json.loads, out.splitlines())}
@@ -147,7 +155,7 @@ def write_save(game, pieces, status=0, checks=()):
     h.load()
     import pickle
     from NetUtils import ClientStatus, NetworkItem
-    piece = h.contract_piece_id()
+    piece = hitman.contract_piece_id()
     items = [NetworkItem(piece, 1000 + i, 1, 1) for i in range(pieces)] + [NetworkItem(piece + 1, 5, 1, 0)]
     save = {"received_items": {(0, 1, True): items, (0, 1, False): items},
             "client_game_state": {(0, 1): ClientStatus(status)}, "location_checks": {(0, 1): set(checks)}}
@@ -171,7 +179,9 @@ class Games(unittest.TestCase):
         self.assertRegex(Path(game).name, r"^AP_\d+\.zip$")
         self.assertEqual(h.progress({"game_file": game}),
                          {"goal_mode": "number_of_completions", "done": 0, "needed": 10, "complete": False,
-                          "difficulty": "professional", "checks": 0})
+                          "difficulty": "professional", "detail": "professional", "checks": 0,
+                          "total": h.progress({"game_file": game})["total"]})
+        self.assertGreater(h.progress({"game_file": game})["total"], 100)
         self.assertEqual(sorted(os.listdir(h.ARCHIPELAGO / "output")), before)
 
     def test_every_setting_reaches_the_game(self):
@@ -198,8 +208,8 @@ class Games(unittest.TestCase):
                     "min_number_of_targets": 2, "min_number_of_complications": 2}
         self.assertEqual(validate(changed), [])
         text = spoiler(self.make(**changed))
-        for key, value in h.to_yaml_options(changed).items():
-            t = h.mod_options()[key]
+        for key, value in hitman.to_yaml_options(changed).items():
+            t = hitman.mod_options()[key]
             option = t.from_any(value)
             line = re.search("^" + re.escape(getattr(t, "display_name", key) + ":") + r"[ ]*(.*)$", text, re.M)
             self.assertIsNotNone(line, key)

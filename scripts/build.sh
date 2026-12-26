@@ -7,7 +7,10 @@ app="build/HITMAN solo archipelago.app"
 swift build -c release >build/release.log 2>&1 || { grep error: build/release.log; exit 1; }
 new="build/.new.app"; mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/SoloApp" "$new/Contents/MacOS/HITMAN solo archipelago"
-cp helper/solo_helper.py scripts/patcher-wrapper.sh "$new/Contents/Resources/"
+cp scripts/patcher-wrapper.sh "$new/Contents/Resources/"
+mkdir -p "$new/Contents/Resources/games"
+cp helper/solo_helper.py helper/generic.py "$new/Contents/Resources/"
+cp helper/games/*.py "$new/Contents/Resources/games/"
 cp "$icon" "$new/Contents/Resources/AppIcon.icns"
 chmod +x "$new/Contents/Resources/patcher-wrapper.sh"
 cat > "$new/Contents/Info.plist" <<'PLIST'

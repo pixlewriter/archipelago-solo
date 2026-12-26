@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "helper"))
 import solo_helper as helper
+from games import hitman
 
 HOME = Path.home()
 PEACOCK_PORT, SERVER_PORT = 8099, 38299
@@ -71,7 +72,7 @@ class Switching(unittest.TestCase):
         from worlds.hitman_woa.locations import goal_table
         cls.level_names = list(goal_table.values())
         from worlds.AutoWorld import AutoWorldRegister
-        full_id = AutoWorldRegister.world_types[helper.GAME].location_name_to_id["Paris Completed"]
+        full_id = AutoWorldRegister.world_types[hitman.WORLD].location_name_to_id["Paris Completed"]
         cls.paris_challenge = f"00000000-0000-0000-0000-00{full_id}"
 
     @classmethod
@@ -161,7 +162,7 @@ class SaveAndContinue(unittest.TestCase):
             except OSError:
                 await asyncio.sleep(0.1)
         try:
-            await ws.send(json.dumps([{"cmd": "Connect", "game": helper.GAME, "name": helper.SLOT, "password": "",
+            await ws.send(json.dumps([{"cmd": "Connect", "game": hitman.WORLD, "name": hitman.SLOT, "password": "",
                                        "uuid": str(uuid.uuid4()), "tags": [], "items_handling": 7, "slot_data": False,
                                        "version": {"major": 0, "minor": 6, "build": 8, "class": "Version"}}]))
             checked, items = None, []
@@ -185,10 +186,10 @@ class SaveAndContinue(unittest.TestCase):
 
     def test_save_stop_continue(self):
         with tempfile.TemporaryDirectory(prefix="solo integration ") as d:
-            game = helper.generate({"settings": helper.DEFAULTS | {"starting_location": "paris"}, "out_dir": d})["file"]
+            game = helper.generate({"settings": hitman.DEFAULTS | {"starting_location": "paris"}, "out_dir": d})["file"]
             helper.load()
             from worlds.AutoWorld import AutoWorldRegister
-            paris = AutoWorldRegister.world_types[helper.GAME].location_name_to_id["Paris Completed"]
+            paris = AutoWorldRegister.world_types[hitman.WORLD].location_name_to_id["Paris Completed"]
             server = self.serve(game)
             asyncio.run(self.session(paris))
             self.exit(server)
