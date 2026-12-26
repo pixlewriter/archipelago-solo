@@ -126,7 +126,7 @@ public actor MacServices: Services {
         }
         if g.isShared { try await waitForRoom(p) }
         guard wanted else { return }
-        popups = try? spawn(config.popupCommand + ["--name", g.player, "--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
+        popups = try? spawn(config.popupCommand + ["--name=\(g.player)", "--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
                             log: config.logs.appending(path: "popups.log"))
     }
 
@@ -157,7 +157,7 @@ public actor MacServices: Services {
 
     public func startClient(player: String) async throws {
         let existing = Set(launcherLogs())
-        let p = try launch(.client, config.clientCommand + ["--name", player], in: config.serverFolder)
+        let p = try launch(.client, config.clientCommand + ["--name=\(player)"], in: config.serverFolder)
         let sent = await wait(config.clientLimit, while: p) {
             self.launcherLogs().contains { url in
                 !existing.contains(url)

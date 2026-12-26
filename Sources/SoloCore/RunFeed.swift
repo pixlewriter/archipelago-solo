@@ -70,11 +70,13 @@ struct ServerLog {
     public private(set) var room: RoomStatus?
     /// Checks the room hasn't confirmed yet.
     public private(set) var unsent = 0
+    /// Checks can't be written to disk, so they are only kept while the relay runs.
+    public private(set) var isUnsaved = false
 
     public init() {}
 
     public func clear() {
-        connected = false; items = []; live = []; room = nil; unsent = 0
+        connected = false; items = []; live = []; room = nil; unsent = 0; isUnsaved = false
         saved = Received(items: [], kinds: [:])
     }
 
@@ -90,6 +92,7 @@ struct ServerLog {
             if connected != now.playing { connected = now.playing }
             if room != now.room { room = now.room }
             if unsent != now.unsent { unsent = now.unsent }
+            if isUnsaved != now.unsaved { isUnsaved = now.unsaved }
             if live != now.items { live = now.items; join() }
             return
         }

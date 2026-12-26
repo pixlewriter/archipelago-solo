@@ -267,7 +267,8 @@ import UniformTypeIdentifiers
     private func loadReceived(_ g: Game) async {
         if g.isShared {
             if let s = shared[g.id] { feed.setSaved(s.received) }
-            return await updateShared(g)
+            Task { await updateShared(g) }  // the website can be slow
+            return
         }
         let r = try? await helper.received(in: g.gameFile, game: g.kind)
         if let r, feedGame == g.id { feed.setSaved(r) }

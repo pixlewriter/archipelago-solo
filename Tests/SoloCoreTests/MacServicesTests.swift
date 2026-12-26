@@ -222,6 +222,16 @@ struct Stage {
         #expect(await !good.isAlive(.client))
     }
 
+    @Test func namesThatLookLikeOptionsArePassedWhole() async throws {
+        var stage = try Stage()
+        let said = stage.config.archipelagoLogs.appending(path: "Launcher_new.txt")
+        stage.config.clientCommand = ["/bin/sh", "-c", "echo \"$@ Goal information sent.\" > \"$0\"; exec sleep 30", said.path]
+        let s = MacServices(config: stage.config)
+        try await s.startClient(player: "-Sam-")
+        #expect(try String(contentsOf: said, encoding: .utf8) == "--name=-Sam- Goal information sent.\n")
+        try await s.stopPart(.client)
+    }
+
     @Test func clientThatClosesAfterSendingIsNotReady() async throws {
         var stage = try Stage()
         stage.config.dataSettle = 0.6

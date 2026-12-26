@@ -141,8 +141,13 @@ private actor SlowWeb: Helper {
             try read(#"{"room": "\#(word)"}"#, "")
             #expect(feed.room == status)
         }
+        try read(#"{"unsaved": true}"#, "")
+        #expect(feed.isUnsaved)
+        try read(#"{"unsaved": true}"#, #"{"unsaved": false}"#, "")
+        #expect(!feed.isUnsaved)
+        try read(#"{"unsaved": true}"#, "")
         feed.clear()
-        #expect(feed.room == nil && feed.unsent == 0)
+        #expect(feed.room == nil && feed.unsent == 0 && !feed.isUnsaved)
     }
 
     @Test func hitmansPlacesReadNaturallyFromOthersToo() {

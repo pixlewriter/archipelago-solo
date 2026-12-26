@@ -113,7 +113,7 @@ public sealed partial class LiveServices : IServices
     public async Task StartClient(string player)
     {
         var before = LauncherLogs().ToHashSet();
-        var p = StartPart(Part.Client, [.. config.ClientCommand, "--name", player], config.ArchipelagoFolder);
+        var p = StartPart(Part.Client, [.. config.ClientCommand, $"--name={player}"], config.ArchipelagoFolder);
         var sent = await Wait(config.ClientLimit, () => LauncherLogs().Any(f => !before.Contains(f) && TextOf(f).Contains("Goal information sent.")), p);
         if (sent) await Task.Delay(TimeSpan.FromSeconds(config.DataSettle));
         if (!p.IsRunning) throw new SoloException("The HITMAN client closed. Try again, or open its log.");

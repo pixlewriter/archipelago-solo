@@ -5,11 +5,13 @@ from pathlib import Path
 
 class CheckKeeper:
     """`waiting` hasn't been confirmed by the room. `sent` has, and is remembered because a room that
-    crashes can lose its last minute. Every change is on disk before the call returns."""
+    crashes can lose its last minute. Every change is on disk before the call returns. If the disk refuses, the
+    change is still kept here, and `unsaved` stays true until a later try works."""
 
     def __init__(self, file):
         self.file = Path(file)
         self.waiting, self.sent, self._finished = set(), set(), False
+        self.unsaved = False
         try:
             d = json.loads(self.file.read_text(encoding="utf-8"))
             self.waiting, self.sent = {int(i) for i in d["waiting"]}, {int(i) for i in d["sent"]}
@@ -41,14 +43,21 @@ class CheckKeeper:
     def finished(self, value):
         if value != self._finished:
             self._finished = value
-            self._save()
+            self.save()
 
     def _change(self, waiting, sent):
         if (waiting, sent) != (self.waiting, self.sent):
             self.waiting, self.sent = waiting, sent
-            self._save()
+            self.save()
 
-    def _save(self):
+    def save(self):
+        try:
+            self._write()
+            self.unsaved = False
+        except OSError:
+            self.unsaved = True
+
+    def _write(self):
         new = self.file.with_suffix(".new")
         with open(new, "w", encoding="utf-8") as f:
             json.dump({"waiting": sorted(self.waiting), "sent": sorted(self.sent), "finished": self._finished}, f)

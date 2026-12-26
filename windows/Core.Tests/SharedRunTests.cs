@@ -151,8 +151,12 @@ public sealed class SharedRunTests : IDisposable
             Read($$"""{"room": "{{word}}"}""", "");
             Assert.Equal(status, feed.Room);
         }
+        Read("""{"unsaved": true}""", """{"unsaved": false}""", "");
+        Assert.False(feed.IsUnsaved);
+        Read("""{"unsaved": true}""", "");
+        Assert.True(feed.IsUnsaved);
         feed.Clear();
-        Assert.Equal((null, 0), (feed.Room, feed.Unsent));
+        Assert.Equal((null, 0, false), (feed.Room, feed.Unsent, feed.IsUnsaved));
     }
 
     [Fact] public void HitmansPlacesReadNaturallyFromOthersToo() =>

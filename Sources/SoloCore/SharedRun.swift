@@ -120,12 +120,13 @@ struct RelayLog {
     private(set) var room: RoomStatus?
     private(set) var playing = false
     private(set) var unsent = 0
+    private(set) var unsaved = false
     private(set) var items: [LogItem] = []
     /// Why the room couldn't be reached on the last try.
     private(set) var trouble: String?
 
     private struct Line: Decodable {
-        var room: RoomStatus?, game: Bool?, unsent: Int?, trouble: String?
+        var room: RoomStatus?, game: Bool?, unsent: Int?, unsaved: Bool?, trouble: String?
         var item, place, from, kind: String?
     }
 
@@ -137,6 +138,7 @@ struct RelayLog {
             if let r = l.room { room = r }
             if let g = l.game { playing = g }
             if let u = l.unsent { unsent = u }
+            if let u = l.unsaved { unsaved = u }
             if let t = l.trouble { trouble = t }
             if let item = l.item, let place = l.place {
                 let source = ["", player].contains(l.from ?? "") ? place : "From \(l.from!): \(place)"

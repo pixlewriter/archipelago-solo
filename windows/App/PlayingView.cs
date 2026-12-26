@@ -27,7 +27,7 @@ internal sealed class PlayingView : View
             AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
             return Ui.Column(6, name, line);
         });
-        status = new(() => $"{Seq.Phase}|{string.Join(',', Seq.Parts)}|{model.Feed.Connected}|{string.Join('|', Seq.Steps)}|{Progress()}|{model.Feed.Room}|{model.Feed.Unsent}|{(Shared() is { } s ? $"{s.Old}{string.Join(',', s.Players)}" : "")}", Status);
+        status = new(() => $"{Seq.Phase}|{string.Join(',', Seq.Parts)}|{model.Feed.Connected}|{string.Join('|', Seq.Steps)}|{Progress()}|{model.Feed.Room}|{model.Feed.Unsent}|{model.Feed.IsUnsaved}|{(Shared() is { } s ? $"{s.Old}{string.Join(',', s.Players)}" : "")}", Status);
         bottom = new(() => $"{Seq.Phase}{Def.Kind}", Bottom);
         items = new() { ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()), ItemTemplate = new FuncDataTemplate<LogItem>((i, _) => i is null ? null : Item(i)) };
 
@@ -132,7 +132,7 @@ internal sealed class PlayingView : View
             Part.Client => "HITMAN client", Part.Patcher => "Patcher", _ => Def.Title,
         };
         var words = Ui.Column(2, Ui.Text(name), state.Kind == PartStateKind.Problem ? Ui.Text(state.Message ?? "", 12.5, Ui.Bad)
-            : room?.Problem() is { } why ? Ui.Text(why, 12.5, Ui.Bad)
+            : (room?.Problem() ?? (room is not null && model.Feed.IsUnsaved ? "Checks can't be saved on this computer, so keep this open until they're sent. The disk may be full." : null)) is { } why ? Ui.Text(why, 12.5, Ui.Bad)
             : room is not null && model.Feed.Unsent > 0 ? Ui.Text($"{AppModel.Checks(model.Feed.Unsent)} waiting to be sent", 12.5, Ui.Soft) : null);
         words.VerticalAlignment = VerticalAlignment.Center;
         Button? log = null, retry = null;

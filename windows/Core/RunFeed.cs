@@ -70,11 +70,13 @@ public sealed class RunFeed
     public RoomStatus? Room { get; private set; }
     /// Checks the room hasn't confirmed yet.
     public int Unsent { get; private set; }
+    /// Checks can't be written to disk, so they are only kept while the relay runs.
+    public bool IsUnsaved { get; private set; }
     public event Action? Changed;
 
     public void Clear()
     {
-        (Connected, Items, live, saved, Room, Unsent) = (false, [], [], new([], []), null, 0);
+        (Connected, Items, live, saved, Room, Unsent, IsUnsaved) = (false, [], [], new([], []), null, 0, false);
         Changed?.Invoke();
     }
 
@@ -82,14 +84,14 @@ public sealed class RunFeed
 
     public void Read(string log, string player, bool serverIsRunning, bool shared = false)
     {
-        var was = (Connected, Room, Unsent);
+        var was = (Connected, Room, Unsent, IsUnsaved);
         var changed = false;
         try
         {
             if (serverIsRunning && shared)
             {
                 var now = new RelayLog(Encoding.UTF8.GetString(SafeFile.ReadOnce(log)), player);
-                (Connected, Room, Unsent) = (now.Playing, now.Room, now.Unsent);
+                (Connected, Room, Unsent, IsUnsaved) = (now.Playing, now.Room, now.Unsent, now.Unsaved);
                 if (!live.SequenceEqual(now.Items)) { live = now.Items; changed = Join(); }
             }
             else if (serverIsRunning)
@@ -101,7 +103,7 @@ public sealed class RunFeed
             else Connected = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Connected = false; }
-        if (changed || was != (Connected, Room, Unsent)) Changed?.Invoke();
+        if (changed || was != (Connected, Room, Unsent, IsUnsaved)) Changed?.Invoke();
     }
 
     /// The server saves about once a minute, so its log is ahead of the run's files.

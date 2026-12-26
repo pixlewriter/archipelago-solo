@@ -181,6 +181,18 @@ public sealed class LiveServicesTests : IDisposable
         Assert.False(await good.IsAlive(Part.Client));
     }
 
+    [Fact] public async Task NamesThatLookLikeOptionsArePassedWhole()
+    {
+        stage.Config = stage.Config with { ClientLimit = 15, ClientCommand = stage.Py("named.py", """
+            import sys, time
+            f = open("logs/Launcher_new.txt", "w"); f.write(" ".join(sys.argv[1:]) + " Goal information sent.\n"); f.flush(); time.sleep(60)
+            """) };
+        var s = stage.Services();
+        await s.StartClient("-Sam-");
+        Assert.Equal("--name=-Sam- Goal information sent.", stage.Text("logs/Launcher_new.txt").Trim());
+        await s.StopPart(Part.Client);
+    }
+
     [Fact] public async Task ClientThatClosesAfterSendingIsNotReady()
     {
         stage.Config = stage.Config with { DataSettle = 1.5, ClientCommand = stage.Py("c.py", """

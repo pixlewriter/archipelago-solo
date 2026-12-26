@@ -1,5 +1,5 @@
 """A stand-in for archipelago.gg on this computer, for tests. Its rooms are real Archipelago servers."""
-import contextlib, http.server, io, json, pickle, re, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, uuid, zipfile, zlib
+import contextlib, http.server, io, json, pickle, os, re, socket, subprocess, sys, tempfile, threading, time, urllib.parse, uuid, zipfile, zlib
 from base64 import urlsafe_b64encode
 from email import message_from_bytes
 from pathlib import Path
@@ -29,7 +29,7 @@ def package(items, places):
     return p | {"checksum": data_package_checksum(p)}
 
 
-def made_game(folder, players, seed="12345", starting=None, packages=None, slot_data=None, options=None):
+def made_game(folder, players, seed="12345", starting=None, packages=None, slot_data=None, options=None, groups=()):
     """A game file without the wait for a real one. `players` is [(name, game, {place: (item, owner, flags)})]."""
     load()
     from NetUtils import NetworkSlot, SlotType
@@ -49,6 +49,8 @@ def made_game(folder, players, seed="12345", starting=None, packages=None, slot_
         "precollected_items": {i: (starting or {}).get(i, []) for i in n}, "precollected_hints": {i: set() for i in n},
         "version": (0, 6, 8), "tags": ["AP"], "minimum_versions": {"server": (0, 5, 0), "clients": {i: (0, 5, 0) for i in n}},
         "seed_name": seed, "spheres": [], "datapackage": known, "race_mode": 0}
+    for i, (name, game, members) in enumerate(groups, len(players) + 1):  # item links
+        data["slot_info"][i] = NetworkSlot(name, game, SlotType.group, members)
     file = Path(folder) / f"AP_{seed}.zip"
     with zipfile.ZipFile(file, "w") as z:
         z.writestr(f"AP_{seed}.archipelago", b"\x03" + zlib.compress(pickle.dumps(data)))
@@ -70,7 +72,7 @@ class Room:
         self.file.write_bytes(data)
         self.made, self.password = read_game(data), password
         self.port, self.next_port, self.server, self.lock = 0, None, None, threading.RLock()
-        self.wakes = 0
+        self.wakes, self.pause = 0, self.file.with_suffix(".pause")
         self.log = open(self.file.with_suffix('.log'), 'a')
         self.fails = 0
 
@@ -90,7 +92,7 @@ class Room:
             port = self.next_port or (self.port if self.port > 0 else 0) or spare_port()
             self.next_port = None
             self.server = subprocess.Popen(
-                [sys.executable, "MultiServer.py", "--host", "localhost", "--port", str(port), "--loglevel", "error"]
+                [sys.executable, str(Path(__file__).resolve()), str(self.pause), "--host", "localhost", "--port", str(port), "--loglevel", "error"]
                 + (["--password", self.password] if self.password else []) + [str(self.file)],
                 cwd=ARCHIPELAGO, stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, text=True)
             for _ in range(300):
@@ -113,13 +115,16 @@ class Room:
         with self.lock:
             self.server.kill()
             self.server.wait()
+            self.pause.unlink(missing_ok=True)
 
     def freeze(self):
         """It stays connected but stops answering."""
-        self.server.send_signal(signal.SIGSTOP)
+        self.say("/freeze")
+        while not self.pause.exists():
+            time.sleep(0.01)
 
     def thaw(self):
-        self.server.send_signal(signal.SIGCONT)
+        self.pause.unlink()
 
     def save(self):
         """What the room knows now. The real website saves about once a minute."""
@@ -139,6 +144,11 @@ class Room:
                 except (zlib.error, EOFError, pickle.UnpicklingError):  # still being written
                     time.sleep(0.02)
         return {}
+
+
+def players_in(made):
+    """The real website leaves item links out."""
+    return [[s.name, s.game] for s in made["slot_info"].values() if int(s.type) != 2]
 
 
 class FakeWebsite:
@@ -257,7 +267,7 @@ class FakeWebsite:
                 return 200, "<html>room</html>", keep
             case ["api", "room_status", i] if i in self.rooms:
                 m = self.rooms[i].made
-                return 200, {"tracker": self.rooms[i].tracker, "players": [[s.name, s.game] for s in m["slot_info"].values()],
+                return 200, {"tracker": self.rooms[i].tracker, "players": players_in(m),
                              "last_port": self.rooms[i].port, "last_activity": "", "timeout": 7200, "downloads": []}, keep
             case ["api", "tracker" | "static_tracker" | "slot_data_tracker" as kind, i]:
                 room = next((x for x in self.rooms.values() if x.tracker == i), None)
@@ -266,7 +276,7 @@ class FakeWebsite:
                 p = next((p for x in self.rooms.values() for p in x.made["datapackage"].values() if p["checksum"] == checksum), None)
                 return (200, p, keep) if p else gone
             case ["api", "get_seeds"]:
-                return 200, [{"seed_id": s, "creation_time": "", "players": [[p.name, p.game] for p in read_game(d)["slot_info"].values()]}
+                return 200, [{"seed_id": s, "creation_time": "", "players": players_in(read_game(d))}
                              for s, (d, o, _) in self.seeds.items() if o == owner], keep
             case ["api", "get_rooms"]:
                 return 200, [{"room_id": x.id, "seed_id": x.seed, "tracker": x.tracker, "last_port": x.port}
@@ -301,3 +311,26 @@ class FakeWebsite:
                 "player_items_received": each("received_items", "items", [], lambda v: [list(i) for i in v], (True,)),
                 "player_checks_done": each("location_checks", "locations", (), sorted),
                 "player_status": each("client_game_state", "status", 0, int)}
+
+
+def serve_room():
+    """Archipelago's server, with a command that makes it stop answering. Pausing a program isn't possible on every computer."""
+    import asyncio
+    pause = Path(sys.argv.pop(1))
+    os.chdir(ARCHIPELAGO)
+    sys.path.insert(0, str(ARCHIPELAGO))
+    import MultiServer
+
+    def freeze(self):
+        pause.touch()
+        while pause.exists():
+            time.sleep(0.02)
+        return True
+    MultiServer.ServerCommandProcessor._cmd_freeze = freeze
+    MultiServer.ServerCommandProcessor.commands["freeze"] = freeze
+    with contextlib.suppress(asyncio.CancelledError):
+        asyncio.run(MultiServer.main(MultiServer.parse_args()))
+
+
+if __name__ == "__main__":
+    serve_room()

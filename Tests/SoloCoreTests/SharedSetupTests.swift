@@ -8,6 +8,8 @@ private actor RoomHelper: Helper {
     var calls: [String] = []
     var isDown = false
     func setDown(_ v: Bool) { isDown = v }
+    var isSlow = false
+    func setSlow(_ v: Bool) { isSlow = v }
     let usual = FakeHelper()
     func describe(_ g: GameKind) async throws -> Description {
         var d = try await usual.describe(g)
@@ -40,7 +42,8 @@ private actor RoomHelper: Helper {
                                                           .init(name: "Kim", game: "Terraria", kind: .terraria, blocked: "This run uses Calamity, which this app doesn't set up.")])
     }
     func shared(run: URL, game: GameKind) async throws -> SharedState {
-        SharedState(progress: .init(goalMode: "checks", done: 1, needed: 9, complete: false, detail: "", checks: 1, total: 9), players: [], received: Received(items: [], kinds: [:]),
+        if isSlow { try await Task.sleep(for: .seconds(6)) }
+        return SharedState(progress: .init(goalMode: "checks", done: 1, needed: 9, complete: false, detail: "", checks: 1, total: 9), players: [], received: Received(items: [], kinds: [:]),
                     warning: "Your add-on isn't the same version.")
     }
     func useRoom(at link: String, run: URL) async throws -> MadeRoom {
@@ -215,6 +218,20 @@ private actor RoomHelper: Helper {
         await m.play(g)
         #expect(m.warning?.text == "Your add-on isn't the same version." && !m.isPlaying)
         #expect(await services.calls.isEmpty)
+    }
+
+    @Test func aSlowWebsiteDoesntHoldUpThePlayingScreen() async throws {
+        let (m, _) = app()
+        await helper.setSlow(true)
+        await m.lookUp("https://archipelago.gg/room/found")
+        await m.join(0)
+        await m.play(try #require(m.games.first))
+        #expect(m.isPlaying)
+        let began = ContinuousClock.now
+        await m.updateFeed()
+        await m.updatePlayingProgress()
+        #expect(ContinuousClock.now - began < .seconds(3))
+        await m.updateFeed()
     }
 
     /// The real helper and generator, and a stand-in website.

@@ -142,9 +142,14 @@ def generate_shared(args):
         if one.casefold() in [x.casefold() for x in names[:n]]:
             raise ValueError(f"Two players are called {next(x for x in names if x.casefold() == one.casefold())}.")
     file = create(files, args["out_dir"])
-    slots = sorted((n, s) for n, s in read_made(file)["slot_info"].items() if int(s.type) != 2)  # not item groups
+    slots = players_of(file)
     return {"file": str(file), "seed": file.stem.removeprefix("AP_"), "slot": next(n for n, s in slots if s.name == name),
             "players": [{"name": s.name, "game": s.game} for _, s in slots]}
+
+
+def players_of(file):
+    """(number, slot) for each real player. The website leaves item links out too."""
+    return sorted((n, s) for n, s in read_made(file)["slot_info"].items() if int(s.type) != 2)
 
 
 def read_made(file):
@@ -161,7 +166,7 @@ def session(file):
     """The website's name for whoever made a room. Anyone who has it can manage those rooms, so it is never shown."""
     try:
         return str(uuid.UUID(file.read_text().strip()))
-    except (OSError, ValueError):
+    except (FileNotFoundError, ValueError):  # any other trouble may pass, and a new name would give up the old rooms
         file.parent.mkdir(parents=True, exist_ok=True)
         new = file.with_suffix(".new")
         new.unlink(missing_ok=True)
@@ -190,7 +195,7 @@ def make_room(args):
     folder = Path(args["run_dir"])
     try:
         return open_room(folder, Path(args["session_file"]))
-    except (Unreachable, RoomGone, KeyError):
+    except (Unreachable, RoomGone, KeyError, OSError):
         by_hand = folder / "Game to upload.zip"  # not named like a game, or it could be taken for the run's own
         if not by_hand.exists():
             by_hand.write_bytes(for_upload(game_file(folder)))
@@ -212,7 +217,7 @@ def open_room(folder, session_file):
         seeds = {s["seed_id"]: s["players"] for s in web.owned("get_seeds")}
         found = []
         if "known_seeds" in done:  # did the last upload arrive after all?
-            players = [[s.name, s.game] for _, s in sorted(read_made(file)["slot_info"].items())]
+            players = [[s.name, s.game] for _, s in players_of(file)]
             others = {shared.read(f, {}).get("seed_page") for f in folder.parent.glob("*/making.json")}
             found = [i for i, p in seeds.items() if i not in done["known_seeds"] and i not in others and p == players]
         if len(found) != 1:
@@ -229,7 +234,7 @@ def use_room(args):
     """A room the person made themselves, after an upload that didn't work here."""
     folder = Path(args["run_dir"])
     found = Website(shared.SITE).room(room_id(args["link"], shared.SITE))
-    here = [{"name": s.name, "game": s.game} for _, s in sorted(read_made(game_file(folder))["slot_info"].items())]
+    here = [{"name": s.name, "game": s.game} for _, s in players_of(game_file(folder))]
     if found["players"] != here:
         raise ValueError("That room is for a different game.")
     return {"room": found["room"], "tracker": found["tracker"], "seed_page": None}

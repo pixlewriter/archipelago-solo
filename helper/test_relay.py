@@ -158,9 +158,19 @@ class RightRoom(Base):
     def test_a_joined_run_refuses_other_players(self):
         self.start(self.room, seed=None, folder="joined", players=[{"name": "Robin", "game": "Meadow"}, {"name": "Alex", "game": "Quarry"}])
         r, g = self.relay(), self.game(sign_in=False)
-        self.assertTrue(until(lambda: "wrong room" in r.all("room")))
+        self.assertTrue(until(lambda: "wrong room" in r.all("room"), 60))
         self.assertEqual(g.seen, [])
         self.assertIsNone(json.loads((self.run_dir / "room.json").read_text())["seed"])
+
+    def test_a_joined_run_waits_while_its_room_wakes(self):
+        """Its old port can belong to another room by the first time it is played."""
+        self.site.rooms[self.room].wake()
+        other = self.site.take_port(self.room, made_game(self.folder, [("Alex", "Quarry", {})], seed="999"))
+        self.start(self.room, seed=None, folder="joined")
+        r = self.relay()
+        self.assertTrue(until(lambda: "connected" in r.all("room"), 25), r.all("room"))
+        self.assertNotIn("wrong room", r.all("room"))
+        self.assertEqual(self.site.checks_at(other), set())
 
     def test_a_room_file_without_a_seed_joins(self):
         """The apps leave empty values out."""
@@ -238,6 +248,31 @@ class NoCheckIsLost(Base):
         self.arrives({1001, 1002, 1003})
         self.assertTrue(until(lambda: self.unsent() == set()))
         self.assertIn("reconnecting", r.all("room"))
+
+    def test_a_check_that_cannot_be_saved_is_still_sent(self):
+        r, g = self.ready()
+        block = self.run_dir / "unsent.new"  # the file can't be written while a folder has its name
+        block.mkdir()
+        g.check(1001)
+        self.arrives({1001})
+        self.site.sleep(self.room)
+        g.check(1002)
+        self.arrives({1001, 1002})
+        self.assertFalse(g.closed)
+        self.assertEqual(r.all("unsaved"), [True])
+        block.rmdir()
+        self.assertTrue(until(lambda: r.all("unsaved") == [True, False], 15))
+        self.assertEqual(CheckKeeper(self.run_dir / "unsent.json").sent, {1001, 1002})
+
+    def test_other_files_that_cannot_be_saved_do_not_stop_it(self):
+        for name in ("places.json", "starting.json", "room.new"):
+            (self.run_dir / name).mkdir()
+        self.info["seed"] = None
+        (self.run_dir / "room.json").write_text(json.dumps(self.info))
+        r, g = self.ready()
+        g.check(1001)
+        self.arrives({1001})
+        self.assertEqual(r.all("room"), ["connecting", "connected"])
 
     def test_a_drop_after_sending_before_the_room_confirms(self):
         r, g = self.ready()
@@ -326,13 +361,42 @@ class NoCheckIsLost(Base):
     def test_the_game_sees_one_sign_in(self):
         r, g = self.ready()
         g.check(1001)
+        self.assertTrue(until(lambda: g.got("RoomUpdate") and len(g.got("ReceivedItems")) == 2))
         for n in range(1, 4):
             self.site.sleep(self.room)
-            self.assertTrue(until(lambda: len([m for m in g.got("ReceivedItems") if m["index"] == 0]) > n))
+            self.assertTrue(until(lambda: len(g.got("RoomUpdate")) > n))
+        time.sleep(1)
         self.assertEqual((len(g.got("RoomInfo")), len(g.got("Connected"))), (1, 1))
         self.assertFalse(g.closed)
         self.assertEqual(g.got("RoomUpdate")[-1]["checked_locations"], [1001])
-        self.assertEqual([i["item"] for i in g.got("ReceivedItems")[-1]["items"]], [9, 1])
+        # HITMAN's Contract Pieces are counted as they come, so nothing may come twice.
+        self.assertEqual([(m["index"], [i["item"] for i in m["items"]]) for m in g.got("ReceivedItems")], [(0, [9]), (1, [1])])
+
+    def test_items_found_while_away_come_once(self):
+        r, g = self.ready()
+        g.check(1001)
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 2))
+        self.site.sleep(self.room)
+        g.check(1003)
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 3))
+        self.site.rooms[self.room].say("/send Robin Meadow item 1")  # after a drop, new ones still arrive
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 4))
+        self.assertEqual([(m["index"], [i["item"] for i in m["items"]]) for m in g.got("ReceivedItems")], [(0, [9]), (1, [1]), (2, [3]), (3, [1])])
+        g.say({"cmd": "Sync"})  # a game that asks gets everything
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 5))
+        last = g.got("ReceivedItems")[-1]
+        self.assertEqual((last["index"], [i["item"] for i in last["items"]]), (0, [9, 1, 3, 1]))
+
+    def test_items_a_room_forgot_do_not_come_twice(self):
+        r, g = self.ready()
+        self.site.rooms[self.room].save()
+        g.check(1001)
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 2 and self.unsent() == set()))
+        self.site.rooms[self.room].crash()  # it lost the check, which the relay then sends again
+        self.arrives({1001})
+        g.check(1003)
+        self.assertTrue(until(lambda: len(g.got("ReceivedItems")) == 3))
+        self.assertEqual([(m["index"], [i["item"] for i in m["items"]]) for m in g.got("ReceivedItems")], [(0, [9]), (1, [1]), (2, [3])])
 
     def test_a_game_gets_answers_it_was_waiting_for(self):
         """Its questions, what it follows and its tags still count after a drop."""

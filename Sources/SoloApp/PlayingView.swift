@@ -117,7 +117,7 @@ struct PlayingView: View {
                     Text(why).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58))
                 }
                 if p == .server, isShared, state == .running {
-                    if let why = model.feed.room?.problem {
+                    if let why = model.feed.room?.problem ?? (model.feed.isUnsaved ? "Checks can't be saved on this computer, so keep this open until they're sent. The disk may be full." : nil) {
                         Text(why).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58))
                     } else if model.feed.unsent > 0 {
                         Text("\(AppModel.checks(model.feed.unsent)) waiting to be sent").font(.callout).foregroundStyle(Color.soft)

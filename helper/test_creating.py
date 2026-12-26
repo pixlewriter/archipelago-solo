@@ -2,6 +2,8 @@ import json, os, stat, tempfile, unittest, zipfile
 from pathlib import Path
 
 import creating, shared, solo_helper, website
+from unittest import mock
+
 from fake_website import FakeWebsite, made_game, read_game
 from games import GAMES
 
@@ -126,10 +128,10 @@ class Uploading(Base):
         self.session.parent.mkdir()
         self.run_dir = self.game()
 
-    def game(self, name="run", seed="12345"):
+    def game(self, name="run", seed="12345", **more):
         d = self.folder / "Games" / name
         d.mkdir(parents=True)
-        file = made_game(d, [("Robin", "Meadow", {1001: (1, 2, 1)}), ("Sam", "Quarry", {})], seed=seed)
+        file = made_game(d, [("Robin", "Meadow", {1001: (1, 2, 1)}), ("Sam", "Quarry", {})], seed=seed, **more)
         with zipfile.ZipFile(file, "a") as z:
             z.writestr("AP_12345_P2_Sam.apmc", b"\x00\x01")
         return d
@@ -203,6 +205,27 @@ class Uploading(Base):
         self.assertNotIn(session, json.dumps(r))
         self.make(self.game("c"))
         self.assertEqual(self.session.read_text().strip(), session)
+
+    def test_item_links_are_not_players(self):
+        folder = self.game("linked", seed="55", groups=[("Together", "Meadow", [1, 2])])
+        by_hand = self.site.add_room(next(folder.glob("AP_*.zip")))
+        self.assertEqual(creating.use_room({"run_dir": str(folder), "link": self.site.link(by_hand)})["room"], by_hand)
+        before = self.counts()
+        self.site.fail_next("/uploads", "lost reply")
+        with self.assertRaises(ValueError):
+            self.make(folder)
+        self.make(folder)
+        self.assertEqual(self.counts(), (before[0] + 1, before[1] + 1))
+
+    def test_a_session_that_cannot_be_read_is_kept(self):
+        """A new one would give up the rooms made with it."""
+        self.make()
+        session = self.session.read_text()
+        real = Path.read_text
+        with mock.patch.object(Path, "read_text", lambda f, *a, **k: (_ for _ in ()).throw(PermissionError()) if f == self.session else real(f, *a, **k)):
+            with self.assertRaisesRegex(ValueError, "^The room couldn't be made.$"):
+                self.make(self.game("b"))
+        self.assertEqual(self.session.read_text(), session)
 
     def test_a_link_pasted_by_hand_has_to_be_this_game(self):
         good, bad = self.site.add_room(next(self.run_dir.glob("AP_*.zip"))), None

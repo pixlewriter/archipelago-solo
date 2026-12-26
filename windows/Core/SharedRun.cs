@@ -75,11 +75,12 @@ internal sealed class RelayLog
     internal RoomStatus? Room { get; }
     internal bool Playing { get; }
     internal int Unsent { get; }
+    internal bool Unsaved { get; }
     internal List<LogItem> Items { get; } = [];
     /// Why the room couldn't be reached on the last try.
     internal string? Trouble { get; }
 
-    private sealed record Line(string? Room, bool? Game, int? Unsent, string? Trouble, string? Item, string? Place, string? From, string? Kind);
+    private sealed record Line(string? Room, bool? Game, int? Unsent, bool? Unsaved, string? Trouble, string? Item, string? Place, string? From, string? Kind);
 
     internal RelayLog(string text, string player)
     {
@@ -93,6 +94,7 @@ internal sealed class RelayLog
             Room = RoomStatuses.Of(l.Room) ?? Room;
             Playing = l.Game ?? Playing;
             Unsent = l.Unsent ?? Unsent;
+            Unsaved = l.Unsaved ?? Unsaved;
             Trouble = l.Trouble ?? Trouble;
             if (l is { Item: { } item, Place: { } place })
                 Items.Add(new(item, string.IsNullOrEmpty(l.From) || l.From == player ? place : $"From {l.From}: {place}", l.Kind ?? ""));

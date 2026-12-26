@@ -31,6 +31,16 @@ def tell(**what):
     print(json.dumps(what), flush=True)
 
 
+def save(file, what):
+    """For notes the relay can do without. A full disk mustn't cut off the room."""
+    new = file.with_suffix(".new")
+    try:
+        new.write_text(json.dumps(what), encoding="utf-8")
+        replace(new, file)
+    except OSError as e:
+        print(f"{file.name} couldn't be saved: {e.strerror}", file=sys.stderr, flush=True)
+
+
 class Room:
     """The way to the room, wherever it is now."""
 
@@ -68,9 +78,7 @@ class Room:
 
     def remember(self, seed):
         self.info["seed"] = seed
-        new = self.file.with_suffix(".new")
-        new.write_text(json.dumps(self.info), encoding="utf-8")
-        replace(new, self.file)
+        save(self.file, self.info)
 
 
 class Own:
@@ -80,7 +88,7 @@ class Own:
         self.room, self.keeper = room, keeper
         self.ws, self.signed, self.goal_there = None, False, False
         self.names, self.players, self.items = {}, {}, []
-        self.shown, self.unsent = collections.Counter(), None
+        self.shown, self.unsent, self.unsaved = collections.Counter(), None, False
         self.places = None  # what this player has, once the room said so
         self.status = None
         self.changed = asyncio.Event()
@@ -97,7 +105,17 @@ class Own:
         if self.left != self.unsent:
             self.unsent = self.left
             tell(unsent=self.unsent)
+        if self.keeper.unsaved != self.unsaved:
+            self.unsaved = self.keeper.unsaved
+            tell(unsaved=self.unsaved)
         self.changed.set()
+
+    async def keep_saving(self):
+        while True:
+            await asyncio.sleep(5)
+            if self.keeper.unsaved:
+                self.keeper.save()
+                self.say_unsent()
 
     async def run(self):
         delay, been, wrong = 1, False, 0
@@ -114,7 +132,7 @@ class Own:
                 delay = 30
             except WrongRoom:  # usually another room that got the port of this one while it slept
                 wrong += 1
-                self.say_status("wrong room" if not self.room.info["seed"] or wrong > 5 else "reconnecting" if been else "connecting")
+                self.say_status("wrong room" if wrong > 5 else "reconnecting" if been else "connecting")
             except Unreachable as e:
                 if not been:
                     tell(trouble=str(e))
@@ -172,7 +190,7 @@ class Own:
         self.players = slots
         has = set(c["checked_locations"])
         self.places = has | set(c["missing_locations"])
-        (self.room.file.parent / "places.json").write_text(json.dumps(sorted(self.places)), encoding="utf-8")
+        save(self.room.file.parent / "places.json", sorted(self.places))
         self.keeper.only(self.places)
         self.keeper.confirm(has)
         self.keeper.lost(self.keeper.sent - has)
@@ -215,7 +233,7 @@ class Own:
             return
         starting = [i["item"] for i in self.items if i["location"] == -2]
         if starting:
-            (self.room.file.parent / "starting.json").write_text(json.dumps(starting), encoding="utf-8")
+            save(self.room.file.parent / "starting.json", starting)
         seen = collections.Counter()
         for i in self.items:
             key = (i["item"], i["location"], i["player"])
@@ -240,6 +258,7 @@ class Link:
         self.up = None
         self.hello, self.welcomed, self.repeat = None, False, False
         self.queue, self.asked, self.follows, self.status = [], [], set(), None
+        self.there, self.given = [], []  # the items the room lists, and those the game was given
 
     @property
     def listens(self): return bool(LISTENERS & set(self.hello.get("tags") or ())) if self.hello else False
@@ -284,6 +303,8 @@ class Link:
                 self.hello = c
             case "ConnectUpdate" if self.hello:
                 self.hello |= {k: v for k, v in c.items() if k in ("tags", "items_handling")}
+            case "Sync":
+                self.given = []  # it wants everything again
             case "SetNotify":
                 self.follows |= {k for k in c.get("keys", ()) if isinstance(k, str)}
             case "LocationChecks" if not self.listens:
@@ -340,6 +361,20 @@ class Link:
             await self.transmit(ws, commands)
         self.up = ws
 
+    def new_items(self, c):
+        """What the game hasn't been given. A room lists everything again after a drop, and may have lost a minute,
+        but some games count each item as it comes."""
+        self.there = self.there[:c["index"]] + c["items"]
+        key = lambda i: (i["item"], i["location"], i["player"])
+        had, new = collections.Counter(map(key, self.given)), []
+        for i in self.there:
+            if had[key(i)]:
+                had[key(i)] -= 1
+            else:
+                new.append(i)
+        start, self.given = len(self.given), self.given + new
+        return c | {"index": start, "items": new}
+
     async def from_room(self, ws, message):
         commands, changed = json.loads(message), False
         for n, c in enumerate(commands):
@@ -352,11 +387,17 @@ class Link:
                 self.welcomed = True
                 if not self.listens:
                     self.show(True)
+            elif c["cmd"] == "ReceivedItems":
+                new = self.new_items(c)
+                if new != c:
+                    commands[n], changed = new if new["items"] else None, True
             elif c["cmd"] in ANSWERS.values():
                 first = next((a for a in self.asked if ANSWERS[a["cmd"]] == c["cmd"]), None)
                 if first is not None:
                     self.asked.remove(first)
-        await self.game.send(json.dumps(commands) if changed else message)
+        commands = [c for c in commands if c]
+        if commands:
+            await self.game.send(json.dumps(commands) if changed else message)
         if self.welcomed and not self.up:
             await self.catch_up(ws)
 
@@ -381,7 +422,7 @@ async def main():
     room = Room(args.run, args.site)
     own = Own(room, CheckKeeper(room.file.parent / "unsent.json"))
     async with serve(lambda game: Link(game, room, own).run(), "localhost", args.port, max_size=None, ping_interval=None, close_timeout=1):
-        keep = asyncio.create_task(own.run())
+        keep, saving = asyncio.create_task(own.run()), asyncio.create_task(own.keep_saving())
         keep.add_done_callback(lambda t: t.cancelled() or not t.exception() or stop.set())
         await stop.wait()
         if keep.done() and keep.exception():
@@ -395,6 +436,9 @@ async def main():
                 await asyncio.wait_for(own.changed.wait(), max(0.01, end - time.monotonic()))
             except asyncio.TimeoutError:
                 pass
+        saving.cancel()
+        if own.keeper.unsaved:
+            own.keeper.save()
         tell(unsent=own.left)
         if own.ws:
             await own.ws.close()
