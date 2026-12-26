@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Builds "build/HITMAN solo archipelago.app". Usage: scripts/build.sh [icon.icns]
+# Builds "build/Archipelago.app". Usage: scripts/build.sh [icon.icns]
 set -e
 cd "${0:h}/.."
-icon="${1:-$HOME/HITMAN-Archipelago/HITMAN solo archipelago.app/Contents/Resources/AppIcon.icns}"
-app="build/HITMAN solo archipelago.app"
+icon="${1:-scripts/AppIcon.icns}"
+app="build/Archipelago.app"
 swift build -c release >build/release.log 2>&1 || { grep error: build/release.log; exit 1; }
 new="build/.new.app"; mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/SoloApp" "$new/Contents/MacOS/HITMAN solo archipelago"
+cp "$(swift build -c release --show-bin-path)/SoloApp" "$new/Contents/MacOS/Archipelago"
 cp scripts/patcher-wrapper.sh "$new/Contents/Resources/"
 mkdir -p "$new/Contents/Resources/games"
 cp helper/solo_helper.py helper/generic.py "$new/Contents/Resources/"
@@ -17,9 +17,9 @@ cat > "$new/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>HITMAN solo archipelago</string>
-<key>CFBundleIdentifier</key><string>local.hitman-solo-archipelago</string>
-<key>CFBundleExecutable</key><string>HITMAN solo archipelago</string>
+<key>CFBundleName</key><string>Archipelago</string>
+<key>CFBundleIdentifier</key><string>local.archipelago-solo</string>
+<key>CFBundleExecutable</key><string>Archipelago</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>

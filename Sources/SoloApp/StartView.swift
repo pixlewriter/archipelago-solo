@@ -16,7 +16,7 @@ struct StartView: View {
             }
             if model.importIsWaiting {
                 HStack {
-                    Text("Your current run will appear here once you type /exit in the old game server window.")
+                    Text("Your HITMAN runs will appear here once the old app is closed. If a game is running there, save and stop it first.")
                     Spacer()
                     Button("Check again") { Task { await model.refresh() } }.buttonStyle(SoloButton())
                 }

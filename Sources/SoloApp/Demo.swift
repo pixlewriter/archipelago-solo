@@ -60,7 +60,7 @@ import SwiftUI
         let store = GameStore(root: base.appending(path: "Games"), support: base.appending(path: "Support"), helper: helper) {
             try FileManager.default.removeItem(at: $0)  // demo games never reach the real Trash
         }
-        return AppModel(helper: helper, services: services, store: store, oldRun: nil)
+        return AppModel(helper: helper, services: services, store: store, old: nil)
     }
 
     static func takePicturesIfAsked(model: AppModel, window: NSWindow) {

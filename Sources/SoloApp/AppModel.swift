@@ -13,7 +13,7 @@ import SoloCore
     private(set) var isReady = false
     /// Games that can't be played yet, and what is missing.
     private(set) var unavailable: [GameKind: String] = [:]
-    /// The old launcher's server is still running, so its game can't be copied yet.
+    /// Something from the old app or launcher is still running, so its runs can't be copied yet.
     private(set) var importIsWaiting = false
     var message: String?
 
@@ -21,17 +21,16 @@ import SoloCore
     let store: GameStore
     private let helper: Helper
     private let services: Services
-    /// The old launcher's run, copied once. Nil for test copies of the app.
-    private let oldRun: URL?
+    /// Runs from before this app, copied once. Nil for test copies of the app.
+    private let old: AppStorage.Old?
 
-    init(helper: Helper, services: Services, store: GameStore, oldRun: URL?) {
-        self.helper = helper; self.services = services; self.store = store; self.oldRun = oldRun
+    init(helper: Helper, services: Services, store: GameStore, old: AppStorage.Old?) {
+        self.helper = helper; self.services = services; self.store = store; self.old = old
         sequence = LaunchSequence(services: services, store: store)
     }
 
     static func live() -> AppModel {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let folder = home.appending(path: "HITMAN-Archipelago")
         let storage = AppStorage.of(app: Bundle.main.bundleURL, home: home)
         let resources = Bundle.main.resourceURL ?? Bundle.main.bundleURL
         let config = MacConfig.live(resources: resources, logs: storage.support.appending(path: "Logs"))
@@ -41,7 +40,7 @@ import SoloCore
                                   log: config.logs.appending(path: "helper.log"))
         return AppModel(helper: helper, services: services,
                         store: GameStore(root: storage.runs, support: storage.support, helper: helper),
-                        oldRun: storage.isReal ? folder.appending(path: "Solo Run/Game") : nil)
+                        old: storage.old)
     }
 
     var isPlaying: Bool { [.starting, .playing, .stopping].contains(sequence.phase) }
@@ -57,19 +56,22 @@ import SoloCore
     }
 
     func refresh() async {
-        await importOldRun()
+        await copyOldRuns()
         games = store.games()
         for g in games { progress[g.id] = try? await store.progress(of: g) }
         games = store.games()  // some may have turned out to be damaged
     }
 
-    private func importOldRun() async {
-        guard let oldRun else { return }
-        let serverRunning = await services.leftovers().contains { $0.part == .server }
+    private func copyOldRuns() async {
+        guard let old, store.canMigrate(from: old.games) || store.canImport(from: old.launcherRun) else { return }
+        // Copying a run while it is being played would leave its newest progress behind.
+        let running = await services.leftovers().contains { $0.part == .server }
+            || !NSRunningApplication.runningApplications(withBundleIdentifier: "local.hitman-solo-archipelago").isEmpty
         do {
-            _ = try store.importExisting(from: oldRun, serverRunning: serverRunning)
-            importIsWaiting = serverRunning && store.canImport(from: oldRun)
-        } catch { message = "Your current run couldn't be copied. \(error.localizedDescription)" }
+            _ = try store.migrate(from: old.games, oldSupport: old.support, somethingRunning: running)
+            if !store.canMigrate(from: old.games) { _ = try store.importExisting(from: old.launcherRun, serverRunning: running) }
+            importIsWaiting = running && (store.canMigrate(from: old.games) || store.canImport(from: old.launcherRun))
+        } catch { message = "Your HITMAN runs couldn't be copied. \(error.localizedDescription)" }
     }
 
     func openPicker() async {

@@ -2,7 +2,8 @@ import Foundation
 
 /// Every game has its own folder, named by an ID that never changes.
 @MainActor public final class GameStore {
-    private let root, support: URL
+    let root: URL
+    private let support: URL
     private let helper: Helper
     private let trash: (URL) throws -> Void
     private let files = FileManager.default
@@ -132,6 +133,45 @@ import Foundation
             try? files.removeItem(at: draft)
             throw error
         }
+    }
+
+    // MARK: Runs from the HITMAN-only app
+
+    private var migrationMarker: URL { support.appending(path: "migrated") }
+
+    private static func runFolders(in folder: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { UUID(uuidString: $0) != nil }.sorted()
+    }
+
+    public func canMigrate(from oldGames: URL) -> Bool {
+        !files.fileExists(atPath: migrationMarker.path) && !Self.runFolders(in: oldGames).isEmpty
+    }
+
+    /// Copies every run from the HITMAN-only app, once, and returns how many. The originals stay.
+    /// The marker is written last, so a move that stopped halfway goes on where it was.
+    public func migrate(from oldGames: URL, oldSupport: URL, somethingRunning: Bool) throws -> Int {
+        guard !somethingRunning, canMigrate(from: oldGames) else { return 0 }
+        var copied = 0
+        for id in Self.runFolders(in: oldGames) {
+            let target = root.appending(path: id)
+            if files.fileExists(atPath: target.path) { continue }
+            let draft = root.appending(path: ".creating-\(UUID().uuidString)")
+            do {
+                try files.copyItem(at: oldGames.appending(path: id), to: draft)
+                try files.moveItem(at: draft, to: target)
+            } catch {
+                try? files.removeItem(at: draft)
+                throw error
+            }
+            copied += 1
+        }
+        // The old launcher's run is one of these already, and the last settings are still wanted.
+        for name in ["imported", "last-settings.json"] {
+            let old = oldSupport.appending(path: name), new = support.appending(path: name)
+            if files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) { try files.copyItem(at: old, to: new) }
+        }
+        try Data().write(to: migrationMarker)
+        return copied
     }
 
     public func spoilerLog(for g: Game) throws -> String {
