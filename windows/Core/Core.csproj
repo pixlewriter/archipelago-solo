@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ArchipelagoSolo</RootNamespace>
+    <AssemblyName>ArchipelagoSolo.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../shared/layouts.json" LogicalName="layouts.json" />
+    <InternalsVisibleTo Include="ArchipelagoSolo.Core.Tests" />
+  </ItemGroup>
+</Project>
