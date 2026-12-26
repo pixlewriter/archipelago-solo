@@ -87,7 +87,8 @@ internal sealed class RelayLog
         // The last line may still be half written.
         foreach (var line in text[..(text.LastIndexOf('\n') + 1)].Split('\n'))
         {
-            if (!line.StartsWith('{')) continue;
+            // Lines about hints are long, and aren't for this.
+            if (!line.StartsWith('{') || line.StartsWith("{\"hints\"", StringComparison.Ordinal)) continue;
             Line? l;
             try { l = JsonSerializer.Deserialize<Line>(line, Json.Options); } catch (JsonException) { continue; }
             if (l is null) continue;

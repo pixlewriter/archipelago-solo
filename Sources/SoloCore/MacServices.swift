@@ -337,11 +337,12 @@ public actor MacServices: Services {
         startHints()
     }
 
+    public func hearsHints() async -> Bool {
+        running[.server]?.isRunning == true && (hintPlayer == nil || hints?.process.isRunning == true)
+    }
+
     public func askHint(_ item: Int) async -> Bool {
-        let to: FileHandle?
-        if hintPlayer != nil { to = hints?.process.isRunning == true ? hints?.input : nil }
-        else { to = running[.server]?.isRunning == true ? serverInput : nil }
-        guard let to else { return false }
+        guard await hearsHints(), let to = hintPlayer == nil ? serverInput : hints?.input else { return false }
         return (try? to.write(contentsOf: Data("/hint \(item)\n".utf8))) != nil
     }
 

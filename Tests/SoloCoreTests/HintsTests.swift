@@ -92,7 +92,8 @@ private let lockpick = HintItem(id: 5, name: "Tool - Lockpick", group: "Gear", c
         #expect(board.state?.toFind.filter(board.isNew).map(\.place) == ["Well"])
     }
 
-    @Test(arguments: [("nothing", "That item isn't left to find in this run. No points were used."), ("poor", "You need 1 more point."),
+    @Test(arguments: [("already", "You already have a hint for this, and there are no more to find. No points were used."), ("busy", "Still waiting for the answer to your last request. Try again in a moment."),
+                      ("nothing", "That item isn't left to find in this run. No points were used."), ("poor", "You need 1 more point."),
                       ("away", "Not connected right now. No points were used."), ("dropped", "The connection dropped. Check your hints before asking again.")])
     func otherAnswersAreExplained(answer: String, words: String) async {
         board.read(line(state(points: 19)), now: start)
@@ -108,6 +109,27 @@ private let lockpick = HintItem(id: 5, name: "Tool - Lockpick", group: "Gear", c
         await board.ask(lockpick, now: start) { true }
         board.read(old, now: start)
         #expect(board.asking == lockpick && board.notice == nil)
+    }
+
+    @Test func aLateAnswerToAnEarlierRequestIsNotThisOne() async {
+        let before = line(state())
+        board.read(before, now: start)
+        await board.ask(HintItem(id: 6, name: "x", group: "Gear", count: 1), now: start) { true }
+        board.read(before, now: start + 16)
+        await board.ask(lockpick, now: start + 17) { true }
+        board.read(before + "{\"asked\": 6, \"answer\": \"new\"}\n", now: start + 18)
+        #expect(board.asking == lockpick && board.successes == 0)
+        board.read(before + "{\"asked\": 6, \"answer\": \"new\"}\n{\"asked\": 5, \"answer\": \"nothing\"}\n", now: start + 19)
+        #expect(board.asking == nil && board.notice?.contains("isn't left") == true)
+    }
+
+    @Test func aListThatCannotBeLoadedIsSaid() {
+        board.setList(nil)
+        #expect(board.listFailed)
+        board.setList(HintList(items: [lockpick], known: true))
+        #expect(!board.listFailed)
+        board.setList(nil)
+        #expect(!board.listFailed && board.list != nil)
     }
 
     @Test func nowhereToSendIt() async {

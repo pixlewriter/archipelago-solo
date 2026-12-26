@@ -40,6 +40,7 @@ public sealed class FakeServices : IServices
     public async Task StartPeacock() { await Task.Yield(); Start(Part.Peacock); }
     public async Task StartServer(Game g) { await Task.Yield(); if (g.IsShared) Calls.Add("relay"); Start(Part.Server); }
     public Task<bool> AskHint(int item) => Task.FromResult(true);
+    public bool HearsHints => true;
     public Task RestartHints() => Task.CompletedTask;
     public string HintLog(bool shared) => "/nowhere";
     public readonly List<string> Players = [];

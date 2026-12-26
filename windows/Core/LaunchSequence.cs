@@ -40,6 +40,8 @@ public interface IServices
     string Log(Part p);
     /// Passes a request for a hint on. False when there is nowhere to send it.
     Task<bool> AskHint(int item);
+    /// Whether something is listening for hints. A listener that stopped can't say so itself.
+    bool HearsHints { get; }
     /// Starts a solo run's listener for hints again.
     Task RestartHints();
     /// Where what is known about hints gets written.

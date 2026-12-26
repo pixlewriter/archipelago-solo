@@ -55,7 +55,8 @@ class HintDesk:
                 self.hints = c["keys"][self.key] or []
                 if self.asking is not None and c.get("asked") == self.asking:
                     self.show()
-                    return self.answer("new" if self.known(self.asking) - self.before else "nothing")
+                    still = any(h["item"] == self.asking and not h["found"] and self.is_mine(h["receiving_player"]) for h in self.hints)
+                    return self.answer("new" if self.known(self.asking) - self.before else "already" if still else "nothing")
             case _:
                 return
         self.show()
@@ -65,7 +66,7 @@ class HintDesk:
 
     async def ask(self, item):
         if self.asking is not None:
-            return
+            return self.tell(asked=item, answer="busy")
         self.asking = item
         if not self.send or self.hints is None or self.names is None:
             return self.answer("away")

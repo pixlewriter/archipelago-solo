@@ -56,6 +56,25 @@ import Testing
         try await s.stopPart(.server)
     }
 
+    @Test func aListenerThatStoppedIsNoticed() async throws {
+        var stage = try Stage()
+        stage.config.serverCommand = try stage.server()
+        stage.config.hintCommand = [python, try stage.script("hints.py", """
+        import sys
+        for line in sys.stdin: sys.exit(1)
+        """)]
+        let s = MacServices(config: stage.config)
+        try await s.startServer(stage.dir.appending(path: "AP_1.zip"))
+        #expect(await s.hearsHints())
+        _ = await s.askHint(5)  // it breaks
+        #expect(await eventually { await !s.hearsHints() })
+        #expect(await s.isAlive(.server))
+        await s.restartHints()
+        #expect(await s.hearsHints())
+        try await s.stopPart(.server)
+        #expect(await !s.hearsHints())
+    }
+
     @Test func aBrokenListenerDoesntStopTheGame() async throws {
         var stage = try Stage()
         stage.config.serverCommand = try stage.server()

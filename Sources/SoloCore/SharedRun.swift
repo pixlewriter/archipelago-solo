@@ -133,8 +133,9 @@ struct RelayLog {
     init(_ text: String, player: String) {
         // The last line may still be half written.
         guard let end = text.lastIndex(of: "\n") else { return }
-        for line in text[..<end].split(separator: "\n") {
-            guard line.hasPrefix("{"), let l = try? JSONDecoder().decode(Line.self, from: Data(line.utf8)) else { continue }
+        for line in text[..<end].utf8.split(separator: UInt8(ascii: "\n")) {
+            // Lines about hints are long, and aren't for this.
+            guard line.first == UInt8(ascii: "{"), !line.starts(with: "{\"hints\"".utf8), let l = try? JSONDecoder().decode(Line.self, from: Data(line)) else { continue }
             if let r = l.room { room = r }
             if let g = l.game { playing = g }
             if let u = l.unsent { unsent = u }

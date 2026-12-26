@@ -86,7 +86,8 @@ internal static class Demo
         public readonly string Hints = Path.Combine(Path.GetTempPath(), $"solo demo hints {Guid.NewGuid()}");
         public readonly List<int> Asked = [];
         public Task<bool> AskHint(int item) { Asked.Add(item); return Task.FromResult(true); }
-        public Task RestartHints() => Task.CompletedTask;
+        public bool HearsHints { get; set; } = true;
+        public Task RestartHints() { HearsHints = true; return Task.CompletedTask; }
         public string HintLog(bool shared) => Hints;
     }
 
@@ -122,6 +123,7 @@ internal static class Demo
     /// Adds to what the sample game's server has said about hints.
     public static void Hear(AppModel m, params object[] lines) =>
         File.AppendAllLines(((SampleServices)m.Services).Hints, lines.Select(l => System.Text.Json.JsonSerializer.Serialize(l, Json.Options)));
+    public static void SetHearsHints(AppModel m, bool yes) => ((SampleServices)m.Services).HearsHints = yes;
     public static object State(int points, int cost, params Hint[] list) => new { Hints = new HintState(points, cost, 1, [], [.. list]) };
     public static readonly Hint[] SoloHints = [new(5, "Tool - Lockpick", "Itempickup - Crowbar", "Agent47", "Agent47", true, false, "key"), new(90, "Level - Berlin", "Miami Completed", "Agent47", "Agent47", true, true, "key")],
         SharedHints = [new(1, "Blueprint", "Quest: Getting Started", "Sam", "Robin", true, false, "key"), new(91, "Progressive Fishing Rod", "Shop Item 5 at White Stake", "Robin", "Sam", false, false, "useful"),

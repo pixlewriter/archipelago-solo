@@ -309,13 +309,15 @@ public sealed class AppModel : IDisposable
         if (g.IsShared && Sequence.Phase == Phase.Playing) await StartExtras(g);
     }
 
-    private void ReadHints(Game g) => Hints.ReadFile(Sequence.Parts[Part.Server] == PartState.Running ? Services.HintLog(g.IsShared) : null);
+    private void ReadHints(Game g) => Hints.ReadFile(Services.HearsHints && Sequence.Parts[Part.Server] == PartState.Running ? Services.HintLog(g.IsShared) : null);
 
     private async Task LoadHintList(Game g)
     {
         // Only whoever created a shared run has its file.
         var file = g.Room?.Mine != false && File.Exists(g.GameFile) ? g.GameFile : null;
-        try { var l = await helper.HintItems(file, g.Kind, g.Room?.Slot ?? 1); if (feedGame == g.Id) Hints.SetList(l); } catch (Exception) { }
+        HintList? l = null;
+        try { l = await helper.HintItems(file, g.Kind, g.Room?.Slot ?? 1); } catch (Exception) { }  // the screen says so
+        if (feedGame == g.Id) Hints.SetList(l);
     }
 
     public async Task AskHint(HintItem item)
@@ -332,6 +334,11 @@ public sealed class AppModel : IDisposable
     public async Task RestartHints()
     {
         await Services.RestartHints();
+        await RetryHintList();
+    }
+
+    public async Task RetryHintList()
+    {
         if (Sequence.Game is { } g && feedGame == g.Id && Hints.List is null) await LoadHintList(g);
     }
 

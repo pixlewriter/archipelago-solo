@@ -87,6 +87,7 @@ import SwiftUI
         }
         nonisolated func log(for p: Part) -> URL { URL(filePath: "/nowhere") }
         func askHint(_ item: Int) async -> Bool { true }
+        func hearsHints() async -> Bool { true }
         func restartHints() async {}
         nonisolated func hintLog(shared: Bool) -> URL { Demo.hintFile }
     }

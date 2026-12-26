@@ -86,17 +86,22 @@ public struct HintList: Codable, Equatable, Sendable {
 
 /// The lines about hints in the log of whatever listens for them.
 struct HintLog {
-    private(set) var state: HintState?
-    private(set) var answers: [String] = []
+    struct Answer: Decodable, Equatable { let asked: Int, answer: String }
+    /// The last line about hints. The ones before it are out of date, and a long run has many, so they aren't decoded.
+    private(set) var line = ""
+    private(set) var answers: [Answer] = []
 
-    private struct Line: Decodable { var hints: HintState?, asked: Int?, answer: String? }
+    private struct Words: Decodable { var hints: HintState? }
+    var state: HintState? { (try? JSONDecoder().decode(Words.self, from: Data(line.utf8)))?.hints }
 
     init(_ text: String) {
         guard let end = text.lastIndex(of: "\n") else { return }  // the last line may still be half written
-        for line in text[..<end].split(separator: "\n") where line.hasPrefix("{\"hints\"") || line.hasPrefix("{\"asked\"") {
-            guard let l = try? JSONDecoder().decode(Line.self, from: Data(line.utf8)) else { continue }
-            if let a = l.answer { answers.append(a) } else { state = l.hints }
+        var last: Substring.UTF8View?
+        for l in text[..<end].utf8.split(separator: UInt8(ascii: "\n")) {
+            if l.starts(with: "{\"hints\"".utf8) { last = l }
+            else if l.starts(with: "{\"asked\"".utf8), let a = try? JSONDecoder().decode(Answer.self, from: Data(l)) { answers.append(a) }
         }
+        line = last.map { String(Substring($0)) } ?? ""
     }
 }
 
@@ -104,12 +109,15 @@ struct HintLog {
 @MainActor @Observable public final class HintBoard {
     public private(set) var state: HintState?
     public private(set) var list: HintList?
+    /// The items couldn't be read, so there is nothing to choose from.
+    public private(set) var listFailed = false
     public private(set) var asking: HintItem?
     /// Why the last request gave no hint.
     public private(set) var notice: String?
     /// Counts up with each new hint, so the screen can close the list.
     public private(set) var successes = 0
 
+    private var line = ""
     private var answers = 0
     private var asked = Date.distantPast
     private var before: Set<[String]> = []
@@ -119,16 +127,20 @@ struct HintLog {
 
     public init() {}
 
-    public func clear() { state = nil; list = nil; asking = nil; notice = nil; answers = 0; before = []; new = [] }
-    public func setList(_ l: HintList) { if list != l { list = l } }
+    public func clear() { line = ""; state = nil; list = nil; listFailed = false; asking = nil; notice = nil; answers = 0; before = []; new = [] }
+    public func setList(_ l: HintList?) {
+        if let l, list != l { list = l }
+        listFailed = list == nil
+    }
     public func dismissNotice() { notice = nil }
     public func isNew(_ h: Hint) -> Bool { new.contains(h.spot) }
 
     public func read(_ text: String, now: Date = .now) {
         let log = HintLog(text)
-        if state != log.state { state = log.state }
+        if line != log.line { line = log.line; state = log.state }
         if let item = asking {
-            if log.answers.count > answers { finish(item, log.answers.last!) }
+            // An answer to an earlier request can still come in.
+            if let a = log.answers.dropFirst(answers).last(where: { $0.asked == item.id }) { finish(item, a.answer) }
             else if log.answers.count < answers || now.timeIntervalSince(asked) > 15 { asking = nil; notice = Self.dropped }
         }
         answers = log.answers.count
@@ -149,6 +161,8 @@ struct HintLog {
             new = Set((state?.toFind ?? []).filter { $0.id == item.id }.map(\.spot)).subtracting(before)
             successes += 1
         case "nothing": notice = "That item isn't left to find in this run. No points were used."
+        case "already": notice = "You already have a hint for this, and there are no more to find. No points were used."
+        case "busy": notice = "Still waiting for the answer to your last request. Try again in a moment."
         case "poor":
             let more = max(1, (state?.cost ?? 0) - (state?.points ?? 0))
             notice = "You need \(more) more point\(more == 1 ? "" : "s")."

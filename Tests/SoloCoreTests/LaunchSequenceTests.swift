@@ -71,6 +71,7 @@ actor FakeServices: Services {
     var asked: [Int] = []
     func askHint(_ item: Int) async -> Bool { asked.append(item); return alive.contains(.server) }
     func restartHints() async { calls.append("hints") }
+    func hearsHints() async -> Bool { true }
     nonisolated func hintLog(shared: Bool) -> URL { URL(filePath: "/dev/null") }
 }
 

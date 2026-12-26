@@ -13,6 +13,13 @@ struct HintsView: View {
             if let s = board.state {
                 points(s)
                 if let notice = board.notice, !isChoosing { Text(notice).font(.callout).foregroundStyle(Color.warning) }
+                if board.listFailed {
+                    HStack {
+                        Text("The list of items couldn't be loaded.").font(.callout).foregroundStyle(Color.warning)
+                        Spacer(minLength: 0)
+                        Button("Try again") { Task { await model.retryHintList() } }.buttonStyle(SoloButton())
+                    }
+                }
                 ScrollView { lists(s) }.frame(maxHeight: .infinity)
             } else {
                 Text(model.sequence.phase == .starting ? "Hints show up once your run is connected." : "Hints aren't connected right now.").foregroundStyle(Color.soft)
@@ -23,7 +30,14 @@ struct HintsView: View {
             }
         }
         .sheet(isPresented: $isChoosing) { HintPicker(model: model, game: game) }
+        .onChange(of: board.notice) { if let n = board.notice { announce(n) } }
+        .onChange(of: board.successes) {
+            for h in (board.state?.toFind ?? []).filter(board.isNew) { announce("\(h.title(in: game.kind)): \(h.whereabouts(me: game.player))") }
+        }
     }
+
+    /// Said by VoiceOver, since the answer comes without a click.
+    private func announce(_ words: String) { AccessibilityNotification.Announcement(words).post() }
 
     private func points(_ s: HintState) -> some View {
         VStack(alignment: .leading, spacing: 8) {

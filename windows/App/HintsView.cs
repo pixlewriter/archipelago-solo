@@ -12,7 +12,7 @@ internal sealed class HintsView : View
 {
     private readonly AppModel model;
     private readonly MainWindow window;
-    private readonly Live_<(HintState?, string?, bool, PhaseKind)> top;
+    private readonly Live_<(HintState?, string?, bool, bool, PhaseKind)> top;
     private readonly Live_<HintState?> lists;
     private HintBoard Board => model.Hints;
     private Game? Run => model.Sequence.Game;
@@ -20,7 +20,7 @@ internal sealed class HintsView : View
     public HintsView(AppModel model, MainWindow window)
     {
         (this.model, this.window) = (model, window);
-        top = new(() => (Board.State, Board.Notice, Board.List is null, model.Sequence.Phase.Kind), Top);
+        top = new(() => (Board.State, Board.Notice, Board.List is null, Board.ListFailed, model.Sequence.Phase.Kind), Top);
         lists = new(() => Board.State, Lists);
         DockPanel.SetDock(top, Dock.Top);
         var all = new DockPanel();
@@ -50,7 +50,8 @@ internal sealed class HintsView : View
         var back = new Border { Background = Ui.Bar, CornerRadius = new(3) };
         Grid.SetColumnSpan(back, 2);
         bar.Children.AddRange([back, new Border { Background = Ui.Gold, CornerRadius = new(3) }]);
-        return Ui.Column(8, Ui.Spread(10, words, ask), bar, Ui.Text(Explanation(s), 12.5, Ui.Soft), Board.Notice is { } n ? Notice(n) : null);
+        return Ui.Column(8, Ui.Spread(10, words, ask), bar, Ui.Text(Explanation(s), 12.5, Ui.Soft), Board.Notice is { } n ? Notice(n) : null,
+            Board.ListFailed ? Ui.Spread(10, Notice("The list of items couldn't be loaded."), Ui.Button("Try again", () => _ = model.Attempt(model.RetryHintList))) : null);
     }
 
     internal static TextBlock Notice(string text)
@@ -107,6 +108,8 @@ internal sealed class HintPicker : UserControl
     private readonly WrapPanel groups = new();
     private readonly Button ask;
     private string? group;
+    /// Kept here because the list is empty while hints aren't connected.
+    private int? chosenId;
     private List<string> shownGroups = [];
     private List<(HintItem, bool)> shown = [];
     private bool updating;
@@ -121,7 +124,7 @@ internal sealed class HintPicker : UserControl
         none.HorizontalAlignment = HorizontalAlignment.Center;
         list.ItemTemplate = new FuncDataTemplate<(HintItem Item, bool HasHint)>((x, _) => x.Item is null ? null
             : Ui.Spread(10, Ui.Text(x.Item.Title(game.Kind), wrap: false), x.HasHint ? Ui.Text("Hint ready", color: Ui.Gold) : null, Ui.Text(x.Item.Group, color: Ui.Soft)));
-        list.SelectionChanged += (_, _) => { if (updating) return; Board.DismissNotice(); Update(); };
+        list.SelectionChanged += (_, _) => { if (updating) return; chosenId = Chosen?.Id; Board.DismissNotice(); Update(); };
         search.TextChanged += (_, _) => Update();
         search.KeyDown += (_, e) => { if (e.Key == Key.Down && shown.Count > 0) { e.Handled = true; list.SelectedIndex = Math.Max(0, list.SelectedIndex); list.ContainerFromIndex(list.SelectedIndex)?.Focus(); } };
         ask = Ui.Button("Get hint", () => { if (Chosen is { } i) _ = model.Attempt(() => model.AskHint(i)); }, main: true);
@@ -145,16 +148,15 @@ internal sealed class HintPicker : UserControl
         try
         {
             var (s, l) = (Board.State, Board.List);
-            var now = s is null || l is null ? [] : l.Groups(s);
+            var now = s is null || l is null ? shownGroups : l.Groups(s);
             if (now.Count < 2) now = [];
             if (group is not null && !now.Contains(group)) group = null;
             if (!now.SequenceEqual(shownGroups) || groups.Children.Count == 0 && now.Count > 0) { shownGroups = now; ShowGroups(); }
             var items = s is null || l is null ? [] : l.Shown(search.Text ?? "", group, s, game.Kind).Select(i => (i, s.OpenHints(i) > 0)).ToList();
             if (!items.SequenceEqual(shown))
             {
-                var chosen = Chosen?.Id;
                 list.ItemsSource = shown = items;
-                list.SelectedIndex = items.FindIndex(x => x.i.Id == chosen);
+                list.SelectedIndex = items.FindIndex(x => x.i.Id == chosenId);
             }
             (none.Text, none.IsVisible) = (s is null ? "Hints aren't connected right now." : "No item you still need matches that.", items.Count == 0);
             unsure.IsVisible = l is { Known: false };

@@ -71,11 +71,25 @@ class Desk(unittest.IsolatedAsyncioTestCase):
         self.desk.hear({"cmd": "Retrieved", "keys": {KEY: [hint(5, 11)]}, "asked": 5})
         self.assertEqual(self.answers(), [{"asked": 5, "answer": "new"}])
 
-    async def test_nothing_new_when_the_list_is_unchanged(self):
+    async def test_nothing_left_to_find(self):
+        await self.sign_in(hints=[{**hint(5, 11), "found": True}])
+        await self.desk.ask(5)
+        self.desk.hear({"cmd": "Retrieved", "keys": {KEY: [{**hint(5, 11), "found": True}, hint(6, 12)]}, "asked": 5})
+        self.assertEqual(self.answers(), [{"asked": 5, "answer": "nothing"}])
+
+    async def test_no_more_copies_than_the_hint_already_given(self):
         await self.sign_in(hints=[hint(5, 11)])
         await self.desk.ask(5)
-        self.desk.hear({"cmd": "Retrieved", "keys": {KEY: [hint(5, 11), hint(6, 12)]}, "asked": 5})
-        self.assertEqual(self.answers(), [{"asked": 5, "answer": "nothing"}])
+        self.desk.hear({"cmd": "Retrieved", "keys": {KEY: [hint(5, 11)]}, "asked": 5})
+        self.assertEqual(self.answers(), [{"asked": 5, "answer": "already"}])
+
+    async def test_a_second_request_while_one_waits_is_answered(self):
+        await self.sign_in()
+        await self.desk.ask(5)
+        await self.desk.ask(6)
+        self.assertEqual((self.said(), self.answers()), (["!hint 5"], [{"asked": 6, "answer": "busy"}]))
+        self.desk.hear({"cmd": "Retrieved", "keys": {KEY: [hint(5, 11)]}, "asked": 5})
+        self.assertEqual(self.answers()[1:], [{"asked": 5, "answer": "new"}])
 
     async def test_too_few_points_sends_nothing(self):
         await self.sign_in(points=19)
@@ -102,12 +116,6 @@ class Desk(unittest.IsolatedAsyncioTestCase):
         self.desk.send = broken
         await self.desk.ask(5)
         self.assertEqual(self.answers(), [{"asked": 5, "answer": "dropped"}])
-
-    async def test_one_request_at_a_time(self):
-        await self.sign_in()
-        await self.desk.ask(5)
-        await self.desk.ask(6)
-        self.assertEqual((self.said(), self.answers()), (["!hint 5"], []))
 
     async def test_a_negative_id_is_asked_by_name(self):
         await self.sign_in()

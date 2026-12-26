@@ -525,6 +525,35 @@ public class ScreenTests
         await s.Until(() => !s.Says("What are you looking for?"));
     });
 
+    [Fact] public Task ADropKeepsTheChoiceAndAStoppedListenerCanBeTriedAgain() => Run(async s =>
+    {
+        await WithRuns(s);
+        await Playing(s, "Freelancer-style");
+        Demo.Hear(s.Model, Demo.State(64, 20, Demo.SoloHints));
+        await s.Model.UpdateFeed();
+        s.Click("Hints");
+        await s.Until(() => s.Says("3 hints ready"));
+        s.Click("Ask for a hint");
+        await s.Until(() => s.All<ListBox>().Any() && s.All<ListBox>().Single().ItemCount == 10);
+        s.Click("Gear");
+        await s.Until(() => s.All<ListBox>().Single().ItemCount == 4);
+        s.All<ListBox>().Single().SelectedIndex = 1;
+        await s.Until(() => s.Says("Uses 20 of your 64 points."));
+        Demo.SetHearsHints(s.Model, false);
+        await s.Model.UpdateFeed();
+        await s.Until(() => s.Says("Hints aren't connected right now.") && s.All<ListBox>().Single().ItemCount == 0);
+        Demo.SetHearsHints(s.Model, true);
+        await s.Model.UpdateFeed();
+        await s.Until(() => s.All<ListBox>().Single().ItemCount == 4 && s.Says("Uses 20 of your 64 points."));
+        Assert.Equal(1, s.All<ListBox>().Single().SelectedIndex);
+        s.Click("Cancel");
+        Demo.SetHearsHints(s.Model, false);
+        await s.Model.UpdateFeed();
+        await s.Until(() => !s.Says("3 hints ready"));
+        s.Click("Try again");
+        await s.Until(() => s.Says("3 hints ready"));
+    });
+
     [Fact] public Task FriendsHintsInASharedRun() => Run(async s =>
     {
         await WithRuns(s);

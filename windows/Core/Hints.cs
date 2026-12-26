@@ -69,22 +69,22 @@ public sealed record HintList(List<HintItem> Items, bool Known)
 /// The lines about hints in the log of whatever listens for them.
 internal sealed class HintLog
 {
-    /// The last line about hints, as written, so an unchanged one is easy to tell.
+    internal sealed record Answer(int Asked, string How);
+    /// The last line about hints. The ones before it are out of date, and a long run has many, so they aren't decoded.
     internal string? Line { get; }
-    internal HintState? State { get; }
-    internal List<string> Answers { get; } = [];
+    internal HintState? State => Line is null ? null : Decode(Line)?.Hints;
+    internal List<Answer> Answers { get; } = [];
 
     private sealed record Words(HintState? Hints, int? Asked, string? Answer);
+    private static Words? Decode(string line) { try { return JsonSerializer.Deserialize<Words>(line, Json.Options); } catch (JsonException) { return null; } }
 
     internal HintLog(string text)
     {
         // The last line may still be half written.
-        foreach (var line in text[..(text.LastIndexOf('\n') + 1)].Split('\n').Select(l => l.TrimEnd('\r')))
+        foreach (var line in text[..(text.LastIndexOf('\n') + 1)].Split('\n'))
         {
-            if (!line.StartsWith("{\"hints\"", StringComparison.Ordinal) && !line.StartsWith("{\"asked\"", StringComparison.Ordinal)) continue;
-            Words? w;
-            try { w = JsonSerializer.Deserialize<Words>(line, Json.Options); } catch (JsonException) { continue; }
-            if (w?.Answer is { } a) Answers.Add(a); else (Line, State) = (line, w?.Hints);
+            if (line.StartsWith("{\"hints\"", StringComparison.Ordinal)) Line = line.TrimEnd('\r');
+            else if (line.StartsWith("{\"asked\"", StringComparison.Ordinal) && Decode(line) is { Asked: { } id, Answer: { } how }) Answers.Add(new(id, how));
         }
     }
 }
@@ -100,6 +100,8 @@ public sealed class HintBoard
 
     public HintState? State { get; private set; }
     public HintList? List { get; private set; }
+    /// The items couldn't be read, so there is nothing to choose from.
+    public bool ListFailed { get; private set; }
     public HintItem? Asking { get; private set; }
     /// Why the last request gave no hint.
     public string? Notice { get; private set; }
@@ -109,10 +111,10 @@ public sealed class HintBoard
 
     public void Clear()
     {
-        (line, State, List, Asking, Notice, answers, before, fresh) = (null, null, null, null, null, 0, [], []);
+        (line, State, List, ListFailed, Asking, Notice, answers, before, fresh) = (null, null, null, false, null, null, 0, [], []);
         Changed?.Invoke();
     }
-    public void SetList(HintList l) { List = l; Changed?.Invoke(); }
+    public void SetList(HintList? l) { List = l ?? List; ListFailed = List is null; Changed?.Invoke(); }
     public void DismissNotice() { if (Notice is null) return; Notice = null; Changed?.Invoke(); }
     public bool IsNew(Hint h) => fresh.Contains(h.Spot);
 
@@ -132,7 +134,8 @@ public sealed class HintBoard
         (line, State) = log.Line == line ? (line, State) : (log.Line, log.State);
         if (Asking is { } item)
         {
-            if (log.Answers.Count > answers) Finish(item, log.Answers[^1]);
+            // An answer to an earlier request can still come in.
+            if (log.Answers.Skip(answers).LastOrDefault(a => a.Asked == item.Id) is { } a) Finish(item, a.How);
             else if (log.Answers.Count < answers || now - asked > TimeSpan.FromSeconds(15)) (Asking, Notice) = (null, Dropped);
         }
         answers = log.Answers.Count;
@@ -162,6 +165,8 @@ public sealed class HintBoard
                 Successes++;
                 break;
             case "nothing": Notice = "That item isn't left to find in this run. No points were used."; break;
+            case "already": Notice = "You already have a hint for this, and there are no more to find. No points were used."; break;
+            case "busy": Notice = "Still waiting for the answer to your last request. Try again in a moment."; break;
             case "poor":
                 var more = Math.Max(1, (State?.Cost ?? 0) - (State?.Points ?? 0));
                 Notice = $"You need {more} more point{(more == 1 ? "" : "s")}.";

@@ -120,11 +120,12 @@ public sealed partial class LiveServices : IServices
         StartHints();
     }
 
+    public bool HearsHints => running.GetValueOrDefault(Part.Server) is { IsRunning: true } && (hintPlayer is null || hints is { IsRunning: true });
+
     public Task<bool> AskHint(int item)
     {
-        var to = hintPlayer is null ? running.GetValueOrDefault(Part.Server) : hints;
-        if (to is not { IsRunning: true }) return Task.FromResult(false);
-        to.Send($"/hint {item}");
+        if (!HearsHints) return Task.FromResult(false);
+        (hintPlayer is null ? running[Part.Server] : hints!).Send($"/hint {item}");
         return Task.FromResult(true);
     }
 

@@ -87,7 +87,15 @@ class RealWebsite(unittest.TestCase):
         self.assertEqual(sorted(json.loads((run / "unsent.json").read_text())["sent"]), sorted([*early, later]))
 
         # What the website says about it. It looks at the room about once a minute.
-        state = until(lambda: (s := shared.shared({"game": "hitman", "run_dir": str(other)}))["players"][0]["done"] == len(early) + 1 and s, 75, 3)
+        counted = lambda: until(lambda: (s := shared.shared({"game": "hitman", "run_dir": str(other)}))["players"][0]["done"] == len(early) + 1 and s, 75, 3)
+        state = counted()
+        if not state:
+            # The site can lose what a room heard just before it closed. Continuing the run sends it again.
+            print("The website lost the last check. Continuing the run.")
+            again = Relay(run, SITE, spare_port())
+            self.addCleanup(again.kill)
+            state = counted() or counted()
+            again.exit()
         self.assertTrue(state, shared.shared({"game": "hitman", "run_dir": str(other)})["players"])
         self.assertIsNone(state["warning"])
         self.assertIn({"item": expected["item"], "source": f"From Robin: {expected['place']}"}, [{k: i[k] for k in ("item", "source")} for i in state["received"]["items"]])

@@ -43,6 +43,8 @@ public protocol Services: Sendable {
     func log(for p: Part) -> URL
     /// Passes a request on. False when there is nowhere to send it.
     func askHint(_ item: Int) async -> Bool
+    /// Whether something is listening for hints. A listener that stopped can't say so itself.
+    func hearsHints() async -> Bool
     /// Starts a solo run's hint listener again.
     func restartHints() async
     /// Where hints and answers appear.

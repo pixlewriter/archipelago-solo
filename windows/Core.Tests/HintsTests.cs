@@ -110,7 +110,8 @@ public class HintsTests
         Assert.Equal(["Well"], board.State!.ToFind.Where(board.IsNew).Select(h => h.Place));
     }
 
-    [Theory, InlineData("nothing", "That item isn't left to find in this run. No points were used."), InlineData("poor", "You need 1 more point."),
+    [Theory, InlineData("already", "You already have a hint for this, and there are no more to find. No points were used."), InlineData("busy", "Still waiting for the answer to your last request. Try again in a moment."),
+     InlineData("nothing", "That item isn't left to find in this run. No points were used."), InlineData("poor", "You need 1 more point."),
      InlineData("away", "Not connected right now. No points were used."), InlineData("dropped", "The connection dropped. Check your hints before asking again.")]
     public async Task OtherAnswersAreExplained(string answer, string words)
     {
@@ -128,6 +129,30 @@ public class HintsTests
         await board.Ask(Lockpick, Start, Yes);
         board.Read(old, Start);
         Assert.Equal((Lockpick, null), (board.Asking, board.Notice));
+    }
+
+    [Fact] public async Task ALateAnswerToAnEarlierRequestIsNotThisOne()
+    {
+        var before = Line(S());
+        const string late = "{\"asked\": 1, \"answer\": \"new\"}\n";
+        board.Read(before, Start);
+        await board.Ask(All.Items[0], Start, Yes);
+        board.Read(before, Start.AddSeconds(16));
+        await board.Ask(Lockpick, Start.AddSeconds(17), Yes);
+        board.Read(before + late, Start.AddSeconds(18));
+        Assert.Equal((Lockpick, 0), (board.Asking, board.Successes));
+        board.Read(before + late + "{\"asked\": 5, \"answer\": \"nothing\"}\n", Start.AddSeconds(19));
+        Assert.Null(board.Asking);
+        Assert.Contains("isn't left", board.Notice);
+    }
+
+    [Fact] public void AListThatCannotBeLoadedIsSaid()
+    {
+        board.SetList(null);
+        Assert.True(board.ListFailed);
+        board.SetList(All);
+        board.SetList(null);
+        Assert.Equal((false, All), (board.ListFailed, board.List));
     }
 
     [Fact] public async Task NowhereToSendIt()
@@ -237,6 +262,22 @@ public class HintServiceTests
         Assert.Equal("", stage.Text("hint events"));
         Assert.Equal(s.Log(Part.Server), s.HintLog(true));
         await s.StopPart(Part.Server);
+    }
+
+    [Fact] public async Task AListenerThatStoppedIsNoticed()
+    {
+        using var stage = new Stage();
+        stage.Config = stage.Config with { ServerCommand = stage.Server(), HintCommand = stage.Py("hints.py", "import sys\nfor line in sys.stdin: sys.exit(1)\n") };
+        var s = stage.Services();
+        await s.StartServer(T.Solo(stage.Dir["AP_1.zip"]));
+        Assert.True(s.HearsHints);
+        await s.AskHint(5);  // it breaks
+        Assert.True(await T.Eventually(() => !s.HearsHints));
+        Assert.True(await s.IsAlive(Part.Server));
+        await s.RestartHints();
+        Assert.True(s.HearsHints);
+        await s.StopPart(Part.Server);
+        Assert.False(s.HearsHints);
     }
 
     [Fact] public async Task ABrokenListenerDoesntStopTheGame()
