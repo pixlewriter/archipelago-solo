@@ -58,7 +58,8 @@ struct PlayingView: View {
                 }
                 .padding(14).background(Color.panel, in: .rect(cornerRadius: 9)).padding(.top, 4)
             }
-            if let g = sequence.game, let p = model.progress[g.id] {
+            if let g = sequence.game, let s = model.shared[g.id] { players(s, me: g.player) }
+            else if let g = sequence.game, let p = model.progress[g.id] {
                 HStack {
                     Text("Progress")
                     Spacer()
@@ -68,6 +69,28 @@ struct PlayingView: View {
             }
         }
     }
+
+    private func players(_ s: SharedState, me: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Players").font(.headline).accessibilityAddTraits(.isHeader).padding(.top, 14).padding(.bottom, 4)
+            ForEach(Array(s.players.enumerated()), id: \.offset) { _, p in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.name == me ? "You" : p.name).fontWeight(.semibold)
+                        Text(p.game).font(.callout).foregroundStyle(Color.soft).lineLimit(1)
+                    }
+                    Spacer()
+                    RedBar(value: p.complete ? 1 : p.total > 0 ? Double(p.done) / Double(p.total) : 0).frame(width: 90)
+                    Text(p.complete ? "Finished" : "\(p.done) of \(p.total)").monospacedDigit().frame(width: 90, alignment: .trailing)
+                }.padding(.vertical, 8).accessibilityElement(children: .combine)
+                Divider().overlay(Color.line)
+            }
+            Text(s.old ? "archipelago.gg can't be reached, so this may be out of date." : "Updated about once a minute.")
+                .font(.callout).foregroundStyle(Color.soft).padding(.top, 8)
+        }
+    }
+
+    private var isShared: Bool { sequence.game?.isShared == true }
 
     private var headline: String {
         switch sequence.phase {
@@ -81,6 +104,7 @@ struct PlayingView: View {
         if sequence.parts.values.contains(where: { if case .problem = $0 { true } else { false } }) { return "Something needs your attention." }
         if let message = sequence.serverMessage { return message }
         if sequence.parts[.game] == .stopped { return "\(title) is closed. Reopen it, or save and stop." }
+        if model.feed.room == .reconnecting { return "The room is reconnecting. You can keep playing, and your checks are kept." }
         return sequence.steps.isEmpty ? "\(title) is running." : "Follow the steps below in \(title)."
     }
 
@@ -92,6 +116,13 @@ struct PlayingView: View {
                 if case .problem(let why) = state {
                     Text(why).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58))
                 }
+                if p == .server, isShared, state == .running {
+                    if let why = model.feed.room?.problem {
+                        Text(why).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58))
+                    } else if model.feed.unsent > 0 {
+                        Text("\(AppModel.checks(model.feed.unsent)) waiting to be sent").font(.callout).foregroundStyle(Color.soft)
+                    }
+                }
             }
             Spacer()
             if p != .game { Button("Show log") { model.showLog(p) }.buttonStyle(.link).accessibilityLabel("Show log for \(name(p))") }
@@ -99,7 +130,9 @@ struct PlayingView: View {
                 Button(p == .game && state == .stopped ? "Reopen \(sequence.definition.title)" : "Try again") { Task { await sequence.retry(p) } }
                     .buttonStyle(SoloButton(main: true))
             }
-            status(state).frame(width: 90, alignment: .trailing)
+            Group {
+                if p == .server, isShared, state == .running { roomStatus } else { status(state) }
+            }.frame(width: 100, alignment: .trailing)
         }.padding(.vertical, 12)
     }
 
@@ -115,10 +148,19 @@ struct PlayingView: View {
     private func name(_ p: Part) -> String {
         switch p {
         case .peacock: "Peacock"
+        case .server where isShared: sequence.definition.hasPopups ? "Room and item popups" : "Room"
         case .server: sequence.definition.hasPopups ? "Your game and item popups" : "Game server"
         case .client: "HITMAN client"
         case .patcher: "Patcher"
         case .game: sequence.definition.title
+        }
+    }
+
+    @ViewBuilder private var roomStatus: some View {
+        switch model.feed.room {
+        case .connected: Text("Connected").foregroundStyle(Color.good)
+        case .reconnecting, .connecting: Text("Reconnecting").foregroundStyle(ItemKind.color("key"))
+        default: Text("Not connected").foregroundStyle(Color.soft)
         }
     }
 

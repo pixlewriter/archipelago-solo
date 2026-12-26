@@ -8,10 +8,12 @@ public protocol Helper: Sendable {
     func received(in gameFile: URL, game: GameKind) async throws -> Received
     func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog
     func shared(run: URL, game: GameKind) async throws -> SharedState
+    func room(at link: String) async throws -> RoomLookup
 }
 
 public extension Helper {
     func shared(run: URL, game: GameKind) async throws -> SharedState { throw SoloError("Shared runs aren't available here.") }
+    func room(at link: String) async throws -> RoomLookup { throw SoloError("Shared runs aren't available here.") }
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -26,13 +28,14 @@ public struct MadeGame: Equatable, Sendable {
 public actor HelperClient: Helper {
     private let python, script: URL
     private let log: URL?
+    private let arguments: [String]
     private var process: Process?
     private var input: FileHandle?
     private var nextID = 0
     private var waiting: [Int: CheckedContinuation<Data, Error>] = [:]
 
-    public init(python: URL, script: URL, log: URL? = nil) {
-        self.python = python; self.script = script; self.log = log
+    public init(python: URL, script: URL, log: URL? = nil, arguments: [String] = []) {
+        self.python = python; self.script = script; self.log = log; self.arguments = arguments
         signal(SIGPIPE, SIG_IGN)  // writing to a dead helper should fail, not end the app
     }
 
@@ -74,6 +77,11 @@ public actor HelperClient: Helper {
         try await ask("shared", Args(game: game.rawValue, run_dir: run.path))
     }
 
+    public func room(at link: String) async throws -> RoomLookup {
+        struct Args: Encodable { let link: String }
+        return try await ask("room", Args(link: link))
+    }
+
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }
     private struct Status: Decodable { let id: Int?; let ok: Bool; let error: String?; let damaged: Bool? }
     private struct Reply<R: Decodable>: Decodable { let result: R }
@@ -101,7 +109,7 @@ public actor HelperClient: Helper {
         if let process, process.isRunning, let input { return input }
         let p = Process(), stdin = Pipe(), stdout = Pipe()
         p.executableURL = python
-        p.arguments = ["-B", "-W", "ignore", script.path]  // -B: write nothing inside the app
+        p.arguments = ["-B", "-W", "ignore", script.path] + arguments  // -B: write nothing inside the app
         p.environment = MacServices.cleanEnvironment(ProcessInfo.processInfo.environment)
         p.standardInput = stdin
         p.standardOutput = stdout

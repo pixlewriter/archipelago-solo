@@ -109,6 +109,14 @@ import Foundation
     /// How everyone is doing, or were when the website last answered.
     public func shared(of g: Game) async throws -> SharedState { try await web.shared(run: g.folder, game: g.kind) }
 
+    /// Checks from last time that the room hasn't confirmed.
+    public func unsent(of g: Game) -> Int {
+        struct Kept: Decodable { let waiting: [Int] }
+        return (try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: g.folder.appending(path: "unsent.json"))))?.waiting.count ?? 0
+    }
+
+    public func room(at link: String) async throws -> RoomLookup { try await web.room(at: link) }
+
     public func progress(of g: Game) async throws -> Progress {
         if g.isShared { return try await shared(of: g).progress }
         do {

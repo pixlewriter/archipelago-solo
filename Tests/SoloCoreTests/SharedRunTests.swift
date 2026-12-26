@@ -103,6 +103,23 @@ private actor SlowWeb: Helper {
         #expect(s.received.items.count == 1 && s.old && !s.gone && s.warning == nil)
     }
 
+    @Test func aLookedUpRoomSaysWhatCanBePlayed() throws {
+        let answer = #"{"room": "abc", "tracker": "t", "players": [{"name": "Robin", "game": "Balatro", "kind": "balatro", "blocked": null}, {"name": "Sam", "game": "Minecraft", "kind": null, "blocked": null}]}"#
+        let room = try JSONDecoder().decode(RoomLookup.self, from: Data(answer.utf8))
+        #expect(room.players.map(\.kind) == [.balatro, nil])
+        #expect(room.info(playing: 0) == RoomInfo(room: "abc", tracker: "t", seed: nil, slot: 1, player: "Robin", mine: false,
+                                                  players: [SharedPlayer(name: "Robin", game: "Balatro"), SharedPlayer(name: "Sam", game: "Minecraft")]))
+    }
+
+    @Test func waitingChecksAreCounted() throws {
+        let g = try store.join(robinsRoom, kind: .balatro), file = g.folder.appending(path: "unsent.json")
+        #expect(store.unsent(of: g) == 0)
+        try Data(#"{"waiting": [5, 6], "sent": [1], "finished": false}"#.utf8).write(to: file)
+        #expect(store.unsent(of: g) == 2)
+        try Data("{".utf8).write(to: file)
+        #expect(store.unsent(of: g) == 0)
+    }
+
     // MARK: Status
 
     @Test func relayLinesSetTheStatus() throws {
@@ -176,5 +193,37 @@ private actor SlowWeb: Helper {
         #expect(part("/x/bin/python relay.py --port 38999 --run /a") == nil)
         #expect(part("vim /x/relay.py --port 38281 --run /a") == nil)
         #expect(part("/x/bin/python /x/other_relay.py --port 38281 --run /a") == nil)
+    }
+
+    /// Everything but the screens and the game: look a room up, join it, connect, see progress, stop.
+    @Test func aRoomIsJoinedAndConnected() async throws {
+        let site = Process(), out = Pipe(), input = Pipe()
+        site.executableURL = URL(filePath: python)
+        site.arguments = ["-W", "ignore", projectRoot.appending(path: "Tests/stand_in_room.py").path]
+        site.standardOutput = out; site.standardInput = input; site.standardError = FileHandle.nullDevice
+        try site.run()
+        defer { try? input.fileHandleForWriting.close() }
+        let words = String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).split(whereSeparator: \.isWhitespace).map(String.init)
+        try #require(words.count == 2)
+
+        var stage = try Stage()
+        let relay = projectRoot.appending(path: "helper/relay.py").path
+        stage.config.relayCommand = [python, "-B", relay, "--port", "\(stage.port)", "--site", words[0]]
+        let web = HelperClient(python: URL(filePath: python), script: projectRoot.appending(path: "helper/solo_helper.py"), arguments: ["--site", words[0]])
+        let store = GameStore(root: stage.dir.appending(path: "Games"), support: stage.dir.appending(path: "S"), helper: helper, web: web)
+        let room = try await store.room(at: words[1])
+        #expect(room.players.map(\.kind) == [.balatro, nil])
+        await #expect(throws: SoloError.self) { try await store.room(at: "https://example.com/room/abc") }
+        let g = try store.join(room.info(playing: 0), kind: .balatro), services = MacServices(config: stage.config), feed = RunFeed()
+        try await services.startServer(g, popups: false)
+        #expect(await eventually {
+            feed.read(services.log(for: .server), player: g.player, serverIsRunning: true, shared: true)
+            return feed.room == .connected && feed.items.map(\.source) == ["Starting item"]
+        })
+        #expect(store.games().first?.room?.seed == "12345")
+        let s = try await store.shared(of: g)
+        #expect(s.progress.done == 0 && s.progress.needed == 5 && s.players.map(\.name) == ["Robin", "Sam"] && s.received.items.map(\.source) == ["Starting item"])
+        try await services.stopPart(.server)
+        #expect(await !services.isAlive(.server))
     }
 }

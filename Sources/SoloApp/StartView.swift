@@ -12,6 +12,7 @@ struct StartView: View {
             HStack {
                 Text("Continue game").font(.title.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
+                Button("Join a room") { model.openJoin() }.buttonStyle(SoloButton()).keyboardShortcut("j")
                 Button("New game") { Task { await model.openPicker() } }.buttonStyle(SoloButton()).keyboardShortcut("n")
             }
             if model.importIsWaiting {
@@ -48,8 +49,8 @@ struct StartView: View {
             Button("Move to Trash", role: .destructive) { model.delete(g) }
             Button("Cancel", role: .cancel) {}
         } message: { g in
-            Text(g.kind == .hitman ? "You can get it back from there."
-                 : "This also moves its farm, world or save. You can get it back from there.")
+            Text((g.isShared ? "The room stays online. " : "") + (g.kind == .hitman ? "You can get it back from there."
+                 : "This also moves its farm, world or save. You can get it back from there."))
         }
     }
 
@@ -58,7 +59,13 @@ struct StartView: View {
         return HStack(spacing: 18) {
             GamePicture(kind: g.kind)
             VStack(alignment: .leading, spacing: 3) {
-                Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+                HStack(spacing: 8) {
+                    Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+                    if g.isShared {
+                        Text("Shared").font(.caption.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
+                            .foregroundStyle(Color(red: 0.81, green: 0.90, blue: 0.98)).background(Color(red: 0.18, green: 0.29, blue: 0.39), in: .rect(cornerRadius: 5)).fixedSize()
+                    }
+                }
                 Text(details(g, p)).font(.callout).foregroundStyle(Color.soft)
                 if let save = GameDefinition.of(g.kind).saveName(g.folder.appending(path: "Saves")) {
                     Text(save).font(.callout).foregroundStyle(Color.soft).lineLimit(1)
@@ -73,13 +80,16 @@ struct StartView: View {
             }
             if g.isReadable {
                 Button { Task { await model.play(g) } } label: { Text(p?.complete == true ? "Open" : "Continue").frame(width: 64) }
-                    .buttonStyle(SoloButton(main: p?.complete != true))
+                    .buttonStyle(SoloButton(main: p?.complete != true)).disabled(model.shared[g.id]?.gone == true)
                     .accessibilityLabel("\(p?.complete == true ? "Open" : "Continue") \(g.name)")
             }
             Menu {
                 if g.isReadable {
                     Button("Rename…") { newName = g.name; renaming = g }
-                    Button("Show Spoiler Log") { Task { await model.openSpoilerLog(g) } }
+                    if g.isShared { Button("Copy Room Link") { model.copyRoomLink(g) } }
+                    if FileManager.default.fileExists(atPath: g.gameFile.path) {
+                        Button("Show Spoiler Log") { Task { await model.openSpoilerLog(g) } }
+                    }
                     Divider()
                 }
                 Button("Delete…", role: .destructive) { deleting = g }
@@ -93,7 +103,14 @@ struct StartView: View {
 
     private func details(_ g: Game, _ p: SoloCore.Progress?) -> String {
         guard g.isReadable else { return "This game's files can't be read. They haven't been changed." }
+        if model.shared[g.id]?.gone == true { return "This room no longer exists." }
+        let waiting = model.store.unsent(of: g)
+        if waiting > 0 { return "\(AppModel.checks(waiting)) waiting to be sent" }
         let played = g.lastPlayed.map { "last played \(day($0))" } ?? "not played yet"
+        if let room = g.room {
+            let names = room.others.map(\.name), shown = names.count > 3 ? Array(names.prefix(2)) + ["\(names.count - 2) others"] : names
+            return "\((["You"] + shown).formatted(.list(type: .and))) · \(played)"
+        }
         guard let p else { return played.prefix(1).uppercased() + played.dropFirst() }
         let detail = GameDefinition.of(g.kind).layout.label(p.detail)
         return detail.isEmpty ? played.prefix(1).uppercased() + played.dropFirst() : "\(detail) · \(played)"

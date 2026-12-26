@@ -10,6 +10,7 @@ struct RootView: View {
             else if !model.isReady { ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if model.screen == .newGame, let form = model.form { NewGameView(model: model, form: form) }
             else if model.screen == .spoiler, let s = model.spoiler { SpoilerView(model: model, game: s.game, log: s.log).id(s.game.id) }
+            else if model.screen == .join { JoinView(model: model) }
             else if model.screen == .picker { PickerView(model: model) }
             else { StartView(model: model) }
         }
@@ -25,6 +26,10 @@ struct RootView: View {
             Button("Stop Them and Continue") { Task { await model.sequence.stopLeftoversAndPlay() } }
             Button("Cancel", role: .cancel) { model.sequence.cancel() }
         } message: { Text("These are still running from another game: \(leftoverNames). Stop them and continue? Progress is saved.") }
+        .alert("Before you play", isPresented: Binding(get: { model.warning != nil }, set: { if !$0 { model.warning = nil } }), presenting: model.warning) { w in
+            Button("Continue") { Task { await model.sequence.play(w.game) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { w in Text(w.text) }
         .alert("Archipelago", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") {}
         } message: { Text(model.message ?? "") }

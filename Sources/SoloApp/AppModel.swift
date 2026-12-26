@@ -4,11 +4,19 @@ import SoloCore
 
 /// Joins the parts together and decides which screen shows.
 @MainActor @Observable final class AppModel {
-    enum Screen { case start, picker, newGame, spoiler }
+    enum Screen { case start, picker, newGame, spoiler, join }
 
     var screen = Screen.start
     private(set) var games: [Game] = []
     private(set) var progress: [UUID: SoloCore.Progress] = [:]
+    /// How everyone is doing, in the runs shared with others.
+    private(set) var shared: [UUID: SharedState] = [:]
+    /// The room found on the join screen.
+    private(set) var found: RoomLookup?
+    private(set) var isLookingUp = false
+    /// A shared run to ask about before it is opened for the first time, and why.
+    var warning: (game: Game, text: String)?
+    private var askedWebsite: [UUID: Date] = [:]
     private(set) var form: SettingsForm?
     private(set) var isReady = false
     /// The run whose spoiler log is open.
@@ -37,14 +45,18 @@ import SoloCore
         let home = FileManager.default.homeDirectoryForCurrentUser
         let storage = AppStorage.of(app: Bundle.main.bundleURL, home: home)
         let resources = Bundle.main.resourceURL ?? Bundle.main.bundleURL
-        let config = MacConfig.live(resources: resources, logs: storage.support.appending(path: "Logs"))
+        var config = MacConfig.live(resources: resources, logs: storage.support.appending(path: "Logs"))
+        // Test copies can use a stand-in for the website.
+        let arguments = CommandLine.arguments, at = arguments.firstIndex(of: "--site")
+        let site = !storage.isReal && at.map { $0 + 1 < arguments.count } == true ? ["--site", arguments[at! + 1]] : []
+        config.relayCommand += site
         let services = MacServices(config: config)  // also makes the log folder
         let helper = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
                                   script: resources.appending(path: "solo_helper.py"),
                                   log: config.logs.appending(path: "helper.log"))
         let web = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"),
                                script: resources.appending(path: "solo_helper.py"),
-                               log: config.logs.appending(path: "website.log"))
+                               log: config.logs.appending(path: "website.log"), arguments: site)
         return AppModel(helper: helper, services: services,
                         store: GameStore(root: storage.runs, support: storage.support, helper: helper, web: web),
                         old: storage.old)
@@ -66,8 +78,52 @@ import SoloCore
     func refresh() async {
         await copyOldRuns()
         games = store.games()
-        for g in games { progress[g.id] = try? await store.progress(of: g) }
+        for g in games where !g.isShared { progress[g.id] = try? await store.progress(of: g) }
         games = store.games()  // some may have turned out to be damaged
+        // The website can be slow, and solo runs shouldn't wait for it.
+        Task { for g in games where g.isShared && g.isReadable { await updateShared(g) } }
+    }
+
+    /// Asks the website, which has news about once a minute.
+    private func updateShared(_ g: Game) async {
+        if let last = askedWebsite[g.id], last > .now - 60, shared[g.id] != nil { return }
+        askedWebsite[g.id] = .now
+        guard let s = try? await store.shared(of: g) else { return }
+        shared[g.id] = s
+        progress[g.id] = s.progress
+        if feedGame == g.id { feed.setSaved(s.received) }
+    }
+
+    func openJoin() { found = nil; screen = .join }
+
+    func lookUp(_ link: String) async {
+        guard !isLookingUp else { return }
+        isLookingUp = true
+        defer { isLookingUp = false }
+        found = nil
+        for k in GameKind.allCases { unavailable[k] = await services.missing(k) }
+        do { found = try await store.room(at: link) } catch { message = error.localizedDescription }
+    }
+
+    /// Why a player in the room can't be played here, or nil.
+    func obstacle(_ p: RoomLookup.Player) -> String? {
+        guard let kind = p.kind else { return "Not in this app" }
+        return p.blocked ?? unavailable[kind]
+    }
+
+    func join(_ n: Int) async {
+        guard let found, let kind = found.players[n].kind else { return }
+        do {
+            _ = try store.join(found.info(playing: n), kind: kind)
+            screen = .start
+            await refresh()
+        } catch { message = error.localizedDescription }
+    }
+
+    func copyRoomLink(_ g: Game) {
+        guard let link = g.room?.link else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(link, forType: .string)
     }
 
     private func copyOldRuns() async {
@@ -104,7 +160,10 @@ import SoloCore
         await sequence.play(game)
     }
 
-    func play(_ g: Game) async { await sequence.play(g) }
+    func play(_ g: Game) async {
+        if g.lastPlayed == nil, let text = shared[g.id]?.warning { warning = (g, text); return }
+        await sequence.play(g)
+    }
 
     func tryAgain() async {
         guard let g = sequence.game else { return }
@@ -124,24 +183,37 @@ import SoloCore
     }
 
     private func loadReceived(_ g: Game) async {
-        let r = g.isShared ? try? await store.shared(of: g).received : try? await helper.received(in: g.gameFile, game: g.kind)
+        if g.isShared {
+            if let s = shared[g.id] { feed.setSaved(s.received) }
+            return await updateShared(g)
+        }
+        let r = try? await helper.received(in: g.gameFile, game: g.kind)
         if let r, feedGame == g.id { feed.setSaved(r) }
     }
 
     func updatePlayingProgress() async {
         if let g = sequence.game, feedGame == g.id { await loadReceived(g) }
-        if let g = sequence.game, let p = try? await helper.progress(of: g.gameFile, game: g.kind) { progress[g.id] = p }
+        if let g = sequence.game, !g.isShared, let p = try? await helper.progress(of: g.gameFile, game: g.kind) { progress[g.id] = p }
     }
 
     func saveAndStop() async -> StopResult {
+        let game = sequence.game
         let result = await sequence.saveAndStop()
         switch result {
         case .gameOpen: message = "Quit \(sequence.definition.title) first, so your last checks are saved."
-        case .stopped: await refresh()
+        case .stopped:
+            if let game {
+                askedWebsite[game.id] = nil
+                let waiting = store.unsent(of: game)
+                if waiting > 0 { message = "\(Self.checks(waiting)) couldn't be sent to the room yet. They're kept, and sent the next time you open this run." }
+            }
+            await refresh()
         case .failed: message = sequence.stopProblem
         }
         return result
     }
+
+    static func checks(_ n: Int) -> String { "\(n) check\(n == 1 ? "" : "s")" }
 
     func rename(_ g: Game, to name: String) { attempt { try store.rename(g, to: name) } }
     func delete(_ g: Game) { attempt { try store.delete(g) } }

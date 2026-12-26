@@ -36,7 +36,7 @@ class Room:
 
     def __init__(self, folder, site):
         self.file = Path(folder) / "room.json"
-        self.info = json.loads(self.file.read_text(encoding="utf-8"))
+        self.info = {"seed": None} | json.loads(self.file.read_text(encoding="utf-8"))  # the apps leave empty values out
         self.web = Website(site)
         self.port, self.finding = None, asyncio.Lock()
         self.ready = asyncio.Event()  # the relay itself is signed in

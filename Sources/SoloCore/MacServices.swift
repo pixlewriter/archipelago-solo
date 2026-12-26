@@ -135,7 +135,7 @@ public actor MacServices: Services {
         var problem: String?
         let connected = await wait(config.roomLimit, while: p) {
             let l = RelayLog((try? String(contentsOf: self.log(for: .server), encoding: .utf8)) ?? "", player: "")
-            problem = l.room?.refusal ?? l.trouble
+            problem = l.room?.problem ?? l.trouble
             return l.room == .connected || problem != nil
         }
         if connected, problem == nil { return }
@@ -333,7 +333,7 @@ public actor MacServices: Services {
         if has(python + #"MultiServer\.py( |$)"#) {
             return !c.contains("--port") || has(#"--port[ =]\#(port)( |$)"#) ? .server : nil
         }
-        if has(#"^\S*[Pp]ython[\d.]*( -B)? (/.*/)?relay\.py --port \#(port) --run "#) { return .server }
+        if has(#"^\S*[Pp]ython[\d.]*( -B)? (/.*/)?relay\.py --port \#(port)( |$)"#) { return .server }
         // The old launcher's own window, the HITMAN client, or a client window the launcher opened.
         if has(python + #"Launcher\.py( HITMAN World of Assassination Client.*)?$"#) { return .client }
         if has(#"^\S*[Pp]ython[\d.]*( -\S+)* from multiprocessing\.spawn import spawn_main"#) { return .client }

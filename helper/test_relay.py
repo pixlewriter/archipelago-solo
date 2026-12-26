@@ -162,6 +162,14 @@ class RightRoom(Base):
         self.assertEqual(g.seen, [])
         self.assertIsNone(json.loads((self.run_dir / "room.json").read_text())["seed"])
 
+    def test_a_room_file_without_a_seed_joins(self):
+        """The apps leave empty values out."""
+        del self.info["seed"]
+        (self.run_dir / "room.json").write_text(json.dumps(self.info))
+        r = self.relay()
+        self.assertTrue(until(lambda: "connected" in r.all("room"), 15), r.all("room"))
+        self.assertEqual(json.loads((self.run_dir / "room.json").read_text())["seed"], "12345")
+
     def test_a_room_with_a_password_is_refused(self):
         self.start(self.site.add_room(self.file, password="x"), folder="locked")
         r, g = self.relay(), self.game(sign_in=False)

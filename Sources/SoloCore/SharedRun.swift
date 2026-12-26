@@ -38,6 +38,28 @@ public struct RoomInfo: Codable, Equatable, Sendable {
     }
 }
 
+/// What the website says about a room before joining it.
+public struct RoomLookup: Codable, Equatable, Sendable {
+    public struct Player: Codable, Equatable, Sendable {
+        public let name, game: String
+        /// Nil when the game isn't one of the app's.
+        public let kind: GameKind?
+        /// Why the app can't set this player's game up, if it can't.
+        public let blocked: String?
+        public init(name: String, game: String, kind: GameKind?, blocked: String? = nil) {
+            self.name = name; self.game = game; self.kind = kind; self.blocked = blocked
+        }
+    }
+    public let room, tracker: String
+    public let players: [Player]
+    public init(room: String, tracker: String, players: [Player]) { self.room = room; self.tracker = tracker; self.players = players }
+
+    public func info(playing n: Int) -> RoomInfo {
+        RoomInfo(room: room, tracker: tracker, seed: nil, slot: n + 1, player: players[n].name, mine: false,
+                 players: players.map { SharedPlayer(name: $0.name, game: $0.game) })
+    }
+}
+
 public struct PlayerProgress: Codable, Equatable, Sendable {
     public let name, game: String
     public let done, total: Int
@@ -65,8 +87,8 @@ public struct SharedState: Codable, Equatable, Sendable {
 public enum RoomStatus: String, Codable, Sendable {
     case connecting, connected, reconnecting, wrongRoom = "wrong room", gone, password
 
-    /// Why a run can't be started, when it can't.
-    var refusal: String? {
+    /// Why a room can't be used, when it can't.
+    public var problem: String? {
         switch self {
         case .connecting, .connected, .reconnecting: nil
         case .wrongRoom: "The room at this link doesn't match this run, so nothing was sent to it."

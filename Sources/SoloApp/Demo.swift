@@ -31,6 +31,20 @@ import SwiftUI
             guard let real else { return SpoilerLog(starting: [], places: [], steps: [], settings: [], more: []) }
             return try await self.real.spoiler(in: real, game: game)
         }
+        func room(at link: String) async throws -> RoomLookup {
+            RoomLookup(room: "aB3dE5", tracker: "t", players: [
+                .init(name: "Robin", game: "Balatro", kind: .balatro), .init(name: "Sam", game: "Stardew Valley", kind: .stardew),
+                .init(name: "Alex", game: "Minecraft", kind: nil),
+                .init(name: "Kim", game: "Terraria", kind: .terraria, blocked: "This run uses Calamity, which this app doesn't set up.")])
+        }
+        func shared(run: URL, game: GameKind) async throws -> SharedState {
+            SharedState(progress: .init(goalMode: "checks", done: 12, needed: 90, complete: false, detail: "", checks: 12, total: 90),
+                        players: [.init(name: "Robin", game: "Balatro", done: 12, total: 90, complete: false), .init(name: "Sam", game: "Stardew Valley", done: 240, total: 240, complete: true),
+                                  .init(name: "Alex", game: "Minecraft", done: 31, total: 105, complete: false)],
+                        received: Received(items: [LogItem(item: "Red Deck", source: "Starting item", kind: "key"), LogItem(item: "Joker", source: "Ante 1", kind: "useful"),
+                                                   LogItem(item: "Overstock", source: "From Sam: Quest: Getting Started", kind: "key"), LogItem(item: "Lost Money", source: "From Alex: Stone Age", kind: "trap")], kinds: [:]),
+                        gone: run.path.contains("gone"))
+        }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
             if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
@@ -107,6 +121,10 @@ import SwiftUI
             let g = try await model.store.create(name: name, kind: kind, settings: [:])
             try model.store.markPlayed(g)
         }
+        let friends = try model.store.join(RoomInfo(room: "aB3dE5", tracker: "t", seed: nil, slot: 1, player: "Robin", mine: false, players: [
+            SharedPlayer(name: "Robin", game: "Balatro"), SharedPlayer(name: "Sam", game: "Stardew Valley"), SharedPlayer(name: "Alex", game: "Minecraft")]), kind: .balatro)
+        try model.store.rename(friends, to: "Friday group")
+        try model.store.markPlayed(friends)
         model.screen = .start
         await model.refresh()
         guard let folder = ProcessInfo.processInfo.environment["SOLO_PICTURES"], let form = model.form else { return }
@@ -121,6 +139,10 @@ import SwiftUI
                 }
             }
         }
+        model.openJoin()
+        try await picture("join-empty", JoinView(model: model), in: window, folder: folder)
+        await model.lookUp("x")
+        try await picture("join", JoinView(model: model, link: "https://archipelago.gg/room/aB3dE5"), in: window, folder: folder)
         await model.openPicker()
         try await picture("picker", PickerView(model: model), in: window, folder: folder)
         for s in form.sections {
@@ -142,7 +164,7 @@ import SwiftUI
         if let field = form.fields(in: .gear).first(where: { $0.id == "excluded_items" }) {
             try await picture("items", ItemPicker(form: form, field: field), in: window, folder: folder)
         }
-        let playing = Task { @MainActor in await model.play(model.games[0]) }
+        let playing = Task { @MainActor in await model.play(model.games.first { $0.kind == .hitman }!) }
         try await Task.sleep(for: .milliseconds(600))
         try await picture("playing-starting", PlayingView(model: model), in: window, folder: folder)
         await playing.value
@@ -158,6 +180,15 @@ import SwiftUI
             await model.updateFeed()
             await model.updatePlayingProgress()
             try await picture("playing-stardew", PlayingView(model: model), in: window, folder: folder)
+            await services.closeGame()
+            _ = await model.saveAndStop()
+        }
+        if let g = model.games.first(where: \.isShared) {
+            await model.play(g)
+            await model.sequence.poll()
+            await model.updateFeed()
+            await model.updatePlayingProgress()
+            try await picture("playing-shared", PlayingView(model: model), in: window, folder: folder)
         }
         exit(0)
     }
