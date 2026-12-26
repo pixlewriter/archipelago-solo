@@ -67,3 +67,27 @@ jobs:
         if: matrix.part == 'App.Tests'
         shell: bash
         run: windows/publish.sh
+      - name: Open the built app
+        if: matrix.part == 'App.Tests'
+        shell: pwsh
+        run: |
+          $p = Start-Process "windows\build\Archipelago Solo\App\Archipelago Solo.exe" -PassThru
+          foreach ($i in 1..30) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
+          Start-Sleep 8  # long enough to list the runs and draw the first screen
+          $p.Refresh()
+          if ($p.HasExited) { throw "The app closed by itself: $($p.ExitCode)" }
+          "Window: $($p.MainWindowTitle), answering: $($p.Responding)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
+          $m.Save("$env:RUNNER_TEMP\screen.png")
+          if (!$p.MainWindowTitle -or !$p.Responding) { throw "The app's window didn't open" }
+          Stop-Process -Id $p.Id
+      - uses: actions/upload-artifact@v4
+        if: matrix.part == 'App.Tests' && !cancelled()
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.png
+          if-no-files-found: ignore
+          retention-days: 3

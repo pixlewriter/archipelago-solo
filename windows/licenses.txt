@@ -5,7 +5,8 @@ CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
 
 solo-mission.plugin.js is based on Peacock and is under the AGPL-3.0.
 
-Avalonia, (c) 2013-2026 The AvaloniaUI Project, and MicroCom, (c) Nikita Tsukanov, under the MIT License:
+Avalonia, (c) 2013-2026 The AvaloniaUI Project, MicroCom, (c) Nikita Tsukanov,
+and Tmds.DBus.Protocol, (c) Tom Deseyn, under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation
