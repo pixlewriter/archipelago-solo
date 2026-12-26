@@ -18,6 +18,10 @@ struct GameArtTests {
         return GameArt.header(k, in: root)?.pathComponents.suffix(2).joined(separator: "/")
     }
 
+    @Test(arguments: zip(GameKind.allCases, ["1659040", "2379780", "413150", "105600", "1318690"]))
+    func everyGameHasASteamPictureName(_ k: GameKind, _ id: String) throws {
+        #expect(try name(k, ["\(id)/header.jpg"]) == "\(id)/header.jpg")
+    }
     @Test func findsAHeaderBesideTheOtherArtwork() throws {
         #expect(try name(.terraria, ["105600/logo.png", "105600/header.jpg"]) == "105600/header.jpg")
     }

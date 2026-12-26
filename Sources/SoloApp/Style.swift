@@ -10,31 +10,24 @@ extension Color {
     static let soft = Color(red: 0.70, green: 0.70, blue: 0.73)
 }
 
-/// A coloured letter, for the game picker and for games without a picture.
-struct GameLetter: View {
-    let kind: GameKind
-    private var color: Color {
-        switch kind {
-        case .hitman: Color(red: 0.66, green: 0.11, blue: 0.16)
-        case .balatro: Color(red: 0.72, green: 0.34, blue: 0.11)
-        case .stardew: Color(red: 0.25, green: 0.49, blue: 0.23)
-        case .terraria: Color(red: 0.18, green: 0.44, blue: 0.66)
-        case .shapez: Color(red: 0.42, green: 0.33, blue: 0.66)
-        }
-    }
-    var body: some View {
-        Text(GameDefinition.of(kind).letter).font(.title3.bold()).foregroundStyle(.white)
-            .frame(width: 42, height: 42).background(color, in: .rect(cornerRadius: 9)).accessibilityHidden(true)
-    }
-}
-
-/// The game's picture from Steam, or its letter when Steam has none on this Mac.
+/// The game's picture from Steam. A plain symbol stands in when Steam has none on this Mac,
+/// and for a friend's game that isn't one of the app's (`kind` is nil).
 struct GamePicture: View {
-    let kind: GameKind
+    enum Size {
+        case large, small
+        var width: CGFloat { self == .large ? 128 : 64 }
+        var height: CGFloat { self == .large ? 60 : 30 }
+    }
+    let kind: GameKind?
+    var size = Size.large
     @MainActor private static var loaded: [GameKind: NSImage] = [:]
+    /// Sample screens can point at an empty folder to show the symbols.
+    private static let cache = Demo.isOn ? ProcessInfo.processInfo.environment["SOLO_ART"].map { URL(filePath: $0) } ?? GameArt.steamCache
+                                         : GameArt.steamCache
     private var image: NSImage? {
+        guard let kind else { return nil }
         if let i = Self.loaded[kind] { return i }
-        let i = GameArt.header(kind).flatMap { NSImage(contentsOf: $0) }
+        let i = GameArt.header(kind, in: Self.cache).flatMap { NSImage(contentsOf: $0) }
         Self.loaded[kind] = i
         return i
     }
@@ -42,11 +35,13 @@ struct GamePicture: View {
         Group {
             if let image {
                 Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
-                    .frame(width: 128, height: 60).clipShape(.rect(cornerRadius: 7))
             } else {
-                GameLetter(kind: kind).frame(width: 128, height: 60)
+                Image(systemName: "gamecontroller.fill").font(size == .large ? .title2 : .callout).foregroundStyle(Color.soft)
+                    .frame(width: size.width, height: size.height).background(Color.white.opacity(0.07))
             }
-        }.accessibilityHidden(true)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(.rect(cornerRadius: size == .large ? 7 : 4)).accessibilityHidden(true)
     }
 }
 

@@ -12,7 +12,7 @@ struct PickerView: View {
                 Button("Back") { model.screen = .start }.buttonStyle(SoloButton()).keyboardShortcut(.cancelAction)
             }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 12)], spacing: 12) {
                     ForEach(GameKind.allCases) { tile($0) }
                 }
             }
@@ -24,7 +24,7 @@ struct PickerView: View {
         let game = GameDefinition.of(k), missing = model.unavailable[k]
         return Button { Task { await model.openNewGame(k) } } label: {
             HStack(spacing: 14) {
-                GameLetter(kind: k)
+                GamePicture(kind: k)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(game.title).font(.title3.weight(.semibold))
                     Text(missing ?? game.tagline).font(.callout).foregroundStyle(Color.soft)
