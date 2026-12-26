@@ -73,8 +73,15 @@ public sealed class GameDefinition
                        new("Enter this name for Archipelago:", r.Player)]
                     : [new("Load this run's farm.")],
                 GameKind.Shapez => r => [new(r.IsFirstTime ? "Press Connect, then start a new game." : "Open your save. Don't press Connect first.")],
-                _ => _ => [],
+                _ => r => TerrariaSetup.Steps(r, Windows.Live.Steam.UserData),
             },
+            IsFirstTime = k switch
+            {
+                GameKind.Shapez => ShapezSetup.IsFirstTime,
+                GameKind.Terraria => TerrariaSetup.IsFirstTime,
+                _ => saves => !Directory.Exists(saves),
+            },
+            SaveName = k == GameKind.Terraria ? TerrariaSetup.SaveName : _ => null,
         };
     }
 }
