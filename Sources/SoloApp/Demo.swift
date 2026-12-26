@@ -26,6 +26,11 @@ import SwiftUI
             return Received(items: (1...14).map { LogItem(item: $0 % 5 == 0 ? "Progressive Pickaxe" : "Resource Pack: \($0 * 10) Wood", source: "Quest \($0): a check with rather a long name",
                                                           kind: ["", "key", "useful", "trap"][$0 % 4]) }, kinds: [:])
         }
+        func spoiler(in f: URL, game: GameKind) async throws -> SpoilerLog {
+            let real = ProcessInfo.processInfo.environment["SOLO_SPOILERS"].map { URL(filePath: $0).appending(path: "\(game.rawValue).zip") }
+            guard let real else { return SpoilerLog(starting: [], places: [], steps: [], settings: [], more: []) }
+            return try await self.real.spoiler(in: real, game: game)
+        }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
             if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
@@ -106,6 +111,16 @@ import SwiftUI
         await model.refresh()
         guard let folder = ProcessInfo.processInfo.environment["SOLO_PICTURES"], let form = model.form else { return }
         try await picture("start", StartView(model: model), in: window, folder: folder)
+        if ProcessInfo.processInfo.environment["SOLO_SPOILERS"] != nil {
+            for k in GameKind.allCases {
+                guard let g = model.games.first(where: { $0.kind == k }) else { continue }
+                await model.openSpoilerLog(g)
+                guard let s = model.spoiler else { continue }
+                for tab in ["Places", "Walkthrough", "Settings"] + s.log.more.map(\.title) {
+                    try await picture("spoiler-\(k.rawValue)-\(tab)", SpoilerView(model: model, game: g, log: s.log, tab: tab), in: window, folder: folder)
+                }
+            }
+        }
         await model.openPicker()
         try await picture("picker", PickerView(model: model), in: window, folder: folder)
         for s in form.sections {

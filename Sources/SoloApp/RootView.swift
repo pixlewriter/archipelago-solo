@@ -9,6 +9,7 @@ struct RootView: View {
             if model.isPlaying { PlayingView(model: model) }
             else if !model.isReady { ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if model.screen == .newGame, let form = model.form { NewGameView(model: model, form: form) }
+            else if model.screen == .spoiler, let s = model.spoiler { SpoilerView(model: model, game: s.game, log: s.log).id(s.game.id) }
             else if model.screen == .picker { PickerView(model: model) }
             else { StartView(model: model) }
         }

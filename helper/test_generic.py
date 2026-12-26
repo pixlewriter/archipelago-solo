@@ -57,6 +57,34 @@ class Base:
         save = {"received_items": {}, "client_game_state": {(0, 1): ClientStatus(status)}, "location_checks": {(0, 1): set(checks)}}
         Path(game).with_suffix(".apsave").write_bytes(zlib.compress(pickle.dumps(save)))
 
+    def test_the_spoiler_log_lists_every_place(self):
+        game = self.make(h.describe({"game": self.game})["defaults"])["file"]
+        _, _, made, _ = h.open_run({"game": self.game, "game_file": game})
+        first = min(made["locations"][1])
+        self.write_save(game, [first])
+        log = h.spoiler({"game": self.game, "game_file": game})
+        names = world(self.game).location_id_to_name
+        self.assertEqual(sorted(p["place"] for p in log["places"]), sorted(names[i] for i in made["locations"][1]))
+        self.assertEqual([p["place"] for p in log["places"] if p["found"]], [names[first]])
+        items = {names[i]: world(self.game).item_id_to_name[v[0]] for i, v in made["locations"][1].items()}
+        self.assertEqual({p["place"]: p["item"] for p in log["places"]}, items)
+        text = spoiler(game)
+        for p in log["places"]:
+            self.assertIn(f"\n{p['place']}: {p['item']}\n", text)
+        self.assertTrue(log["steps"])
+        for step in log["steps"]:
+            self.assertTrue(step)
+            for e in step:
+                self.assertIn(f"  {e['place']}: {e['item']}\n" if e["place"] else f"  {e['item']}\n", text)
+                if e["place"] in items:
+                    self.assertEqual(e["item"], items[e["place"]])
+        self.assertEqual(sum(map(len, log["steps"])), sum(l.startswith("  ") and bool(l.strip()) for l in
+                                                          text.split("\nPlaythrough:")[1].split("\nPaths:")[0].splitlines()))
+        shown = [s["name"] for s in log["settings"]]
+        self.assertIn("Accessibility", shown)
+        self.assertNotIn("Players", shown)
+        self.assertTrue(all(s["value"] for s in log["settings"]))
+
     def test_hidden_options_are_not_offered(self):
         d = h.describe({"game": self.game})
         self.assertEqual(set(d["options"]), set(d["defaults"]))

@@ -120,3 +120,35 @@ struct RedBar: View {
         .frame(height: 6).accessibilityHidden(true)
     }
 }
+
+/// How key items, useful items and traps are marked everywhere.
+enum ItemKind {
+    static func word(_ kind: String) -> String? {
+        switch kind {
+        case "key": "Key item"
+        case "useful": "Useful"
+        case "trap": "Trap"
+        default: nil
+        }
+    }
+
+    static func color(_ kind: String) -> Color {
+        switch kind {
+        case "key": Color(red: 0.95, green: 0.76, blue: 0.35)
+        case "useful": Color(red: 0.45, green: 0.70, blue: 0.98)
+        case "trap": Color(red: 1, green: 0.6, blue: 0.58)
+        default: Color.white.opacity(0.25)
+        }
+    }
+}
+
+struct ItemTitle: View {
+    let item: LogItem
+    let game: GameKind
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(item.title(in: game)).fontWeight(.semibold)
+            if let word = ItemKind.word(item.kind) { Text(word).font(.caption).foregroundStyle(ItemKind.color(item.kind)).fixedSize() }
+        }
+    }
+}

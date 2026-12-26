@@ -98,14 +98,20 @@ def progress(args):
         return game.progress(made["slot_data"][1], save, checks, total) | {"checks": checks, "total": total}
 
 
-def received(args):
-    """Every item the player has been given, oldest first, and the kind of each item in the run."""
-    _, world, made, save = open_run(args)
+def kinds_of(world, made):
+    """The kind of each item in the run that has one, by name."""
     kinds = {}
     for item, player, flags in made["locations"][1].values():
         kind = "trap" if flags & 4 else "key" if flags & 1 else "useful" if flags & 2 else ""
         if player == 1 and kind:
             kinds[world.item_id_to_name.get(item, f"Item {item}")] = kind
+    return kinds
+
+
+def received(args):
+    """Every item the player has been given, oldest first, and the kind of each item in the run."""
+    _, world, made, save = open_run(args)
+    kinds = kinds_of(world, made)
 
     def entry(item, source):
         name = world.item_id_to_name.get(item, f"Item {item}")
@@ -125,7 +131,69 @@ def missing(args):
                 "difficulty": made["slot_data"][1].get("difficulty", "")}
 
 
-COMMANDS = {"describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received,
+# These say nothing about a run for one person.
+UNSHOWN = {"Filling Algorithm", "Players", "Plando Options", "Game", "Location Count", "Progression Balancing"}
+
+
+def read_spoiler(text, places):
+    """What only the text log has: the settings, the order that finishes the run, and any parts of a game's own."""
+    settings, more, steps, part = [], [], [], None
+    for line in text.splitlines()[1:]:
+        title = re.fullmatch(r"(\S.*?)(?: \([^()]*\))?:", line)
+        if part is None and not line and settings:  # there is also an empty line before the settings
+            part = ""
+        if part is None:
+            name, colon, value = line.partition(":")
+            if colon:
+                settings.append({"name": name, "value": value.strip()})
+        elif title and title[1] in ("Starting Items", "Locations", "Playthrough", "Paths"):
+            part = title[1]
+        elif part == "Playthrough":
+            if line.endswith(": {"):
+                steps.append([])
+            elif line.startswith("  ") and line.strip():
+                steps[-1].append(split_entry(line[2:], places))
+        elif part in ("", "own"):
+            if title and not line[0].isspace():
+                part = "own"
+                more.append({"title": title[1], "lines": []})
+            elif part == "own" and line:
+                more[-1]["lines"].append(line.removeprefix("\t"))
+    return {"settings": [s for s in settings if s["value"] and s["name"] not in UNSHOWN], "more": more,
+            "steps": [s for s in steps if s]}
+
+
+def split_entry(line, places):
+    """"place: item", where either may have ": " in its own name. Items the run starts with have no place."""
+    cuts = [m.start() for m in re.finditer(": ", line)]
+    for at in cuts:
+        if line[:at] in places:
+            return line[:at], line[at + 2:]
+    return (line[:cuts[0]], line[cuts[0] + 2:]) if cuts else ("", line)
+
+
+def spoiler(args):
+    """Everything in the run: what each place gives, whether it was checked, and an order that finishes it."""
+    _, world, made, save = open_run(args)
+    with damage():
+        kinds = kinds_of(world, made)
+        done = save["location_checks"].get((0, 1), ()) if save else ()
+        items = {world.location_id_to_name[i]: world.item_id_to_name.get(v[0], f"Item {v[0]}") for i, v in made["locations"][1].items()}
+        found = {world.location_id_to_name[i] for i in done if i in made["locations"][1]}
+        starting = [world.item_id_to_name.get(i, f"Item {i}") for i in made["precollected_items"].get(1, [])]
+        with zipfile.ZipFile(args["game_file"]) as z:
+            name = next((n for n in z.namelist() if n.endswith("Spoiler.txt")), None)
+            text = z.read(name).decode("utf-8-sig") if name else ""
+        log = read_spoiler(text, items.keys())
+        order = {line: n for n, line in enumerate(text.splitlines())}
+        places = sorted(items, key=lambda p: order.get(f"{p}: {items[p]}", len(order)))
+        return log | {
+            "starting": starting,
+            "places": [{"place": p, "item": items[p], "kind": kinds.get(items[p], ""), "found": p in found} for p in places],
+            "steps": [[{"place": p, "item": i, "kind": kinds.get(i, "key")} for p, i in step] for step in log["steps"]]}
+
+
+COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received,
             "missing": missing}
 
 

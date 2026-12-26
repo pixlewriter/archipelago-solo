@@ -79,7 +79,7 @@ struct StartView: View {
             Menu {
                 if g.isReadable {
                     Button("Rename…") { newName = g.name; renaming = g }
-                    Button("Show Spoiler Log") { model.showSpoilerLog(g) }
+                    Button("Show Spoiler Log") { Task { await model.openSpoilerLog(g) } }
                     Divider()
                 }
                 Button("Delete…", role: .destructive) { deleting = g }

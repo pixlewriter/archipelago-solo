@@ -161,33 +161,12 @@ struct ItemLogView: View {
 
     private func row(_ i: LogItem) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Capsule().fill(color(i.kind)).frame(width: 3)
+            Capsule().fill(ItemKind.color(i.kind)).frame(width: 3)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(i.title(in: game)).fontWeight(.semibold)
-                    if let word = word(i.kind) { Text(word).font(.caption).foregroundStyle(color(i.kind)) }
-                }
+                ItemTitle(item: i, game: game)
                 Text(i.origin(in: game)).font(.callout).foregroundStyle(Color.soft)
             }
         }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
-    }
-
-    private func word(_ kind: String) -> String? {
-        switch kind {
-        case "key": "Key item"
-        case "useful": "Useful"
-        case "trap": "Trap"
-        default: nil
-        }
-    }
-
-    private func color(_ kind: String) -> Color {
-        switch kind {
-        case "key": Color(red: 0.95, green: 0.76, blue: 0.35)
-        case "useful": Color(red: 0.45, green: 0.70, blue: 0.98)
-        case "trap": Color(red: 1, green: 0.6, blue: 0.58)
-        default: Color.white.opacity(0.25)
-        }
     }
 }
 

@@ -192,6 +192,35 @@ class Games(unittest.TestCase):
     def make(self, **changes):
         return h.generate({"settings": D() | changes, "out_dir": str(self.dir)})["file"]
 
+    def test_spoiler_log_reads_every_part(self):
+        game = self.make()
+        log = h.spoiler({"game_file": game})
+        self.assertEqual(len(log["places"]), h.progress({"game_file": game})["total"])
+        self.assertIn({"name": "Goal Amount", "value": "10"}, log["settings"])
+        self.assertTrue(log["starting"][0].startswith("Level - "))
+        self.assertEqual(log["steps"][0][0], {"place": "", "item": log["starting"][0], "kind": "key"})
+        self.assertEqual(log["more"], [])
+
+    def test_spoiler_text_with_separators_in_names(self):
+        text = ("Archipelago\n\nPlayers:                         1\nAre you sure?:                   No\nEmpty:\n\n\n"
+                "Community Center (S-WBZmiPaQ):\n\t[Pantry] Dry Bundle (1 required):\n\t\t1x Corn\n\n\nStarting Items:\n\nA: B\n\n"
+                "Locations:\n\nMine: Deep: Power: Wind\n\nPlaythrough:\n\n0: {\n\n}\n1: {\n  Mine: Deep: Power: Wind\n  Boss: Boss\n}\n\nPaths:\n\nX\n")
+        self.assertEqual(h.read_spoiler(text, {"Mine: Deep"}), {
+            "settings": [{"name": "Are you sure?", "value": "No"}],
+            "more": [{"title": "Community Center", "lines": ["[Pantry] Dry Bundle (1 required):", "\t1x Corn"]}],
+            "steps": [[("Mine: Deep", "Power: Wind"), ("Boss", "Boss")]]})
+
+    def test_a_run_without_a_text_log_still_lists_its_places(self):
+        game = Path(self.make())
+        with zipfile.ZipFile(game) as z:
+            kept = {n: z.read(n) for n in z.namelist() if not n.endswith("Spoiler.txt")}
+        with zipfile.ZipFile(game, "w") as z:
+            for n, d in kept.items():
+                z.writestr(n, d)
+        log = h.spoiler({"game_file": str(game)})
+        self.assertGreater(len(log["places"]), 100)
+        self.assertEqual((log["steps"], log["settings"]), ([], []))
+
     def test_generate_defaults(self):
         before = sorted(os.listdir(h.ARCHIPELAGO / "output"))
         game = self.make()

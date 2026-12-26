@@ -4,13 +4,15 @@ import SoloCore
 
 /// Joins the parts together and decides which screen shows.
 @MainActor @Observable final class AppModel {
-    enum Screen { case start, picker, newGame }
+    enum Screen { case start, picker, newGame, spoiler }
 
     var screen = Screen.start
     private(set) var games: [Game] = []
     private(set) var progress: [UUID: SoloCore.Progress] = [:]
     private(set) var form: SettingsForm?
     private(set) var isReady = false
+    /// The run whose spoiler log is open.
+    private(set) var spoiler: (game: Game, log: SpoilerLog)?
     /// Games that can't be played yet, and what is missing.
     private(set) var unavailable: [GameKind: String] = [:]
     /// Something from the old app or launcher is still running, so its runs can't be copied yet.
@@ -140,7 +142,15 @@ import SoloCore
     func rename(_ g: Game, to name: String) { attempt { try store.rename(g, to: name) } }
     func delete(_ g: Game) { attempt { try store.delete(g) } }
 
-    func showSpoilerLog(_ g: Game) {
+    func openSpoilerLog(_ g: Game) async {
+        do {
+            spoiler = (g, try await helper.spoiler(in: g.gameFile, game: g.kind))
+            if !isPlaying { screen = .spoiler }
+        } catch { message = "The spoiler log couldn't be opened. \(error.localizedDescription)" }
+    }
+
+    /// The log as Archipelago wrote it.
+    func showSpoilerText(_ g: Game) {
         attempt {
             let url = FileManager.default.temporaryDirectory.appending(path: "Spoiler log \(g.id.uuidString.prefix(8)).txt")
             try store.spoilerLog(for: g).write(to: url, atomically: true, encoding: .utf8)

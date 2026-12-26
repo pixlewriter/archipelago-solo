@@ -10,6 +10,7 @@ private actor SlowHelper: Helper {
     func describe(_ game: GameKind) async throws -> Description { fatalError("unused") }
     func generate(_ s: Settings, game: GameKind, into: URL) async throws -> MadeGame { fatalError("unused") }
     func received(in gameFile: URL, game: GameKind) async throws -> Received { Received(items: [], kinds: [:]) }
+    func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog { SpoilerLog(starting: [], places: [], steps: [], settings: [], more: []) }
     func progress(of gameFile: URL, game: GameKind) async throws -> SoloCore.Progress { fatalError("unused") }
     func validate(_ s: Settings, game: GameKind) async throws -> [Problem] {
         await withCheckedContinuation { checks.append((s, $0)) }
