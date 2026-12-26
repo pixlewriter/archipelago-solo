@@ -1,6 +1,6 @@
 # Archipelago Solo
 
-A Mac app for playing [Archipelago](https://archipelago.gg) randomizers on your own. Pick a game,
+A Mac app for playing [Archipelago](https://archipelago.gg) randomizers, on your own or with friends. Pick a game,
 choose settings, press **Play**. The app creates the run, starts everything it needs, and opens the
 game with saves kept apart from your normal ones.
 
@@ -18,6 +18,7 @@ Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria an
 - Conflicting settings are caught before the run is created.
 - See the connection and every item you receive.
 - Read the spoiler log in the app: search it, see what's left, or follow a walkthrough.
+- Share a game with friends in an online room, whatever games they play.
 - Each run of Balatro, Stardew Valley, Terraria and shapez has its own save folder.
 
 This is a personal, unofficial project. It isn't connected to Archipelago or to any of the games'
@@ -84,6 +85,28 @@ you made for the run.
 
 **HITMAN:** all runs share one Peacock profile, so quit HITMAN before switching runs.
 
+## Playing with friends
+
+Everyone plays their own game, and things you find can unlock items for someone else. The game is kept in a
+room at [archipelago.gg](https://archipelago.gg), so you can play at different times.
+
+**To start one:** choose your game and settings, open **Players**, and choose **With friends**. Add each
+friend's settings file, then press **Create room** and send everyone the link.
+
+**To join one:** if a friend is creating the room, send them your settings file first, using **Save settings
+file** in **Players**. When you get the link, press **Join a room**, paste it, and pick your name.
+
+Friends don't need this app. They can use any Archipelago setup and any of its games. Whoever creates the room
+needs each game's Archipelago add-on installed.
+
+- **What is uploaded:** the finished game, with everyone's player names and settings. The spoiler log stays on
+  the computer that made it.
+- **Anyone with the link can join as any player,** so only send it to your group. Rooms with a password
+  aren't supported yet.
+- **If the connection drops,** keep playing. Your checks are kept on your computer and sent once the room answers.
+- **When someone reaches their goal,** their remaining items go to everyone else.
+- **If archipelago.gg changes how uploading works,** the app keeps the game and shows how to upload it yourself.
+
 ## Working on it
 
 - [Adding a game](docs/ADDING_A_GAME.md)
@@ -98,6 +121,10 @@ Commands:
     scripts/demo-pictures.sh     a picture of every screen, using sample data
     scripts/saves.py             checks that trying a game leaves the normal saves alone
     scripts/build.sh             builds the app and its zip into build/
+    scripts/local-website.sh     Archipelago's own website, on this computer only
+
+To check shared games against that website, start it with `ROOM_TIMEOUT=25`, then run
+`~/Archipelago/venv/bin/python Tests/real_website.py`. No test uses archipelago.gg.
 
 The tests need Archipelago and the mods above, and one suite also needs Peacock. `scripts/install.sh`
 replaced an earlier HITMAN-only app on the author's Mac; you don't need it.
@@ -111,6 +138,10 @@ Rules that protect progress:
 3. Never request Peacock's `/_wf/archipelago/checks`. Reading it empties it.
 4. A new game must keep its saves in the run's own `Saves` folder. Prove it with `scripts/saves.py`
    before anyone plays it.
+
+5. In a shared run, `helper/relay.py` stands between the game and the room. It writes each check to `unsent.json`
+   before anything else, and removes it only when the room confirms it. It sends nothing until it knows the room
+   holds this run's game.
 
 ## Credits
 

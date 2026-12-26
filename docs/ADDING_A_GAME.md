@@ -63,6 +63,14 @@ Then:
 - Add its letter to `[BSTZ]` in `failure_reason` in `helper/solo_helper.py`, so the player's name is left
   out of error messages.
 
+**For shared runs:**
+
+- `shared_deaths` is filled in by itself when the game uses Archipelago's usual death link option.
+- `blocked(slot_data)` returns a sentence when the app can't set up another person's run of this game, such as one
+  that needs extra mods. Terraria and Stardew Valley have examples.
+- Progress in a room comes from the website. If your game counts something other than checks, its module also
+  has to work from a `Seen`, as `hitman.py` does.
+
 Progress is counted in checks. A game that needs something else can have its own module, like `hitman.py`.
 
 ## 2. How the game opens
@@ -125,7 +133,7 @@ enum WidgetsLayout {
 }
 ```
 
-- Each `id` is the option's name in Archipelago. `name` is the run's name and is always first.
+- Each `id` is the option's name in Archipelago. `name` is the run's name and is always first. **Players** is added to every game by itself.
 - `hasMore: true` puts every setting you didn't list under **More settings**, so nothing is lost.
 - `labels` gives choices friendlier names. `visible` on a row shows it only when it matters.
 
@@ -134,17 +142,16 @@ enum WidgetsLayout {
 | File | What to add |
 |---|---|
 | `Sources/SoloCore/GameKind.swift` | `widgets` in `GameKind`, and a `GameDefinition` in `all` (below) |
-| `Sources/SoloCore/GameArt.swift` | its Steam app number, from its store page's address |
-| `Sources/SoloApp/Style.swift` | a color for its letter |
+| `Sources/SoloCore/GameArt.swift` | its Steam app number, from its store page's address. Its picture comes from Steam |
 | `Sources/SoloApp/Demo.swift` | `.widgets` in the list in `takePictures`, to get pictures of its settings |
 
 ```swift
-GameDefinition(kind: .widgets, title: "Widgets", letter: "W", tagline: "Parts and machines", parts: [.server, .game],
+GameDefinition(kind: .widgets, title: "Widgets", tagline: "Parts and machines", parts: [.server, .game],
                layout: WidgetsLayout.layout, steps: { _ in [Step("Press Connect, then start a new game.")] }),
 ```
 
 `GameKind`'s name and the key in the helper's `GAMES` must be the same. **Don't leave out the definition:** the
-Swift compiler reports a missing color or Steam number, but a missing definition makes the app crash when it opens.
+Swift compiler reports a missing Steam number, but a missing definition makes the app crash when it opens.
 
 `steps` are what the player still has to do in the game. If they differ the first time, use `r.isFirstTime`,
 and pass an `isFirstTime` that looks for a real save.
@@ -198,7 +205,6 @@ Run it whenever a Mac settings screen changes. A test fails if you forget.
 | `windows/Core/GameKind.cs` | `Widgets` in `GameKind`, and its `Steps` |
 | `windows/Core/LayoutRules.cs` | its line in `Summary`, and in `Visible` any row that only shows sometimes |
 | `windows/Core/SteamFolders.cs` | its Steam app number |
-| `windows/App/Style.cs` | a color for its letter |
 
 ```csharp
 namespace ArchipelagoSolo;

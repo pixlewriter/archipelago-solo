@@ -159,7 +159,7 @@ private actor SlowHelper: Helper {
         #expect(f.unknownOptions.isEmpty)
         #expect(f.settings == d.defaults)
         for section in f.sections where section != .more {
-            #expect(!f.allFields(in: section).isEmpty, "\(section.rawValue)")
+            #expect(section == .players || !f.allFields(in: section).isEmpty, "\(section.rawValue)")
         }
         #expect(f.fields(in: f.sections[0]).first?.id == "name")
         #expect(!f.summary.isEmpty)
