@@ -343,6 +343,18 @@ actor FakeServices: Services {
         #expect(run.saves == g.folder.appending(path: "Saves"))
     }
 
+    @Test func stoppedServerSaysWhatToDo() async throws {
+        await sequence.play(try await store.create(name: "t", kind: .terraria, settings: [:]))
+        await sequence.poll()
+        #expect(sequence.serverMessage == nil)
+        await services.set { $0.alive = [] }
+        await sequence.poll()
+        #expect(sequence.serverMessage == "The game server stopped. Press Try again. Then reload your world.")
+        await sequence.retry(.server)
+        #expect(sequence.serverMessage == nil)
+        #expect(await services.calls.suffix(1) == ["server"])
+    }
+
     @Test func serverOnlyGameStopsAfterItCloses() async throws {
         await sequence.play(try await store.create(name: "b", kind: .balatro, settings: [:]))
         await sequence.poll()

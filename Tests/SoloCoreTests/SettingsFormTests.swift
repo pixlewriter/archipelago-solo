@@ -146,8 +146,7 @@ private actor SlowHelper: Helper {
         #expect(f.problems.map(\.message) == ["newest"])
     }
 
-    /// Every game except those whose Archipelago part isn't installed yet.
-    nonisolated static let otherGames: [GameKind] = [.shapez, .terraria, .stardew]
+    nonisolated static let otherGames: [GameKind] = [.balatro, .shapez, .terraria, .stardew]
 
     @Test(arguments: otherGames) func otherGamesPlaceEveryOptionOnce(kind: GameKind) async throws {
         let d = try await settingsHelper.describe(kind)

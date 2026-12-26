@@ -13,7 +13,9 @@ CHANGES = {
     "stardew": {"goal": "bottom_of_the_mines", "farm_type": "standard", "accessibility": "minimal",
                 "exclude_ginger_island": False, "special_order_locations": "board"},
 }
-LETTERS = {"shapez": "Z", "terraria": "T", "stardew": "S"}
+CHANGES["balatro"] = {"include_decksMode": "number", "include_deckNumber": 9, "include_stakesMode": "number",
+                      "decks_win_goal": 5, "minimum_price": 2, "maximum_price": 11}
+LETTERS = {"balatro": "B", "shapez": "Z", "terraria": "T", "stardew": "S"}
 
 
 def with_something_else(described, changes):
@@ -160,6 +162,39 @@ class Stardew(Base, unittest.TestCase):
 
     def test_unlimited_money_is_offered(self):
         self.assertEqual(h.describe({"game": "stardew"})["options"]["starting_money"]["named"]["unlimited"], -1)
+
+
+class Balatro(Base, unittest.TestCase):
+    game, also_hidden = "balatro", {"forceyaml", "deathlink", "custom_tarot_bundles", "custom_planet_bundles",
+                                    "custom_spectral_bundles", "filler_jokers"}
+
+    def test_no_custom_bundles(self):
+        o = h.describe({"game": "balatro"})["options"]
+        for key in ("tarot_bundle", "planet_bundle", "spectral_bundle"):
+            self.assertEqual(o[key]["choices"], ["individual", "one_bundle"])
+
+    def test_one_stake_is_picked_for_the_goal(self):
+        d = h.describe({"game": "balatro"})
+        o = d["options"]["required_stake_for_goal"]
+        self.assertEqual((o["kind"], o["default"], o["choices"][0], o["choices"][-1]),
+                         ("choice", "White Stake", "White Stake", "Gold Stake"))
+        made = h.GAMES["balatro"].player(d["defaults"])["Balatro"]
+        self.assertEqual(made["required_stake_for_goal"], ["White Stake"])
+
+    def test_known_conflicts(self):
+        d = h.describe({"game": "balatro"})["defaults"]
+        check = lambda **c: [p["message"] for p in h.validate({"game": "balatro", "settings": d | c})["problems"]]
+        self.assertEqual(check(), [])
+        self.assertEqual(check(minimum_price=11, maximum_price=10), ["The lowest price is above the highest price."])
+        few = {"include_decksMode": "choose", "include_deckChoice": ["Red Deck", "Blue Deck"]}
+        self.assertEqual(check(**few), ["The goal needs 4 decks, but only 2 are included."])
+        self.assertEqual(check(goal="beat_ante", **few), [])
+        self.assertEqual(check(goal="beat_unique_decks", unique_deck_win_goal=5, **few),
+                         ["The goal needs 5 wins, but there are only 4 deck and stake combinations."])
+        self.assertEqual(check(goal="beat_ante", include_decksMode="choose", include_deckChoice=[]), ["Choose at least one deck."])
+        self.assertEqual(check(goal="beat_ante", include_stakesList=[]), ["Choose at least one stake."])
+        self.assertEqual(check(goal="beat_decks_on_stake", required_stake_for_goal="Gold Stake"),
+                         ["Gold Stake isn't one of the included stakes."])
 
 
 if __name__ == "__main__":

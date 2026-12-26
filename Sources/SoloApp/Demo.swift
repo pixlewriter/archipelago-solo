@@ -102,7 +102,7 @@ import SwiftUI
         for s in form.sections {
             try await picture("new-\(s.rawValue)", NewGameView(model: model, form: form, section: s), in: window, folder: folder)
         }
-        for k in [GameKind.shapez, .terraria, .stardew] {
+        for k in [GameKind.balatro, .shapez, .terraria, .stardew] {
             await model.openNewGame(k)
             guard let other = model.form else { continue }
             for s in other.sections {

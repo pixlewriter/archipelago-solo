@@ -33,6 +33,7 @@ public struct MacConfig: Sendable {
     public static func live(resources: URL, logs: URL) -> MacConfig {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let ap = home.appending(path: "Archipelago"), folder = home.appending(path: "HITMAN-Archipelago")
+        let steam = home.appending(path: "Library/Application Support/Steam/steamapps/common")
         let python = ap.appending(path: "venv/bin/python").path
         return MacConfig(
             logs: logs,
@@ -51,7 +52,14 @@ public struct MacConfig: Sendable {
             setups: [.hitman: HitmanSetup(needs: [
                 (home.appending(path: "Peacock-AP/chunk0.js"), "Peacock isn't installed."),
                 (ap.appending(path: "custom_worlds/hitman_woa.apworld"), "The HITMAN Archipelago mod isn't installed."),
-            ])])
+            ]), .balatro: BalatroSetup(game: steam.appending(path: "Balatro"), mods: folder.appending(path: "Mods/Balatro"),
+                                       world: ap.appending(path: "custom_worlds/balatro.apworld")),
+                .shapez: ShapezSetup(app: steam.appending(path: "shapez.io/shapez.app"),
+                                     normal: home.appending(path: "Library/Preferences/shapez.io")),
+                .terraria: TerrariaSetup(game: steam.appending(path: "tModLoader"),
+                                         workshop: steam.deletingLastPathComponent().appending(path: "workshop/content/1281930")),
+                .stardew: StardewSetup(game: steam.appending(path: "Stardew Valley/Contents/MacOS"),
+                                       mods: folder.appending(path: "Mods/Stardew Valley"))])
     }
 
     /// Steam gives apps a short PATH, so look in the usual places.

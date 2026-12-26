@@ -73,6 +73,12 @@ public protocol Services: Sendable {
 
     public var definition: GameDefinition { .of(game?.kind ?? .hitman) }
 
+    /// Shown while the game is open without its server.
+    public var serverMessage: String? {
+        guard phase == .playing, parts[.server] == .stopped, parts[.game] == .running else { return nil }
+        return ["The game server stopped. Press Try again.", definition.afterServerStops].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     private func resetParts() { parts = Dictionary(uniqueKeysWithValues: definition.parts.map { ($0, .stopped) }) }
 
     private func isAlive(_ p: Part) async -> Bool {

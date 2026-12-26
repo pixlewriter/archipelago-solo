@@ -32,6 +32,8 @@ public struct GameDefinition: Sendable {
     public var layout = GameLayout(sections: [])
     public var steps: @Sendable (Run) -> [Step] = { _ in [] }
     var isFirstTime: @Sendable (URL) -> Bool = { !FileManager.default.fileExists(atPath: $0.path) }
+    /// What to do in the game once a stopped server is back.
+    public var afterServerStops = ""
 
     /// The client goes first, so its last checks reach the server. Peacock goes last.
     var stopOrder: [Part] { [Part.client, .server, .patcher, .peacock].filter(parts.contains) }
@@ -42,12 +44,22 @@ public struct GameDefinition: Sendable {
         GameDefinition(kind: .hitman, title: "HITMAN", letter: "H", tagline: "Missions, targets and gear",
                        parts: [.peacock, .server, .client, .patcher, .game], hasPopups: true, layout: HitmanLayout.layout,
                        steps: { _ in [Step("Go to Campaigns, then Archipelago.")] }),
-        GameDefinition(kind: .balatro, title: "Balatro", letter: "B", tagline: "Jokers, vouchers and packs", parts: [.server, .game]),
+        GameDefinition(kind: .balatro, title: "Balatro", letter: "B", tagline: "Jokers, vouchers and packs", parts: [.server, .game],
+                       layout: BalatroLayout.layout,
+                       steps: { _ in [Step("Open the profile menu at the bottom left, choose Archipelago, then press Connect.")] }),
         GameDefinition(kind: .stardew, title: "Stardew Valley", letter: "S", tagline: "Tools, seasons and buildings", parts: [.server, .game],
-                       layout: StardewLayout.layout),
+                       layout: StardewLayout.layout, steps: { r in
+                           r.isFirstTime ? [Step("Start a new farm. On the form, enter this server:", copy: "localhost:38281"),
+                                            Step("Enter this name for Archipelago:", copy: r.player)]
+                               : [Step("Load this run's farm.")]
+                       }, isFirstTime: StardewSetup.isFirstTime),
         GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game],
-                       layout: TerrariaLayout.layout),
+                       layout: TerrariaLayout.layout, steps: { r in
+                           [Step(r.isFirstTime ? "Make a new character and world, then open them." : "Open this run's world.")]
+                       }, isFirstTime: TerrariaSetup.isFirstTime, afterServerStops: "Then reload your world."),
         GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game],
-                       layout: ShapezLayout.layout),
+                       layout: ShapezLayout.layout, steps: { r in
+                           [Step(r.isFirstTime ? "Press Connect, then start a new game." : "Open your save. Don't press Connect first.")]
+                       }, isFirstTime: ShapezSetup.isFirstTime),
     ].map { ($0.kind, $0) })
 }

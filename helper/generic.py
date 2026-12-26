@@ -64,11 +64,12 @@ def plain_help(t):
 class World:
     """One game whose settings come straight from its Archipelago world."""
 
-    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), conflicts=lambda s: []):
+    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), conflicts=lambda s: []):
         self.WORLD, self.letter = world, letter
         self.hidden = ALWAYS_HIDDEN | set(hidden)
         self.hidden_choices = hidden_choices or {}
         self.switches = switches  # used by the app only, never sent to Archipelago
+        self.pick_one = pick_one  # lists of which only the first value counts
         self.conflicts = conflicts
 
     def types(self):
@@ -91,6 +92,8 @@ class World:
                 print(f"{self.WORLD}: left out {key}: {e}", file=sys.stderr)
                 continue
             o["choices"] = [c for c in o["choices"] if c not in self.hidden_choices.get(key, ())]
+            if key in self.pick_one:
+                o |= {"kind": "choice", "default": o["default"][0]}
             options[key] = o | {"label": getattr(t, "display_name", key.replace("_", " ").capitalize()),
                                 "help": plain_help(t), "named": dict(getattr(t, "special_range_names", {}))}
         for key in self.switches:
@@ -103,7 +106,8 @@ class World:
 
     def player(self, s):
         name = f"{self.letter}-" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(8))
-        return {"name": name, "game": self.WORLD, self.WORLD: {k: v for k, v in s.items() if k not in self.switches}}
+        return {"name": name, "game": self.WORLD, self.WORLD: {
+            k: [v] if k in self.pick_one else v for k, v in s.items() if k not in self.switches}}
 
     def progress(self, slot, save, checks, total):
         from NetUtils import ClientStatus

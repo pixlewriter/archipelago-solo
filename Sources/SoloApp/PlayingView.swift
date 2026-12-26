@@ -65,6 +65,7 @@ struct PlayingView: View {
         let title = sequence.definition.title
         if sequence.parts[.patcher] == .stopped { return "The patcher needs your Mac password before HITMAN can open." }
         if sequence.parts.values.contains(where: { if case .problem = $0 { true } else { false } }) { return "Something needs your attention." }
+        if let message = sequence.serverMessage { return message }
         if sequence.parts[.game] == .stopped { return "\(title) is closed. Reopen it, or save and stop." }
         return sequence.steps.isEmpty ? "\(title) is running." : "Follow the steps below in \(title)."
     }
