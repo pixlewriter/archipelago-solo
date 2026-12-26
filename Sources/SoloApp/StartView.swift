@@ -56,7 +56,7 @@ struct StartView: View {
     private func row(_ g: Game) -> some View {
         let p = model.progress[g.id]
         return HStack(spacing: 18) {
-            GameLetter(kind: g.kind)
+            GamePicture(kind: g.kind)
             VStack(alignment: .leading, spacing: 3) {
                 Text(g.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.tail)
                 Text(details(g, p)).font(.callout).foregroundStyle(Color.soft)

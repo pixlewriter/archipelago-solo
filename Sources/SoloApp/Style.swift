@@ -10,7 +10,7 @@ extension Color {
     static let soft = Color(red: 0.70, green: 0.70, blue: 0.73)
 }
 
-/// A coloured letter in place of the game's own artwork.
+/// A coloured letter, for the game picker and for games without a picture.
 struct GameLetter: View {
     let kind: GameKind
     private var color: Color {
@@ -25,6 +25,28 @@ struct GameLetter: View {
     var body: some View {
         Text(GameDefinition.of(kind).letter).font(.title3.bold()).foregroundStyle(.white)
             .frame(width: 42, height: 42).background(color, in: .rect(cornerRadius: 9)).accessibilityHidden(true)
+    }
+}
+
+/// The game's picture from Steam, or its letter when Steam has none on this Mac.
+struct GamePicture: View {
+    let kind: GameKind
+    @MainActor private static var loaded: [GameKind: NSImage] = [:]
+    private var image: NSImage? {
+        if let i = Self.loaded[kind] { return i }
+        let i = GameArt.header(kind).flatMap { NSImage(contentsOf: $0) }
+        Self.loaded[kind] = i
+        return i
+    }
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                    .frame(width: 128, height: 60).clipShape(.rect(cornerRadius: 7))
+            } else {
+                GameLetter(kind: kind).frame(width: 128, height: 60)
+            }
+        }.accessibilityHidden(true)
     }
 }
 
