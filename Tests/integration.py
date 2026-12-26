@@ -9,10 +9,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "helper"))
 import solo_helper as helper
+from fake_website import spare_port
 from games import hitman
 
 HOME = Path.home()
-PEACOCK_PORT, SERVER_PORT = 8099, 38299
+SERVER_PORT = spare_port()
 PARIS = 1001  # "Paris Completed"
 USER = "11111111-2222-4333-8444-555555555555"
 
@@ -36,6 +37,10 @@ module.exports = function (controller) {
         controller.hooks.onUserLogin.call("h3", user)
         res.json("ok")
     })
+    webFeaturesRouter.get("/test/complete/:id", (req, res) => {
+        controller.challengeService.hooks.onChallengeCompleted.call(user, { Id: req.params.id }, "h3")
+        res.json("ok")
+    })
     webFeaturesRouter.get("/test/progress", (req, res) =>
         res.json(getUserData(user, "h3").Extensions.ChallengeProgression))
 }
@@ -51,7 +56,9 @@ def wait_until(test, seconds, what):
     raise AssertionError(f"timed out waiting for {what}")
 
 
-class Switching(unittest.TestCase):
+class PeacockCopy(unittest.TestCase):
+    PORT = 8099  # each class has its own, so they can run side by side
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="solo integration ")
@@ -61,19 +68,23 @@ class Switching(unittest.TestCase):
         options = cls.dir / "options.ini"
         options.write_text(options.read_text().replace("updateChecking=true", "updateChecking=false"))
         (cls.dir / "plugins" / "solo-test.plugin.js").write_text(TEST_PLUGIN)
-        node = max((HOME / ".nvm/versions/node").glob("*/bin/node"), key=lambda p: p.parts[-3])
-        cls.log = open(Path(cls.tmp.name) / "peacock.log", "w+")
-        cls.peacock = subprocess.Popen([node, "--enable-source-maps", "--harmony", "chunk0.js"], cwd=cls.dir,
-                                       env={"HOME": str(HOME), "PATH": "/usr/bin:/bin", "HOST": "127.0.0.1", "PORT": str(PEACOCK_PORT)},
-                                       stdin=subprocess.DEVNULL, stdout=cls.log, stderr=subprocess.STDOUT)
+        cls.start()
         cls.addClassCleanup(cls.stop)
-        wait_until(cls.up, 40, "the Peacock copy")
         helper.load()
         from worlds.hitman_woa.locations import goal_table
         cls.level_names = list(goal_table.values())
         from worlds.AutoWorld import AutoWorldRegister
         full_id = AutoWorldRegister.world_types[hitman.WORLD].location_name_to_id["Paris Completed"]
         cls.paris_challenge = f"00000000-0000-0000-0000-00{full_id}"
+
+    @classmethod
+    def start(cls):
+        node = max((HOME / ".nvm/versions/node").glob("*/bin/node"), key=lambda p: p.parts[-3])
+        cls.log = open(Path(cls.tmp.name) / "peacock.log", "w+")
+        cls.peacock = subprocess.Popen([node, "--enable-source-maps", "--harmony", "chunk0.js"], cwd=cls.dir,
+                                       env={"HOME": str(HOME), "PATH": "/usr/bin:/bin", "HOST": "127.0.0.1", "PORT": str(cls.PORT)},
+                                       stdin=subprocess.DEVNULL, stdout=cls.log, stderr=subprocess.STDOUT)
+        wait_until(cls.up, 40, "the Peacock copy")
 
     @classmethod
     def output(cls):
@@ -94,16 +105,21 @@ class Switching(unittest.TestCase):
         except OSError:
             return False
 
-    @staticmethod
-    def call(path, body=None):
+    @classmethod
+    def call(cls, path, body=None):
         data = None if body is None else json.dumps(body).encode()
-        r = urllib.request.Request(f"http://127.0.0.1:{PEACOCK_PORT}/_wf/{path}", data,
+        r = urllib.request.Request(f"http://127.0.0.1:{cls.PORT}/_wf/{path}", data,
                                    {"Content-Type": "application/json"}, method="POST" if data is not None else "GET")
         try:
             return urllib.request.urlopen(r, timeout=10).read()
         except urllib.error.HTTPError as e:
-            raise AssertionError(f"{path}: {e}\n{Switching.output()}") from None
+            raise AssertionError(f"{path}: {e}\n{cls.output()}") from None
 
+    def setUp(self):
+        self.call("test/create")
+
+
+class Switching(PeacockCopy):
     def connect(self, seed, checked):
         """Sends what the HITMAN client sends when it connects, in the same order."""
         self.call("archipelago/setData", {
@@ -123,9 +139,6 @@ class Switching(unittest.TestCase):
         progress = json.loads(self.call("test/progress"))
         return progress.get(self.paris_challenge, {}).get("Completed")
 
-    def setUp(self):
-        self.call("test/create")
-
     def test_switching(self):
         self.connect("11111111111111111111", [PARIS]); self.login()
         self.assertEqual(self.paris_done(), True)
@@ -141,7 +154,7 @@ class Switching(unittest.TestCase):
         self.assertEqual(self.paris_done(), True)   # so B would wrongly start with Paris done
 
 
-class SaveAndContinue(unittest.TestCase):
+class Serves(unittest.TestCase):
     def serve(self, game):
         p = subprocess.Popen([sys.executable, "MultiServer.py", "--host", "localhost", "--port", str(SERVER_PORT), game],
                              cwd=helper.ARCHIPELAGO, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -153,6 +166,8 @@ class SaveAndContinue(unittest.TestCase):
         p.stdin.write("/exit\n"); p.stdin.flush()
         p.wait(20)
 
+
+class SaveAndContinue(Serves):
     async def session(self, check=None):
         import websockets
         for _ in range(150):
@@ -201,6 +216,145 @@ class SaveAndContinue(unittest.TestCase):
             self.assertIn(paris, items)
             self.exit(server)
             self.assertEqual(helper.progress({"game_file": game}), before)
+
+
+CLIENT = """
+import logging, os, sys
+sys.argv = ["client", "--nogui"]
+sys.path.insert(0, %r)
+import solo_helper
+solo_helper.load()
+os.chdir(solo_helper.ARCHIPELAGO)
+logging.basicConfig(level=logging.INFO, stream=sys.stdout, force=True)
+from worlds.hitman_woa import client
+client.HitmanContext.peacock_url = sys.stdin.readline().strip()
+client.HitmanContext.print_error = lambda self, text: print("PROBLEM", text, flush=True)
+client.launch("--nogui", "--connect", sys.stdin.readline().strip(), "--name", sys.stdin.readline().strip())
+""" % str(HERE.parent / "helper")
+
+
+class SharedHitman(PeacockCopy, Serves):
+    """HITMAN's real client, without its window, with a copy of Peacock and rooms on this computer."""
+
+    def setUp(self):
+        super().setUp()
+        from fake_website import FakeWebsite, made_game
+        self.made_game = made_game
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="solo integration ")))
+        self.site = self.enterContext(FakeWebsite())
+        from worlds.AutoWorld import AutoWorldRegister
+        self.ids = AutoWorldRegister.world_types[hitman.WORLD].location_name_to_id
+
+    def solo(self, name):
+        (self.folder / name).mkdir()
+        return helper.generate({"settings": hitman.DEFAULTS | {"starting_location": "paris"}, "out_dir": str(self.folder / name)})["file"]
+
+    def shared_room(self, seed, names):
+        """A room where everyone plays HITMAN."""
+        from fake_website import read_game
+        solo = read_game(Path(self.solo("for " + seed)).read_bytes())
+        players = [(n, hitman.WORLD, {p: (item, i, flags) for p, (item, _, flags) in solo["locations"][1].items()}) for i, n in enumerate(names, 1)]
+        (self.folder / seed).mkdir()
+        return self.site.add_room(self.made_game(self.folder / seed, players, seed=seed, slot_data={i: solo["slot_data"][1] for i in range(1, len(names) + 1)},
+                                                 starting={i: solo["precollected_items"][1] for i in range(1, len(names) + 1)}))
+
+    def relay(self, room, seed, names, slot):
+        from fake_website import answers
+        run, port = self.folder / f"run {seed} {slot}", spare_port()
+        run.mkdir(exist_ok=True)
+        (run / "room.json").write_text(json.dumps({"room": room, "tracker": "t", "seed": seed, "slot": slot, "player": names[slot - 1], "mine": False,
+                                                   "players": [{"name": n, "game": hitman.WORLD} for n in names]}))
+        p = subprocess.Popen([sys.executable, str(HERE.parent / "helper/relay.py"), "--port", str(port), "--run", str(run), "--site", self.site.url],
+                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+        self.addCleanup(lambda: p.poll() is None and (p.kill(), p.wait()))
+        wait_until(lambda: answers(port), 20, "the relay")
+        return p, port
+
+    def client(self, port, name):
+        """Ready once it has given Peacock this run's data, as in the app."""
+        log = open(self.folder / f"client {time.time()}.log", "w+")
+        self.addCleanup(log.close)
+        p = subprocess.Popen([sys.executable, "-W", "ignore", "-c", CLIENT], stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(lambda: p.poll() is None and (p.kill(), p.wait()))
+        p.stdin.write(f"http://127.0.0.1:{self.PORT}/_wf/archipelago\nlocalhost:{port}\n{name}\n")
+        p.stdin.flush()
+        said = lambda: Path(log.name).read_text()
+        try:
+            wait_until(lambda: "Goal information sent." in said(), 40, "the client")
+        except AssertionError as e:
+            raise AssertionError(f"{e}\n{said()[-2500:]}") from None
+        time.sleep(0.5)
+        self.call("test/login")
+        time.sleep(0.5)
+        return p, said
+
+    def complete(self, mission):
+        self.call(f"test/complete/00000000-0000-0000-0000-00{self.ids[mission + ' Completed']}")
+
+    def finished(self):
+        progress = json.loads(self.call("test/progress"))
+        return {n.removesuffix(" Completed") for n, i in self.ids.items() if n.endswith(" Completed")
+                and progress.get(f"00000000-0000-0000-0000-00{i}", {}).get("Completed")}
+
+    def save_and_stop(self, client, server):
+        time.sleep(3.5)  # as the app does: the client asks Peacock for new checks every 3 seconds
+        client.terminate()
+        client.wait(10)
+        self.exit(server)
+
+
+class SleepingRoom(SharedHitman):
+    PORT = 8098
+
+    def test_shared_checks_survive_a_sleeping_room(self):
+        names = ["Robin", "Sam"]
+        room = self.shared_room("111", names)
+        relay, port = self.relay(room, "111", names, 1)
+        client, said = self.client(port, "Robin")
+        self.complete("Paris")
+        wait_until(lambda: self.site.checks_at(room) == {self.ids["Paris Completed"]}, 20, "the first check")
+        self.site.sleep(room)
+        self.complete("Miami")
+        wait_until(lambda: self.site.checks_at(room) >= {self.ids["Paris Completed"], self.ids["Miami Completed"]}, 45, "the check made while it slept")
+        self.assertNotIn("PROBLEM", said())
+        self.assertIsNone(client.poll())
+        self.save_and_stop(client, relay)
+
+
+class NoMixing(SharedHitman):
+    PORT = 8097
+
+    def test_solo_and_shared_runs_do_not_mix(self):
+        names = ["Robin", "Sam"]
+        solo, b, c = self.solo("A"), self.shared_room("222", names), self.shared_room("333", names)
+        paris, miami, berlin, mumbai = (self.ids[f"{m} Completed"] for m in ("Paris", "Miami", "Berlin", "Mumbai"))
+
+        def play(start, name, mission, before=frozenset()):
+            type(self).stop()  # the app starts Peacock again for every run, with the same profile
+            type(self).start()
+            server, port = start()
+            client, said = self.client(port, name)
+            self.assertEqual(self.finished(), set(before))  # HITMAN sees only this run's missions as done
+            self.complete(mission)
+            self.save_and_stop(client, server)
+            self.assertNotIn("PROBLEM", said())
+
+        def alone():
+            server = self.serve(solo)
+            from fake_website import answers
+            wait_until(lambda: answers(SERVER_PORT), 20, "the server")
+            return server, SERVER_PORT
+        play(alone, "Agent47", "Paris")
+        saved = Path(solo).with_suffix(".apsave").read_bytes()
+        play(lambda: self.relay(b, "222", names, 1), "Robin", "Miami")
+        play(lambda: self.relay(c, "333", names, 1), "Robin", "Berlin")
+        play(lambda: self.relay(b, "222", names, 2), "Sam", "Mumbai")
+        self.assertEqual([self.site.checks_at(r, p) for r in (b, c) for p in (1, 2)], [{miami}, {mumbai}, {berlin}, set()])
+        self.assertEqual(Path(solo).with_suffix(".apsave").read_bytes(), saved)
+        self.assertEqual(helper.progress({"game_file": solo})["checks"], 1)
+        play(alone, "Agent47", "Bangkok", {"Paris"})
+        self.assertEqual(helper.progress({"game_file": solo})["checks"], 2)
+        self.assertEqual(self.site.checks_at(b, 1), {miami})
 
 
 if __name__ == "__main__":
