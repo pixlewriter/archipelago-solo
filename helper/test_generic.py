@@ -79,7 +79,7 @@ class Base:
         self.assertNotEqual(*names)
 
     def test_defaults_create_a_game_and_progress_counts(self):
-        before = sorted(os.listdir(ARCHIPELAGO / "output"))
+        before = sorted((ARCHIPELAGO / "output").glob("*"))
         d = h.describe({"game": self.game})["defaults"]
         self.assertEqual(h.validate({"game": self.game, "settings": d}), {"problems": []})
         made = self.make(d)
@@ -97,7 +97,7 @@ class Base:
         self.assertEqual(h.progress(ask), p | {"done": 3, "checks": 3})
         self.write_save(made["file"], (1, 2, 3), status=30)
         self.assertTrue(h.progress(ask)["complete"])
-        self.assertEqual(sorted(os.listdir(ARCHIPELAGO / "output")), before)
+        self.assertEqual(sorted((ARCHIPELAGO / "output").glob("*")), before)
 
     def test_a_setting_the_world_dropped_never_blocks_a_new_run(self):
         defaults = h.describe({"game": self.game})["defaults"]

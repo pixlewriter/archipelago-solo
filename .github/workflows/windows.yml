@@ -15,14 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [app, helper]
+        part: [Core.Tests, App.Tests, helper]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - uses: actions/setup-dotnet@v5
-        if: matrix.part == 'app'
+        if: matrix.part != 'helper'
         with:
           dotnet-version: 10.0.x
       - name: Get Archipelago
@@ -34,11 +34,14 @@ jobs:
           venv\Scripts\python ModuleUpdate.py --yes
           gh release download 0.8.2 -R BenDipp/Archipelago -p hitman_woa.apworld -D custom_worlds
           gh release download v0.1.9f -R BurndiL/BalatroAP -p balatro.apworld -D custom_worlds
+          # Writes Archipelago's settings file once. Tests that start together would otherwise all write it.
+          venv\Scripts\python -W ignore -c "import worlds, settings; settings.get_settings()"
+          if (!(Test-Path host.yaml)) { throw "Archipelago didn't write its settings file" }
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Test the app
-        if: matrix.part == 'app'
-        run: dotnet test windows --logger "console;verbosity=normal"
+        if: matrix.part != 'helper'
+        run: dotnet test windows/${{ matrix.part }} --logger "console;verbosity=normal"
       - name: Test the helper
         if: matrix.part == 'helper'
         shell: pwsh
