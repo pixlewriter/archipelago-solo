@@ -34,7 +34,7 @@ The installed version won't do, because the app runs Archipelago's own Python fi
 ### 2. The app
 
 Download `Archipelago-Solo-Windows.zip` from the
-[test version](https://github.com/pixlewriter/archipelago-solo/releases/tag/windows-v0.1.0), or [build it yourself](#building-it).
+[test version](https://github.com/pixlewriter/archipelago-solo/releases/tag/windows-v0.2.0), or [build it yourself](#building-it).
 Extract it into your user folder. You should then have
 `%USERPROFILE%\Archipelago Solo\App\Archipelago Solo.exe`. Open it from there: any other copy of the app
 uses separate test runs.
