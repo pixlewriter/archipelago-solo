@@ -3,12 +3,13 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed Archipelago games decide which options and values exist.
 """
-import argparse, contextlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
+import argparse, contextlib, json, os, re, sys, zipfile, zlib
 from pathlib import Path
 
-import shared
+import creating, shared
 from games import GAMES
-from generic import ARCHIPELAGO, Seen, load
+from creating import failure_reason, generate  # noqa: F401
+from generic import ARCHIPELAGO, Seen, load  # noqa: F401
 
 
 def game_module(args):
@@ -19,46 +20,12 @@ def game_module(args):
 
 
 def describe(args):
-    return game_module(args).describe()
+    game = game_module(args)
+    return game.describe() | {"shared_deaths": shared.deaths_option(game) is not None}
 
 
 def validate(args):
     return {"problems": game_module(args).validate(args["settings"])}
-
-
-def failure_reason(output):
-    """The last error line, without the exception's name or the traceback."""
-    # Archipelago then waits for Enter, which adds an EOFError of its own.
-    errors = [l for l in output.splitlines() if l and not l[0].isspace()
-              and ("Error: " in l or "Exception: " in l) and not l.startswith("EOFError")]
-    if not errors:
-        return "Archipelago couldn't create this game."
-    return re.sub(r"^[BSTZ]-\w{8}: ", "", errors[-1].split(": ", 1)[1].strip())
-
-
-def generate(args):
-    import yaml
-    out_dir = Path(args["out_dir"])
-    player = game_module(args).player(args["settings"])
-    with tempfile.TemporaryDirectory(prefix="archipelago-solo-") as tmp:
-        players, made = Path(tmp) / "players", Path(tmp) / "made"
-        players.mkdir()
-        made.mkdir()
-        (players / f"{player['name']}.yaml").write_text(yaml.safe_dump(player, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        try:
-            run = subprocess.run(
-                [sys.executable, "Generate.py", "--player_files_path", str(players), "--outputpath", str(made)],
-                cwd=ARCHIPELAGO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, errors="replace", timeout=120)
-        except subprocess.TimeoutExpired:
-            raise ValueError("Creating the game took too long. Try again.") from None
-        games = list(made.glob("AP_*.zip"))
-        if run.returncode or len(games) != 1:
-            print(run.stdout, file=sys.stderr)
-            raise ValueError(failure_reason(run.stdout))
-        target = out_dir / games[0].name
-        shutil.move(games[0], target)
-    return {"file": str(target), "seed": target.stem.removeprefix("AP_"), "player": player["name"]}
 
 
 class DamagedGame(ValueError):
@@ -101,12 +68,15 @@ def progress(args):
         return game.progress(made["slot_data"][1], Seen(received, complete, checks, total)) | {"checks": checks, "total": total}
 
 
+def kind_word(flags):
+    return "trap" if flags & 4 else "key" if flags & 1 else "useful" if flags & 2 else ""
+
+
 def kinds_of(world, made):
     """The kind of each item in the run that has one, by name."""
     kinds = {}
     for item, player, flags in made["locations"][1].values():
-        kind = "trap" if flags & 4 else "key" if flags & 1 else "useful" if flags & 2 else ""
-        if player == 1 and kind:
+        if player == 1 and (kind := kind_word(flags)):
             kinds[world.item_id_to_name.get(item, f"Item {item}")] = kind
     return kinds
 
@@ -175,29 +145,90 @@ def split_entry(line, places):
     return (line[:cuts[0]], line[cuts[0] + 2:]) if cuts else ("", line)
 
 
+def one_player(text, slot, names):
+    """The log as it would be for one of several players: their settings and parts, and everything that is about everyone."""
+    numbers, whose, lines = {name: n for n, name in names.items()}, None, text.splitlines()
+    out, everyone = lines[:1], False
+    for line in lines[1:]:
+        if m := re.match(r"Player (\d+): ", line):
+            whose = int(m[1])
+            continue
+        if re.fullmatch(r"(Starting Items|Locations|Playthrough|Paths):", line):
+            whose, everyone = slot, True
+        elif not everyone and (m := re.fullmatch(r"\S.*? \((.*)\):", line)) and m[1] in numbers:
+            whose = numbers[m[1]]
+        if whose == slot:
+            out.append(line)
+    return "\n".join(out)
+
+
 def spoiler(args):
     """Everything in the run: what each place gives, whether it was checked, and an order that finishes it."""
     _, world, made, save = open_run(args)
+    me = args.get("slot") or 1
     with damage():
-        kinds = kinds_of(world, made)
-        done = save["location_checks"].get((0, 1), ()) if save else ()
-        items = {world.location_id_to_name[i]: world.item_id_to_name.get(v[0], f"Item {v[0]}") for i, v in made["locations"][1].items()}
-        found = {world.location_id_to_name[i] for i in done if i in made["locations"][1]}
-        starting = [world.item_id_to_name.get(i, f"Item {i}") for i in made["precollected_items"].get(1, [])]
+        mine = made["locations"][me]
+        done = save["location_checks"].get((0, me), ()) if save else (shared.read(Path(args["game_file"]).with_name("shared.json")) or {}).get("found", ())
+        names = {n: s.name for n, s in made["slot_info"].items()}
+        words = Words(made)
+
+        def item(number, owner):
+            return words.item(owner, number) + ("" if owner == me else f" (for {names[owner]})")
+        kinds = {item(v[0], v[1]): kind_word(v[2]) for places in made["locations"].values() for v in places.values() if kind_word(v[2])}
+        items = {words.place(me, i): item(v[0], v[1]) for i, v in mine.items()}
+        found = {words.place(me, i) for i in done if i in mine}
+        starting = [words.item(me, i) for i in made["precollected_items"].get(me, [])]
         with zipfile.ZipFile(args["game_file"]) as z:
             name = next((n for n in z.namelist() if n.endswith("Spoiler.txt")), None)
             text = z.read(name).decode("utf-8-sig") if name else ""
-        log = read_spoiler(text, items.keys())
-        order = {line: n for n, line in enumerate(text.splitlines())}
-        places = sorted(items, key=lambda p: order.get(f"{p}: {items[p]}", len(order)))
+        if len(names) == 1:
+            log = read_spoiler(text, items.keys())
+            order = {line: n for n, line in enumerate(text.splitlines())}
+            line_of = {p: f"{p}: {items[p]}" for p in items}
+        else:
+            log = read_spoiler(one_player(text, me, names), ())
+            # Every line of the log names its players, so whole lines are looked up instead of taken apart.
+            entries = {f"{words.place(p, i)} ({names[p]}): {words.item(v[1], v[0])} ({names[v[1]]})":
+                       (words.place(p, i) + ("" if p == me else f" ({names[p]})"), item(v[0], v[1]))
+                       for p, places in made["locations"].items() for i, v in places.items()}
+            line_of = {place: line for line, (place, _) in entries.items()}
+            order = {line: n for n, line in enumerate(text.splitlines())}
+
+            def entry(line):
+                if line in entries:
+                    return entries[line]
+                for n, who in names.items():  # what someone starts with, or a place that isn't a check
+                    line = line.replace(f" ({who})", "" if n == me else f" (for {who})" if ": " not in line else f" ({who})")
+                return split_entry(line, ())
+            log["steps"] = [[entry(": ".join(filter(None, e))) for e in step] for step in log["steps"]]
+        places = sorted(items, key=lambda p: order.get(line_of[p], len(order)))
         return log | {
             "starting": starting,
             "places": [{"place": p, "item": items[p], "kind": kinds.get(items[p], ""), "found": p in found} for p in places],
             "steps": [[{"place": p, "item": i, "kind": kinds.get(i, "key")} for p, i in step] for step in log["steps"]]}
 
 
-COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received,
-            "missing": missing} | shared.COMMANDS
+class Words:
+    """What items and places are called, in everyone's game."""
+
+    def __init__(self, made):
+        from worlds import network_data_package
+        self.of = {}
+        packages = {s.game: made["datapackage"].get(s.game, {}) for s in made["slot_info"].values()}
+        by_game = {}
+        for game, p in packages.items():
+            if "item_name_to_id" not in p:
+                p = network_data_package["games"].get(game, {})
+            by_game[game] = [{v: k for k, v in p.get(key, {}).items()} for key in ("item_name_to_id", "location_name_to_id")]
+        for n, s in made["slot_info"].items():
+            self.of[n] = by_game[s.game]
+
+    def item(self, player, number): return self.of[player][0].get(number, f"Item {number}")
+    def place(self, player, number): return self.of[player][1].get(number, f"Place {number}")
+
+
+COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "progress": progress, "received": received,
+            "missing": missing} | shared.COMMANDS | creating.COMMANDS
 
 
 def main():

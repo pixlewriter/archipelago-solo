@@ -29,6 +29,13 @@ def kind_of(world):
     return next((k for k, g in GAMES.items() if g.WORLD == world), None)
 
 
+def deaths_option(game):
+    """What a game calls the setting that shares deaths between players, if it has one."""
+    if not hasattr(game, "types"):  # HITMAN
+        return None
+    return next((k for k in ("death_link", "deathlink") if k in game.types()), None)
+
+
 def ask(web, path):
     try:
         return web.data(path)
@@ -115,6 +122,7 @@ def current(kind, folder, info):
     from worlds import network_data_package
     here = network_data_package["games"].get(world, {}).get("checksum")
     return {
+        "found": sorted(next((d["locations"] for d in live["player_checks_done"] if d["player"] == me), [])),
         "progress": game.progress(known["slot_data"], Seen([i[0] for i in got], complete.get(me, False), checks, total)) | {"checks": checks, "total": total},
         "players": [{"name": p["name"], "game": p["game"], "done": done.get(n, 0), "total": totals.get(str(n), 0), "complete": complete.get(n, False)}
                     for n, p in enumerate(info["players"], 1)],

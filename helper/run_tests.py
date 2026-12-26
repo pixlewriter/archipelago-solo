@@ -13,7 +13,7 @@ names = ["Defaults", "Describe", "Yaml", "Validate", "Process"] + \
 names = [f"test_solo_helper.{n}" for n in names]
 
 # The shared-game tests mostly wait for rooms, so each class or slow test runs on its own.
-for file in ("test_website", "test_relay", "test_shared"):
+for file in ("test_website", "test_relay", "test_shared", "test_creating"):
     if (HERE / f"{file}.py").exists():
         text = (HERE / f"{file}.py").read_text()
         for part in re.split(r"^(?=class )", text, flags=re.M)[1:]:

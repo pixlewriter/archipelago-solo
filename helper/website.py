@@ -4,6 +4,7 @@ import http.client, http.cookiejar, json, re, socket, ssl, time, urllib.error, u
 SITE = "https://archipelago.gg"
 AGENT = "ArchipelagoSolo/1.2"
 TIMEOUT = 10
+UPLOAD_TIMEOUT = 90
 
 
 class Unreachable(ValueError):
@@ -39,11 +40,11 @@ class Website:
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
             urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())))
 
-    def ask(self, path, data=None, headers=None, timeout=TIMEOUT):
+    def ask(self, path, data=None, headers=None, timeout=None):
         """The page and the address it ended up at. A page that isn't there is a KeyError."""
         request = urllib.request.Request(self.site + path, data, {"User-Agent": AGENT} | (headers or {}))
         try:
-            with self.opener.open(request, timeout=timeout) as r:
+            with self.opener.open(request, timeout=timeout or TIMEOUT) as r:
                 return r.read(), r.geturl()
         except urllib.error.HTTPError as e:
             e.close()
@@ -52,6 +53,38 @@ class Website:
             raise Unreachable from None
         except (OSError, http.client.HTTPException, ValueError):
             raise Unreachable from None
+
+    def sign_in(self, session):
+        """Makes this the owner of what is uploaded. The address holds the session, so it stays out of errors."""
+        try:
+            self.ask(f"/session/{session}")
+        except KeyError:
+            raise Unreachable from None
+
+    def owned(self, what):
+        found = self.data(what)
+        if not isinstance(found, list):
+            raise Unreachable
+        return found
+
+    def upload(self, name, data):
+        """Hosts a game and gives its page at the website."""
+        import uuid
+        edge = uuid.uuid4().hex
+        body = (f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/zip\r\n\r\n'.encode()
+                + data + f"\r\n--{edge}--\r\n".encode())
+        _, at = self.ask("/uploads", body, {"Content-Type": f"multipart/form-data; boundary={edge}"}, UPLOAD_TIMEOUT)
+        return self.made("seed", at)
+
+    def new_room(self, seed):
+        return self.made("room", self.ask(f"/new_room/{seed}")[1])
+
+    def made(self, what, address):
+        """The website answers by moving on to the page of what it made."""
+        found = re.fullmatch(rf"/{what}/([A-Za-z0-9_-]+)", urllib.parse.urlsplit(address).path)
+        if not found:
+            raise Unreachable
+        return found[1]
 
     def data(self, path):
         body, _ = self.ask("/api/" + path)
