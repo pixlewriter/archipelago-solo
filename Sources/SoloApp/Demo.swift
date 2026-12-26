@@ -102,6 +102,13 @@ import SwiftUI
         for s in form.sections {
             try await picture("new-\(s.rawValue)", NewGameView(model: model, form: form, section: s), in: window, folder: folder)
         }
+        for k in [GameKind.shapez, .terraria, .stardew] {
+            await model.openNewGame(k)
+            guard let other = model.form else { continue }
+            for s in other.sections {
+                try await picture("\(k.rawValue)-\(s.rawValue)", NewGameView(model: model, form: other, section: s), in: window, folder: folder)
+            }
+        }
         form.settings["goal_mode"] = .string("contract_collection_level_completion")
         try await picture("new-Goal-both", NewGameView(model: model, form: form, section: .goal), in: window, folder: folder)
         form.settings["goal_mode"] = .string("number_of_completions")

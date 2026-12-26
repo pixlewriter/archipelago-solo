@@ -108,6 +108,21 @@ struct FieldRow: View {
                     Stepper(field.label, value: number(range), in: range).labelsHidden()
                 }
             }
+        case .namedNumber(let range, let names):
+            let value = form.settings[field.id]?.int ?? range.lowerBound
+            row {
+                HStack(spacing: 6) {
+                    if !range.contains(value), let name = names.first(where: { $0.value == "\(value)" }) {
+                        Text(name.label).foregroundStyle(Color.soft)
+                    } else {
+                        TextField(field.label, value: number(range), format: .number).labelsHidden()
+                            .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 70)
+                    }
+                    Menu("Presets") {
+                        ForEach(names) { n in Button(Int(n.value).map(range.contains) == true ? "\(n.label) (\(n.value))" : n.label) { form.settings[field.id] = .int(Int(n.value) ?? value) } }
+                    }.fixedSize().accessibilityLabel("Presets for \(field.label)")
+                }
+            }
         case .missions: missions
         case .frequency(let choices):
             group(choices) { c in

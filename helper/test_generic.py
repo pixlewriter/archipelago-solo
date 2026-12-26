@@ -1,0 +1,166 @@
+"""Settings, creation and progress for the games that use their Archipelago world as it is."""
+import os, re, tempfile, unittest, zipfile, zlib
+from pathlib import Path
+
+import solo_helper as h
+from generic import ARCHIPELAGO, load
+from test_solo_helper import spoiler
+
+# Values that a test needs instead of simply "something else than the default".
+CHANGES = {
+    "shapez": {"goal": "mam", "goal_amount": 28, "include_achievements": True, "lock_belt_and_extractor": False},
+    "terraria": {"goal": "golem"},
+    "stardew": {"goal": "bottom_of_the_mines", "farm_type": "standard", "accessibility": "minimal",
+                "exclude_ginger_island": False, "special_order_locations": "board"},
+}
+LETTERS = {"shapez": "Z", "terraria": "T", "stardew": "S"}
+
+
+def with_something_else(described, changes):
+    out = dict(described["defaults"])
+    for key, o in described["options"].items():
+        old = out[key]
+        if o["kind"] == "toggle":
+            out[key] = not old
+        elif o["kind"] == "choice":
+            out[key] = next(c for c in o["choices"] if c not in (old, "random"))
+        elif o["kind"] == "range":
+            out[key] = old + 1 if old < o["max"] else old - 1
+        elif o["kind"] == "set":
+            out[key] = [c for c in o["choices"] if c not in old][:1]
+    return out | changes
+
+
+def world(game):
+    load()
+    from worlds.AutoWorld import AutoWorldRegister
+    return AutoWorldRegister.world_types[h.GAMES[game].WORLD]
+
+
+class Base:
+    game = ""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name) / "a gäme folder"
+        self.dir.mkdir()
+
+    def make(self, settings):
+        return h.generate({"game": self.game, "settings": settings, "out_dir": str(self.dir)})
+
+    def write_save(self, game, checks, status=0):
+        import pickle
+        from NetUtils import ClientStatus
+        save = {"received_items": {}, "client_game_state": {(0, 1): ClientStatus(status)}, "location_checks": {(0, 1): set(checks)}}
+        Path(game).with_suffix(".apsave").write_bytes(zlib.compress(pickle.dumps(save)))
+
+    def test_hidden_options_are_not_offered(self):
+        d = h.describe({"game": self.game})
+        self.assertEqual(set(d["options"]), set(d["defaults"]))
+        hidden = {"death_link", "local_items", "non_local_items", "start_inventory", "start_inventory_from_pool", "start_hints",
+                  "start_location_hints", "exclude_locations", "priority_locations", "item_links", "plando_items",
+                  "progression_balancing"} | self.also_hidden
+        self.assertEqual(set(d["options"]) & hidden, set())
+        for key, o in d["options"].items():
+            self.assertIn(o["kind"], ("toggle", "choice", "range", "set"), key)
+            self.assertTrue(o["label"], key)
+            self.assertNotIn("\n", o["help"], key)
+            if o["kind"] in ("choice", "set"):
+                self.assertTrue(o["choices"], key)
+
+    def test_player_name_is_short_and_new_each_time(self):
+        d = h.describe({"game": self.game})["defaults"]
+        names = [h.GAMES[self.game].player(d)["name"] for _ in range(2)]
+        for n in names:
+            self.assertRegex(n, rf"^{LETTERS[self.game]}-[A-Za-z0-9]{{8}}$")
+        self.assertNotEqual(*names)
+
+    def test_defaults_create_a_game_and_progress_counts(self):
+        before = sorted(os.listdir(ARCHIPELAGO / "output"))
+        d = h.describe({"game": self.game})["defaults"]
+        self.assertEqual(h.validate({"game": self.game, "settings": d}), {"problems": []})
+        made = self.make(d)
+        self.assertEqual([p.name for p in self.dir.iterdir()], [Path(made["file"]).name])
+        with zipfile.ZipFile(made["file"]) as z:  # the name the server will accept
+            data = z.read(next(n for n in z.namelist() if n.endswith(".archipelago")))
+        from Utils import restricted_loads
+        self.assertEqual(restricted_loads(zlib.decompress(data[1:]))["slot_info"][1].name, made["player"])
+        ask = {"game": self.game, "game_file": made["file"]}
+        p = h.progress(ask)
+        self.assertEqual((p["goal_mode"], p["done"], p["complete"], p["detail"]), ("checks", 0, False, ""))
+        self.assertEqual(p["needed"], p["total"])
+        self.assertGreater(p["total"], 10)
+        self.write_save(made["file"], (1, 2, 3))
+        self.assertEqual(h.progress(ask), p | {"done": 3, "checks": 3})
+        self.write_save(made["file"], (1, 2, 3), status=30)
+        self.assertTrue(h.progress(ask)["complete"])
+        self.assertEqual(sorted(os.listdir(ARCHIPELAGO / "output")), before)
+
+    def test_every_setting_reaches_the_game(self):
+        s = with_something_else(h.describe({"game": self.game}), CHANGES[self.game])
+        self.assertEqual(h.validate({"game": self.game, "settings": s}), {"problems": []})
+        text = spoiler(self.make(s)["file"])
+        for key, value in h.GAMES[self.game].player(s)[world(self.game).game].items():
+            option = world(self.game).options_dataclass.type_hints[key].from_any(value)
+            line = re.search("^" + re.escape(getattr(option, "display_name", key) + ":") + r"[ ]*(.*)$", text, re.M)
+            self.assertIsNotNone(line, key)
+            self.assertEqual(line[1].strip(), str(option.current_option_name).strip(), key)
+
+    def test_failed_creation_gives_a_reason_and_no_file(self):
+        d = h.describe({"game": self.game})["defaults"]
+        with self.assertRaises(ValueError) as e:
+            self.make(d | {"goal": "nonsense"})
+        self.assertIn("nonsense", str(e.exception))
+        self.assertNotIn("Traceback", str(e.exception))
+        self.assertEqual(list(self.dir.iterdir()), [])
+
+
+class Shapez(Base, unittest.TestCase):
+    game, also_hidden = "shapez", {"complexity_growth_gradient"}
+
+    def test_known_conflicts(self):
+        d = h.describe({"game": "shapez"})["defaults"]
+        check = lambda **c: h.validate({"game": "shapez", "settings": d | c})["problems"]
+        self.assertEqual(check(goal="mam", goal_amount=26), [
+            {"section": "Goal", "message": "With this goal, the amount must be at least 27."}])
+        self.assertEqual(check(goal="vanilla", goal_amount=26), [])
+        self.assertEqual(check(lock_belt_and_extractor=True, include_achievements=False), [
+            {"section": "Extras", "message": "Locking belts and extractors needs achievements turned on."}])
+
+    def test_named_amounts(self):
+        o = h.describe({"game": "shapez"})["options"]["goal_amount"]
+        self.assertEqual(o["named"]["recommended_mam"], 50)
+
+
+class Terraria(Base, unittest.TestCase):
+    game, also_hidden = "terraria", {"calamity", "getfixedboi"}
+
+    def test_mod_switches_never_reach_the_yaml(self):
+        d = h.describe({"game": "terraria"})
+        mods = {"mod_recipe_browser", "mod_boss_checklist", "mod_magic_storage", "mod_ore_excavator"}
+        self.assertEqual({k for k in d["options"] if k.startswith("mod_")}, mods)
+        self.assertTrue(all(d["defaults"][m] is True for m in mods))
+        made = h.GAMES["terraria"].player(d["defaults"])["Terraria"]
+        self.assertEqual({k for k in made if k.startswith("mod_")}, set())
+
+    def test_no_calamity_goals(self):
+        self.assertEqual(h.describe({"game": "terraria"})["options"]["goal"]["choices"], [
+            "mechanical_bosses", "plantera", "golem", "empress_of_light", "lunatic_cultist", "moon_lord", "zenith"])
+
+
+class Stardew(Base, unittest.TestCase):
+    game, also_hidden = "stardew", {"mods", "custom_logic", "gifting", "jojapocalypse", "joja_start_price", "joja_end_price",
+                                    "joja_pricing_pattern", "joja_purchases_for_membership", "joja_are_you_sure",
+                                    "trap_items", "bundle_plando", "trap_distribution"}
+
+    def test_random_farm_is_the_default(self):
+        o = h.describe({"game": "stardew"})["options"]["farm_type"]
+        self.assertEqual((o["default"], o["choices"][0]), ("random", "random"))
+
+    def test_unlimited_money_is_offered(self):
+        self.assertEqual(h.describe({"game": "stardew"})["options"]["starting_money"]["named"]["unlimited"], -1)
+
+
+if __name__ == "__main__":
+    unittest.main()

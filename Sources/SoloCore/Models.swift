@@ -73,6 +73,10 @@ public struct Description: Codable, Equatable, Sendable {
         public let choices: [String]
         public let min, max: Int
         public let `default`: SettingValue
+        /// The game's own wording, for settings the app has none for.
+        public var label, help: String?
+        /// Special amounts that have a name. Some lie outside the range.
+        public var named: [String: Int]?
         public init(kind: String, choices: [String] = [], min: Int = 0, max: Int = 0, default: SettingValue) {
             self.kind = kind; self.choices = choices; self.min = min; self.max = max; self.default = `default`
         }

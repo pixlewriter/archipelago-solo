@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SoloCore
 
-private let shared = Task { try await realHelper().describe(.hitman) }
+private let shared = Task { try await settingsHelper.describe(.hitman) }
 
 /// Answers each check only when told to, so replies can arrive out of order.
 private actor SlowHelper: Helper {
@@ -120,7 +120,7 @@ private actor SlowHelper: Helper {
     }
 
     @Test func problemsDisablePlay() async throws {
-        let f = try await form(helper: realHelper())
+        let f = try await form(helper: settingsHelper)
         try await settle(f)
         #expect(f.canPlay)
         f.settings["goal_amount"] = .int(21)
@@ -144,6 +144,72 @@ private actor SlowHelper: Helper {
         await slow.answer(0, "oldest")
         try await Task.sleep(for: .milliseconds(50))
         #expect(f.problems.map(\.message) == ["newest"])
+    }
+
+    /// Every game except those whose Archipelago part isn't installed yet.
+    nonisolated static let otherGames: [GameKind] = [.shapez, .terraria, .stardew]
+
+    @Test(arguments: otherGames) func otherGamesPlaceEveryOptionOnce(kind: GameKind) async throws {
+        let d = try await settingsHelper.describe(kind)
+        let f = SettingsForm(game: kind, description: d, last: nil, helper: FakeHelper())
+        let placed = f.sections.flatMap { f.allFields(in: $0) }.map(\.id).filter { $0 != "name" }
+        #expect(placed.count == Set(placed).count)
+        #expect(Set(placed) == Set(d.options.keys))
+        #expect(f.unknownOptions.isEmpty)
+        #expect(f.settings == d.defaults)
+        for section in f.sections where section != .more {
+            #expect(!f.allFields(in: section).isEmpty, "\(section.rawValue)")
+        }
+        #expect(f.fields(in: f.sections[0]).first?.id == "name")
+        #expect(!f.summary.isEmpty)
+    }
+
+    /// A misspelled option would silently end up in More settings.
+    @Test(arguments: otherGames) func layoutsNameOnlyRealOptions(kind: GameKind) async throws {
+        let d = try await settingsHelper.describe(kind)
+        let named = GameDefinition.of(kind).layout.sections.flatMap { $0.rows.map(\.id) }
+        #expect(Set(named).subtracting(d.options.keys) == ["name"])
+    }
+
+    @Test(arguments: otherGames) func otherGamesDropStaleSettings(kind: GameKind) async throws {
+        let d = try await settingsHelper.describe(kind)
+        var last = d.defaults
+        last["gone"] = .bool(true)
+        last["goal"] = .string("impossible")
+        #expect(SettingsForm(game: kind, description: d, last: last, helper: FakeHelper()).settings == d.defaults)
+    }
+
+    @Test(arguments: otherGames) func otherGamesHavePlainLabels(kind: GameKind) async throws {
+        let d = try await settingsHelper.describe(kind)
+        let f = SettingsForm(game: kind, description: d, last: nil, helper: FakeHelper())
+        for field in f.sections.flatMap({ f.allFields(in: $0) }) {
+            var labels = [field.label]
+            switch field.control {
+            case .picker(let c), .set(let c), .namedNumber(_, let c): labels += c.map(\.label)
+            default: break
+            }
+            #expect(!labels.contains { $0.contains("_") || $0.isEmpty }, "\(field.id): \(labels)")
+        }
+    }
+
+    @Test func namedNumbersMayLieOutsideTheRange() async throws {
+        let d = try await settingsHelper.describe(.stardew)
+        var last = d.defaults
+        last["starting_money"] = .int(-1)
+        let f = SettingsForm(game: .stardew, description: d, last: last, helper: FakeHelper())
+        #expect(f.settings["starting_money"] == .int(-1))
+        let field = try #require(f.fields(in: SectionID("Speed and money")).first { $0.id == "starting_money" })
+        guard case .namedNumber(let range, let names) = field.control else { Issue.record("not a named number"); return }
+        #expect(range == 0...50000)
+        #expect(names.contains { $0.value == "-1" && $0.label == "Unlimited" })
+    }
+
+    @Test func goalAmountOnlyShowsForGoalsThatUseIt() async throws {
+        let d = try await settingsHelper.describe(.shapez)
+        let f = SettingsForm(game: .shapez, description: d, last: nil, helper: FakeHelper())
+        #expect(!f.fields(in: .goal).contains { $0.id == "goal_amount" })
+        f.settings["goal"] = .string("mam")
+        #expect(f.fields(in: .goal).contains { $0.id == "goal_amount" })
     }
 
     @Test func summaries() async throws {

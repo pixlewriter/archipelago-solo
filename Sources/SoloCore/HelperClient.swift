@@ -96,11 +96,16 @@ public actor HelperClient: Helper {
         process = p
         input = stdin.fileHandleForWriting
         let out = stdout.fileHandleForReading
-        Task.detached { [weak self] in
+        // Reading waits, so it gets a thread of its own. Swift's shared threads are few,
+        // and with all of them waiting nothing else in the app could run.
+        let (chunks, more) = AsyncStream.makeStream(of: Data.self)
+        Thread.detachNewThread {
+            while case let chunk = out.availableData, !chunk.isEmpty { more.yield(chunk) }
+            more.finish()
+        }
+        Task { [weak self] in
             var buffer = Data()
-            while true {
-                let chunk = out.availableData
-                if chunk.isEmpty { break }
+            for await chunk in chunks {
                 buffer.append(chunk)
                 while let end = buffer.firstIndex(of: 10) {
                     await self?.received(Data(buffer[buffer.startIndex..<end]))

@@ -6,7 +6,7 @@ public extension SectionID {
 }
 
 enum HitmanLayout {
-    static let layout = GameLayout(
+    static let layout: GameLayout = GameLayout(
         sections: sections, labels: labels, resetHelp: "Go back to the Freelancer-style settings",
         control: control, summary: summary,
         pickableItems: { $0.filter { !$0.hasPrefix("Level - ") && $0 != "Contract Piece" } })

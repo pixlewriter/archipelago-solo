@@ -9,6 +9,9 @@ func realHelper() -> HelperClient {
                  script: projectRoot.appending(path: "helper/solo_helper.py"))
 }
 
+/// One helper for tests that only ask about settings, so they don't each load Archipelago.
+let settingsHelper = realHelper()
+
 func temporaryFolder() throws -> URL {
     let url = FileManager.default.temporaryDirectory.appending(path: "solo tests \(UUID().uuidString)")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

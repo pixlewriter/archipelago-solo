@@ -56,4 +56,23 @@ struct HelperClientTests {
         let h = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"), script: script)
         #expect(try await h.validate([:], game: .hitman).map(\.message) == ["clean"])
     }
+
+    /// Waiting for a helper's answer must not use up the threads everything else runs on.
+    @Test func manyIdleHelpersLeaveRoomForOtherWork() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let script = folder.appending(path: "quick.py")
+        try """
+        import json, sys
+        for line in sys.stdin:
+            print(json.dumps({"id": json.loads(line)["id"], "ok": True, "result": {"problems": []}}), flush=True)
+        """.write(to: script, atomically: true, encoding: .utf8)
+        var helpers: [HelperClient] = []
+        for _ in 0..<(ProcessInfo.processInfo.activeProcessorCount * 2) {
+            let h = HelperClient(python: home.appending(path: "Archipelago/venv/bin/python"), script: script)
+            #expect(try await h.validate([:], game: .shapez) == [])
+            helpers.append(h)
+        }
+        #expect(helpers.count > ProcessInfo.processInfo.activeProcessorCount)
+    }
 }

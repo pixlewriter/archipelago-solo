@@ -119,7 +119,7 @@ def contract_piece_id():
     return AutoWorldRegister.world_types[WORLD].item_name_to_id["Contract Piece"]
 
 
-def progress(slot, save):
+def progress(slot, save, checks, total):
     """`save` is None when the game hasn't been played yet."""
     from NetUtils import ClientStatus
     piece = contract_piece_id()

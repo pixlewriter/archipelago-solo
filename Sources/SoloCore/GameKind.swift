@@ -43,8 +43,11 @@ public struct GameDefinition: Sendable {
                        parts: [.peacock, .server, .client, .patcher, .game], hasPopups: true, layout: HitmanLayout.layout,
                        steps: { _ in [Step("Go to Campaigns, then Archipelago.")] }),
         GameDefinition(kind: .balatro, title: "Balatro", letter: "B", tagline: "Jokers, vouchers and packs", parts: [.server, .game]),
-        GameDefinition(kind: .stardew, title: "Stardew Valley", letter: "S", tagline: "Tools, seasons and buildings", parts: [.server, .game]),
-        GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game]),
-        GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game]),
+        GameDefinition(kind: .stardew, title: "Stardew Valley", letter: "S", tagline: "Tools, seasons and buildings", parts: [.server, .game],
+                       layout: StardewLayout.layout),
+        GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game],
+                       layout: TerrariaLayout.layout),
+        GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game],
+                       layout: ShapezLayout.layout),
     ].map { ($0.kind, $0) })
 }

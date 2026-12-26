@@ -3,7 +3,7 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed Archipelago games decide which options and values exist.
 """
-import json, os, shutil, subprocess, sys, tempfile, zipfile, zlib
+import json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 from pathlib import Path
 
 from games import GAMES
@@ -32,7 +32,7 @@ def failure_reason(output):
               and ("Error: " in l or "Exception: " in l) and not l.startswith("EOFError")]
     if not errors:
         return "Archipelago couldn't create this game."
-    return errors[-1].split(": ", 1)[1].strip()
+    return re.sub(r"^[BSTZ]-\w{8}: ", "", errors[-1].split(": ", 1)[1].strip())
 
 
 def generate(args):
@@ -79,7 +79,8 @@ def progress(args):
         save_file = file.with_suffix(".apsave")
         save = restricted_loads(zlib.decompress(save_file.read_bytes())) if save_file.exists() else None
         checks = len(save["location_checks"].get((0, 1), ())) if save else 0
-        return game.progress(made["slot_data"][1], save) | {"checks": checks, "total": len(made["locations"][1])}
+        total = len(made["locations"][1])
+        return game.progress(made["slot_data"][1], save, checks, total) | {"checks": checks, "total": total}
     except Exception as e:
         raise DamagedGame(f"This game's files couldn't be read ({type(e).__name__}).") from e
 
