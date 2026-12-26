@@ -11,4 +11,10 @@ def locks(s):
         yield "Extras", "Locking belts and extractors needs achievements turned on."
 
 
-game = World("shapez", "Z", rules=(amount, locks))
+def hint_group(name, groups):
+    if "Traps" in groups:
+        return None
+    return "Upgrades" if "Upgrades" in groups else "Other" if name.endswith("Bundle") else "Buildings"
+
+
+game = World("shapez", "Z", rules=(amount, locks), hint_group=hint_group)

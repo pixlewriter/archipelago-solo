@@ -155,9 +155,9 @@ class Switching(PeacockCopy):
 
 
 class Serves(unittest.TestCase):
-    def serve(self, game):
+    def serve(self, game, log=subprocess.DEVNULL):
         p = subprocess.Popen([sys.executable, "MultiServer.py", "--host", "localhost", "--port", str(SERVER_PORT), game],
-                             cwd=helper.ARCHIPELAGO, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                             cwd=helper.ARCHIPELAGO, stdin=subprocess.PIPE, stdout=log,
                              stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(lambda: p.poll() is None and (p.terminate(), p.wait(15)))
         return p
@@ -319,6 +319,51 @@ class SleepingRoom(SharedHitman):
         self.assertNotIn("PROBLEM", said())
         self.assertIsNone(client.poll())
         self.save_and_stop(client, relay)
+
+
+class SoloHints(SharedHitman):
+    PORT = 8096
+
+    def test_a_hint_beside_the_real_client(self):
+        from fake_website import answers, read_game
+        file = self.solo("hints")
+        log = open(self.folder / "server.log", "w+")
+        self.addCleanup(log.close)
+        server = self.serve(file, log)
+        wait_until(lambda: answers(SERVER_PORT), 20, "the server")
+        heard = open(self.folder / "hints.log", "w+")
+        self.addCleanup(heard.close)
+        desk = subprocess.Popen([sys.executable, str(HERE.parent / "helper/hints.py"), "--port", str(SERVER_PORT), "--name=Agent47"],
+                                stdin=subprocess.PIPE, stdout=heard, text=True)
+        self.addCleanup(lambda: desk.poll() is None and (desk.kill(), desk.wait()))
+        client, said = self.client(SERVER_PORT, "Agent47")
+        lines = lambda key: [j[key] for j in map(json.loads, Path(heard.name).read_text().splitlines()) if key in j]
+        state = lambda: (lines("hints") or [None])[-1]
+        places = read_game(Path(file).read_bytes())["locations"][1]
+        cost = max(1, len(places) // 10)
+        names = {i: n for n, i in self.ids.items()}
+        *early, last = list(places)[:cost + 1]
+        for i in early:
+            server.stdin.write(f'/send_location Agent47 "{names[i]}"\n')
+        server.stdin.flush()
+        wait_until(lambda: state() and state()["points"] == state()["cost"] == cost, 20, "the points")
+        listed = {i["id"] for i in helper.hint_items({"game": "hitman", "game_file": file, "slot": 1})["items"]}
+        self.assertIn(places[last][0], listed)
+        desk.stdin.write(f"/hint {places[last][0]}\n")
+        desk.stdin.flush()
+        wait_until(lambda: lines("answer"), 20, "the hint")
+        self.assertEqual(lines("answer"), ["new"])
+        self.assertEqual([(h["id"], h["mine"], h["found"]) for h in state()["list"]], [(places[last][0], True, False)])
+        self.assertEqual(state()["points"], 0)
+        desk.stdin.write("/exit\n")
+        desk.stdin.flush()
+        desk.wait(10)
+        time.sleep(0.5)
+        server_said = Path(log.name).read_text()  # the app counts who is playing from these lines
+        self.assertEqual((server_said.count(" (Team #1) playing "), server_said.count(" has left the game.")), (1, 0))
+        self.assertIsNone(client.poll())
+        self.assertNotIn("PROBLEM", said())
+        self.save_and_stop(client, server)
 
 
 class NoMixing(SharedHitman):

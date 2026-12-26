@@ -68,6 +68,10 @@ actor FakeServices: Services {
     var troubles: [Part: String] = [:]
     func trouble(_ p: Part) async -> String? { troubles[p] }
     nonisolated func log(for p: Part) -> URL { URL(filePath: "/dev/null") }
+    var asked: [Int] = []
+    func askHint(_ item: Int) async -> Bool { asked.append(item); return alive.contains(.server) }
+    func restartHints() async { calls.append("hints") }
+    nonisolated func hintLog(shared: Bool) -> URL { URL(filePath: "/dev/null") }
 }
 
 @MainActor struct LaunchSequenceTests {

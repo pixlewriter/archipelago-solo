@@ -183,3 +183,11 @@ DEFAULTS = {
     "include_drop_items": False, "include_banker_items": False, "include_bruce_lee_items": False,
     "include_eminem_items": False, "include_jovovich_items": False,
 }
+
+
+HINT_GROUPS = {"Level": "Missions", "Suit": "Outfits", "Starting Location": "Places", "Agency Pickup": "Places", "Hidden Stash": "Places"}
+
+
+def hint_group(name, groups):
+    kind, dash, _ = name.partition(" - ")
+    return HINT_GROUPS.get(kind, "Gear") if dash else "Other"

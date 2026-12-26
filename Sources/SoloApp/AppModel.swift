@@ -36,6 +36,7 @@ import UniformTypeIdentifiers
 
     let sequence: LaunchSequence
     let feed = RunFeed()
+    let hints = HintBoard()
     private var feedGame: UUID?
     let store: GameStore
     private let helper: Helper
@@ -255,13 +256,42 @@ import UniformTypeIdentifiers
 
     /// Follows whichever run is being played.
     func updateFeed() async {
-        guard let g = sequence.game, isPlaying else { feedGame = nil; feed.clear(); return }
+        guard let g = sequence.game, isPlaying else { feedGame = nil; feed.clear(); hints.clear(); return }
         if feedGame != g.id {
             feedGame = g.id
             feed.clear()
+            hints.clear()
+            Task { await loadHintList(g) }
             await loadReceived(g)
         }
         feed.read(sequence.log(for: .server), player: g.player, serverIsRunning: sequence.parts[.server] == .running, shared: g.isShared)
+        readHints(g)
+    }
+
+    private func readHints(_ g: Game) {
+        let log = sequence.parts[.server] == .running ? try? Data(contentsOf: services.hintLog(shared: g.isShared)) : nil
+        hints.read(String(decoding: log ?? Data(), as: UTF8.self))
+    }
+
+    private func loadHintList(_ g: Game) async {
+        // Only whoever created a shared run has its file.
+        let file = (g.room?.mine ?? true) && FileManager.default.fileExists(atPath: g.gameFile.path) ? g.gameFile : nil
+        if let l = try? await helper.hintItems(in: file, game: g.kind, slot: g.room?.slot ?? 1), feedGame == g.id { hints.setList(l) }
+    }
+
+    func askHint(_ item: HintItem) async {
+        guard let g = sequence.game else { return }
+        await hints.ask(item) { await services.askHint(item.id) }
+        while hints.asking != nil, feedGame == g.id {
+            try? await Task.sleep(for: .milliseconds(200))
+            if feedGame == g.id { readHints(g) }
+        }
+    }
+
+    func restartHints() async {
+        await services.restartHints()
+        guard let g = sequence.game, feedGame == g.id else { return }
+        if hints.list == nil { await loadHintList(g) }
     }
 
     private func loadReceived(_ g: Game) async {
@@ -296,7 +326,7 @@ import UniformTypeIdentifiers
         return result
     }
 
-    static func checks(_ n: Int) -> String { "\(n) check\(n == 1 ? "" : "s")" }
+    static func checks(_ n: Int, more: Bool = false) -> String { "\(n) \(more ? "more " : "")check\(n == 1 ? "" : "s")" }
 
     func rename(_ g: Game, to name: String) { attempt { try store.rename(g, to: name) } }
     func delete(_ g: Game) { attempt { try store.delete(g) } }

@@ -4,7 +4,7 @@ cd "${0:h}/.."; py=~/Archipelago/venv/bin/python; ok=0
 $py helper/run_tests.py >.build/helper.log 2>&1 & a=$!
 integration() {  # each part has its own copy of Peacock
   local bad=0 jobs=() t p
-  for t in "Switching SaveAndContinue" SleepingRoom NoMixing; do $py -W ignore Tests/integration.py ${=t} >".build/integration ${t%% *}.log" 2>&1 & jobs+=$!; done
+  for t in "Switching SaveAndContinue" SleepingRoom SoloHints NoMixing; do $py -W ignore Tests/integration.py ${=t} >".build/integration ${t%% *}.log" 2>&1 & jobs+=$!; done
   for p in $jobs; do wait $p || bad=1; done
   tail -qn1 .build/integration\ *.log; return $bad
 }

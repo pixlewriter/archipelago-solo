@@ -48,6 +48,14 @@ import SwiftUI
                                                    LogItem(item: "Overstock", source: "From Sam: Quest: Getting Started", kind: "key"), LogItem(item: "Lost Money", source: "From Alex: Stone Age", kind: "trap")], kinds: [:]),
                         gone: run.path.contains("gone"))
         }
+        func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList {
+            let names: [(String, String)] = game == .hitman
+                ? [("Level - Dubai", "Missions"), ("Level - Mumbai", "Missions"), ("Level - Paris", "Missions"), ("Pistol - Silenced Pistol", "Gear"), ("Poison - Emetic Grenade", "Gear"),
+                   ("Tool - Lockpick", "Gear"), ("Explosive - An Explosive With A Name That Goes On For Much Longer Than Usual", "Gear"),
+                   ("Suit - Tactical Turtleneck", "Outfits"), ("Starting Location - Paris - Attic", "Places"), ("Contract Piece", "Other")]
+                : [("Baron", "Jokers"), ("Blueprint", "Jokers"), ("Mime", "Jokers"), ("Ghost Deck", "Decks"), ("Red Stake", "Stakes"), ("The Sun", "Cards"), ("Mega Arcana Pack", "Packs")]
+            return HintList(items: names.enumerated().map { HintItem(id: $0, name: $1.0, group: $1.1, count: game == .hitman ? 1 : nil) }, known: game == .hitman)
+        }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
             if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
@@ -78,9 +86,13 @@ import SwiftUI
                 ? "The patcher doesn't recognize this version of HITMAN. It may need an update." : nil
         }
         nonisolated func log(for p: Part) -> URL { URL(filePath: "/nowhere") }
+        func askHint(_ item: Int) async -> Bool { true }
+        func restartHints() async {}
+        nonisolated func hintLog(shared: Bool) -> URL { Demo.hintFile }
     }
 
     private static let services = SampleServices()
+    nonisolated fileprivate static let hintFile = FileManager.default.temporaryDirectory.appending(path: "solo demo hints \(UUID().uuidString)")
 
     static func model() -> AppModel {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -102,6 +114,8 @@ import SwiftUI
     }
 
     private static func picture(_ name: String, _ view: some View, in window: NSWindow, folder: String) async throws {
+        // SOLO_ONLY=hints takes just the pictures with that word in their name.
+        if let only = ProcessInfo.processInfo.environment["SOLO_ONLY"], !name.contains(only) { return }
         window.setContentSize(NSSize(width: 820, height: 600))
         window.contentView = NSHostingView(rootView: view.frame(minWidth: 820, minHeight: 600).background(Color.page)
             .tint(.hitmanRed).preferredColorScheme(.dark))
@@ -192,6 +206,21 @@ import SwiftUI
         await model.sequence.poll()
         await model.updateFeed()
         try await picture("playing", PlayingView(model: model), in: window, folder: folder)
+        try await picture("hints-away", PlayingView(model: model, showsHints: true), in: window, folder: folder)
+        func say(_ points: Int, _ cost: Int, _ list: String) async throws {
+            try Data(("{\"hints\": {\"points\":\(points),\"cost\":\(cost),\"each\":1,\"have\":{},\"list\":[\(list)]}}\n").utf8).write(to: hintFile)
+            await model.updateFeed()
+        }
+        let solo = "{\"id\":5,\"item\":\"Tool - Lockpick\",\"place\":\"Itempickup - Crowbar\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":false,\"kind\":\"key\"},{\"id\":90,\"item\":\"Level - Berlin\",\"place\":\"Miami Completed\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":true,\"kind\":\"key\"}"
+        try await say(64, 20, solo)
+        try await picture("hints", PlayingView(model: model, showsHints: true), in: window, folder: folder)
+        if let g = model.sequence.game {
+            try await picture("hints-list", HintPicker(model: model, game: g, chosen: 2), in: window, folder: folder)
+            try await picture("hints-list-ready", HintPicker(model: model, game: g, group: "Gear", chosen: 5), in: window, folder: folder)
+            try await picture("hints-list-none", HintPicker(model: model, game: g, search: "zzz"), in: window, folder: folder)
+        }
+        try await say(13, 20, "")
+        try await picture("hints-not-yet", PlayingView(model: model, showsHints: true), in: window, folder: folder)
         await services.closeGame()
         _ = await model.saveAndStop()
         if let g = model.games.first(where: { $0.kind == .stardew }) {
@@ -209,6 +238,9 @@ import SwiftUI
             await model.updateFeed()
             await model.updatePlayingProgress()
             try await picture("playing-shared", PlayingView(model: model), in: window, folder: folder)
+            try await say(51, 37, "{\"id\":1,\"item\":\"Blueprint\",\"place\":\"Quest: Getting Started\",\"from\":\"Sam\",\"to\":\"Robin\",\"mine\":true,\"found\":false,\"kind\":\"key\"},{\"id\":91,\"item\":\"Progressive Fishing Rod\",\"place\":\"Shop Item 5 at White Stake\",\"from\":\"Robin\",\"to\":\"Sam\",\"mine\":false,\"found\":false,\"kind\":\"useful\"},{\"id\":92,\"item\":\"Rusty Key\",\"place\":\"Shop Item 2 at White Stake\",\"from\":\"Robin\",\"to\":\"Sam\",\"mine\":false,\"found\":true,\"kind\":\"key\"}")
+            try await picture("hints-shared", PlayingView(model: model, showsHints: true), in: window, folder: folder)
+            try await picture("hints-list-shared", HintPicker(model: model, game: g), in: window, folder: folder)
         }
         exit(0)
     }

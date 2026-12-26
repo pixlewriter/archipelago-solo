@@ -30,6 +30,7 @@ struct Stage {
         config.steamIsOpen = { true }; config.steamSettle = 0
         config.openSteam = ["/usr/bin/true"]
         config.popupCommand = ["/bin/sleep", "0.1"]
+        config.hintCommand = ["/bin/sleep", "0.1"]
         config.dataSettle = 0.1; config.checkSettle = 0.1
         config.peacockLimit = 2; config.clientLimit = 2; config.exitLimit = 1; config.stopLimit = 5
         config.wrapper = projectRoot.appending(path: "scripts/patcher-wrapper.sh")

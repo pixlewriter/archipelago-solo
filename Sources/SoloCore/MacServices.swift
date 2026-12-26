@@ -13,6 +13,8 @@ public struct MacConfig: Sendable {
     public var serverFolder: URL
     public var port: Int
     public var popupCommand: [String]
+    /// Listens for a solo run's hints. In a shared run the relay does this.
+    public var hintCommand: [String]
     public var clientCommand: [String]
     public var archipelagoLogs: URL
     public var patcher: URL
@@ -48,6 +50,7 @@ public struct MacConfig: Sendable {
             relayCommand: [python, "-B", resources.appending(path: "relay.py").path, "--port", "38281"],
             serverFolder: ap, port: 38281,
             popupCommand: [python, folder.appending(path: "Item Popups/watch_items.py").path],
+            hintCommand: [python, "-B", resources.appending(path: "hints.py").path, "--port", "38281"],
             clientCommand: [python, "Launcher.py", "HITMAN World of Assassination Client", "--",
                             "--connect", "localhost:38281"],
             archipelagoLogs: ap.appending(path: "logs"),
@@ -86,6 +89,8 @@ public actor MacServices: Services {
     private var running: [Part: Process] = [:]
     private var serverInput: FileHandle?
     private var popups: Process?
+    private var hints: (process: Process, input: FileHandle)?
+    private var hintPlayer: String?
     private var patcherIsOurs = false
 
     public init(config: MacConfig) {
@@ -125,6 +130,9 @@ public actor MacServices: Services {
             throw SoloError("The game server stopped while starting. Try again, or open its log.")
         }
         if g.isShared { try await waitForRoom(p) }
+        await endHints()
+        hintPlayer = g.isShared ? nil : g.player
+        startHints()
         guard wanted else { return }
         popups = try? spawn(config.popupCommand + ["--name=\(g.player)", "--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
                             log: config.logs.appending(path: "popups.log"))
@@ -275,6 +283,7 @@ public actor MacServices: Services {
             guard await wait(config.stopLimit, until: { !self.patcherRuns() }) else { throw Self.stillClosing("The patcher") }
             patcherIsOurs = false
         case .server:
+            await endHints()
             guard let s = running[.server], s.isRunning else { return }
             try? serverInput?.write(contentsOf: Data("/exit\n".utf8))
             if await !wait(config.exitLimit, until: { !s.isRunning }) {
@@ -300,6 +309,40 @@ public actor MacServices: Services {
         guard p.isRunning else { return }
         p.terminate()
         _ = await wait(config.stopLimit) { !p.isRunning }
+    }
+
+    // MARK: Hints
+
+    public nonisolated func hintLog(shared: Bool) -> URL { shared ? log(for: .server) : config.logs.appending(path: "hints.log") }
+
+    /// The game doesn't need this, so a problem here never stops it.
+    private func startHints() {
+        guard let player = hintPlayer else { return }
+        let input = Pipe()
+        guard let p = try? spawn(config.hintCommand + ["--name=\(player)"], in: config.serverFolder, log: hintLog(shared: false), input: input) else { return }
+        hints = (p, input.fileHandleForWriting)
+    }
+
+    private func endHints() async {
+        guard let h = hints else { return }
+        hints = nil
+        guard h.process.isRunning else { return }
+        try? h.input.write(contentsOf: Data("/exit\n".utf8))
+        if await !wait(2, until: { !h.process.isRunning }) { await end(h.process) }
+    }
+
+    public func restartHints() async {
+        guard running[.server]?.isRunning == true else { return }
+        await endHints()
+        startHints()
+    }
+
+    public func askHint(_ item: Int) async -> Bool {
+        let to: FileHandle?
+        if hintPlayer != nil { to = hints?.process.isRunning == true ? hints?.input : nil }
+        else { to = running[.server]?.isRunning == true ? serverInput : nil }
+        guard let to else { return false }
+        return (try? to.write(contentsOf: Data("/hint \(item)\n".utf8))) != nil
     }
 
     // MARK: Leftovers

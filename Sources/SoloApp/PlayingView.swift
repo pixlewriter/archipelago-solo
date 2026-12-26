@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PlayingView: View {
     @Bindable var model: AppModel
+    @State var showsHints = false
     private var sequence: LaunchSequence { model.sequence }
 
     var body: some View {
@@ -13,12 +14,19 @@ struct PlayingView: View {
             }.padding(.bottom, 18)
             HStack(alignment: .top, spacing: 26) {
                 ScrollView { status }.frame(maxWidth: .infinity)
-                ItemLogView(items: model.feed.items, game: sequence.definition.kind).frame(width: 300)
+                VStack(alignment: .leading, spacing: 12) {
+                    Picker("Items", selection: $showsHints) {
+                        Text("Received").tag(false)
+                        Text("Hints").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden()
+                    if showsHints, let g = sequence.game { HintsView(model: model, game: g) }
+                    else { ItemLogView(items: model.feed.items, game: sequence.definition.kind) }
+                }
+                .padding(14).frame(width: 340).frame(maxHeight: .infinity, alignment: .top)
+                .background(Color.panel, in: .rect(cornerRadius: 9))
             }.frame(maxHeight: .infinity)
             HStack {
-                Text(sequence.definition.parts.contains(.client)
-                     ? "Progress saves automatically. To get hints, type in the HITMAN client window."
-                     : "Progress saves automatically.").foregroundStyle(Color.soft)
+                Text("Progress saves automatically.").foregroundStyle(Color.soft)
                 Spacer()
                 Button(sequence.phase == .stopping ? "Saving…" : "Save and stop") { Task { _ = await model.saveAndStop() } }
                     .buttonStyle(SoloButton()).disabled(sequence.phase != .playing)
@@ -197,8 +205,7 @@ struct ItemLogView: View {
                 }
             }
         }
-        .padding(14).frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.panel, in: .rect(cornerRadius: 9))
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func row(_ i: LogItem) -> some View {

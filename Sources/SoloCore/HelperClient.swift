@@ -9,6 +9,8 @@ public protocol Helper: Sendable {
     func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog
     func shared(run: URL, game: GameKind) async throws -> SharedState
     func room(at link: String) async throws -> RoomLookup
+    /// What the player can ask a hint for. Without the run's file, that is everything in the game.
+    func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList
     func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog
     func players(in file: URL) async throws -> [RoomLookup.Player]
     func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws
@@ -21,6 +23,7 @@ public extension Helper {
     private var none: SoloError { SoloError("Shared runs aren't available here.") }
     func shared(run: URL, game: GameKind) async throws -> SharedState { throw none }
     func room(at link: String) async throws -> RoomLookup { throw none }
+    func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList { throw none }
     func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog { try await spoiler(in: gameFile, game: game) }
     func players(in file: URL) async throws -> [RoomLookup.Player] { throw none }
     func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws { throw none }
@@ -88,6 +91,11 @@ public actor HelperClient: Helper {
 
     public func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog {
         try await ask("spoiler", Args(game: game.rawValue, game_file: gameFile.path))
+    }
+
+    public func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList {
+        struct Args: Encodable { let game: String; let game_file: String?; let slot: Int }
+        return try await ask("hint_items", Args(game: game.rawValue, game_file: gameFile?.path, slot: slot))
     }
 
     public func shared(run: URL, game: GameKind) async throws -> SharedState {

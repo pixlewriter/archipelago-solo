@@ -41,6 +41,12 @@ public protocol Services: Sendable {
     /// A problem in a part that is still running, or nil.
     func trouble(_ p: Part) async -> String?
     func log(for p: Part) -> URL
+    /// Passes a request on. False when there is nowhere to send it.
+    func askHint(_ item: Int) async -> Bool
+    /// Starts a solo run's hint listener again.
+    func restartHints() async
+    /// Where hints and answers appear.
+    func hintLog(shared: Bool) -> URL
 }
 
 @MainActor @Observable public final class LaunchSequence {

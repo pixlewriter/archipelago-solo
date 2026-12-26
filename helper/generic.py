@@ -93,7 +93,7 @@ class Seen(NamedTuple):
 class World:
     """One game whose settings come straight from its Archipelago world."""
 
-    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), rules=(), block=None):
+    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), rules=(), block=None, hint_group=None):
         self.WORLD, self.letter = world, letter
         self.hidden = ALWAYS_HIDDEN | set(hidden)
         self.hidden_choices = hidden_choices or {}
@@ -101,6 +101,7 @@ class World:
         self.pick_one = pick_one  # lists of which only the first value counts
         self.rules = rules
         self.block = block
+        self.hint_group = hint_group or (lambda name, groups: "Other")  # where an item goes in the list of hints, or None to leave it out
 
     def types(self):
         load()

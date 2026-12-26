@@ -51,5 +51,16 @@ def prices(s):
 
 CUSTOM = {f"{card}_bundle": {"custom_bundles"} for card in ("tarot", "planet", "spectral")}
 
-game = World("Balatro", "B", rules=(some_decks, some_stakes, enough_decks, enough_combinations, goal_stake, prices), hidden_choices=CUSTOM, pick_one={"required_stake_for_goal"},
+def hint_group(name, groups):
+    if name.endswith("Trap"):
+        return None
+    if "Joker" in groups:
+        return "Jokers"
+    if groups & {"Tarot", "Planet", "Spectral"}:
+        return "Cards"
+    ends = {"Stake": "Stakes", "Deck": "Decks", "Pack": "Packs"}
+    return ends.get(name.split()[-1]) or ("Vouchers" if "/" in name else "Other")
+
+
+game = World("Balatro", "B", rules=(some_decks, some_stakes, enough_decks, enough_combinations, goal_stake, prices), hidden_choices=CUSTOM, hint_group=hint_group, pick_one={"required_stake_for_goal"},
              hidden={"forceyaml", "filler_jokers", "custom_tarot_bundles", "custom_planet_bundles", "custom_spectral_bundles"})

@@ -3,7 +3,7 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed Archipelago games decide which options and values exist.
 """
-import argparse, contextlib, json, os, re, sys, zipfile, zlib
+import argparse, collections, contextlib, json, os, re, sys, zipfile, zlib
 from pathlib import Path
 
 import creating, shared
@@ -93,6 +93,34 @@ def received(args):
         got = save["received_items"].get((0, 1, True), []) if save else []
         return {"kinds": kinds, "items": [entry(i, "Starting item") for i in made["precollected_items"].get(1, [])] + [
             entry(i.item, world.location_id_to_name.get(i.location, "Sent by the server")) for i in got]}
+
+
+def hint_items(args):
+    """What this player can ask a hint for. Without the run's file, which only its creator has, that is every item of the game."""
+    if args.get("game_file"):
+        game, world, made, _ = open_run(args)
+        me = args.get("slot") or 1
+        with damage():
+            mine = {me} | {n for n, s in made["slot_info"].items() if me in s.group_members}
+            counts = collections.Counter(item for places in made["locations"].values() for item, owner, flags in places.values()
+                                         if owner in mine and not flags & 4)
+    else:
+        game = game_module(args)
+        load()
+        from worlds.AutoWorld import AutoWorldRegister
+        world = AutoWorldRegister.world_types[game.WORLD]
+        counts = dict.fromkeys(world.item_id_to_name)
+    groups = collections.defaultdict(set)
+    for g, names in world.item_name_groups.items():
+        for n in names:
+            groups[n].add(g)
+    items = []
+    for i, count in counts.items():
+        name = world.item_id_to_name.get(i, f"Item {i}")
+        group = game.hint_group(name, groups[name])
+        if group or count:
+            items.append({"id": i, "name": name, "group": group or "Other", "count": count})
+    return {"items": sorted(items, key=lambda x: x["name"].casefold()), "known": bool(args.get("game_file"))}
 
 
 def missing(args):
@@ -230,7 +258,7 @@ class Words:
 
 
 COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "progress": progress, "received": received,
-            "missing": missing} | shared.COMMANDS | creating.COMMANDS
+            "missing": missing, "hint_items": hint_items} | shared.COMMANDS | creating.COMMANDS
 
 
 def main():

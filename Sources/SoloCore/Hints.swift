@@ -1,0 +1,159 @@
+import Foundation
+import Observation
+
+/// Something the player can ask a hint for.
+public struct HintItem: Codable, Equatable, Sendable, Identifiable {
+    public let id: Int
+    public let name, group: String
+    /// Copies in the run. Nil when only its creator knows.
+    public let count: Int?
+    public init(id: Int, name: String, group: String, count: Int?) { self.id = id; self.name = name; self.group = group; self.count = count }
+
+    public func title(in game: GameKind) -> String { LogItem(item: name, source: "").title(in: game) }
+}
+
+/// Where one item is.
+public struct Hint: Codable, Equatable, Hashable, Sendable {
+    /// The item's number. Several hints can have the same one.
+    public let id: Int
+    public let item, place, from, to: String
+    /// The item is this player's.
+    public let mine, found: Bool
+    public let kind: String
+    public init(id: Int, item: String, place: String, from: String, to: String, mine: Bool, found: Bool, kind: String) {
+        self.id = id; self.item = item; self.place = place; self.from = from; self.to = to; self.mine = mine; self.found = found; self.kind = kind
+    }
+
+    public func title(in game: GameKind) -> String { mine ? LogItem(item: item, source: "").title(in: game) : item }
+
+    /// What to do there, in words.
+    public var task: String {
+        for (start, words) in [("Itempickup - ", "Pick up: "), ("Disguise - ", "Wear disguise: ")] where place.hasPrefix(start) {
+            return words + place.dropFirst(start.count)
+        }
+        return place
+    }
+    public func whereabouts(me: String) -> String { from == me ? task : "\(from)'s game: \(task)" }
+
+    fileprivate var spot: [String] { [from, place, "\(id)"] }
+}
+
+/// What the player has and what the next hint costs. The server decides all of it.
+public struct HintState: Codable, Equatable, Sendable {
+    public let points, cost, each: Int
+    /// Copies received, by item number.
+    public let have: [String: Int]
+    public let list: [Hint]
+    public init(points: Int, cost: Int, each: Int, have: [String: Int], list: [Hint]) {
+        self.points = points; self.cost = cost; self.each = each; self.have = have; self.list = list
+    }
+
+    /// Hints the player can pay for now.
+    public var ready: Int { cost == 0 ? 1 : max(0, points / cost) }
+    public var checksLeft: Int { ready > 0 || each <= 0 ? 0 : (cost - points + each - 1) / each }
+    public var fraction: Double { cost == 0 ? 1 : min(1, max(0, Double(points) / Double(cost))) }
+
+    public var toFind: [Hint] { list.filter { $0.mine && !$0.found } }
+    public var friends: [Hint] { list.filter { !$0.mine && !$0.found } }
+    public var found: [Hint] { list.filter(\.found) }
+
+    public func openHints(_ i: HintItem) -> Int { toFind.count { $0.id == i.id } }
+    private func left(_ i: HintItem) -> Int? { i.count.map { $0 - (have["\(i.id)"] ?? 0) } }
+    public func needs(_ i: HintItem) -> Bool { left(i).map { $0 > 0 } ?? true }
+    /// Every copy that is left has a hint already.
+    public func isWaiting(_ i: HintItem) -> Bool { left(i).map { openHints(i) >= max(1, $0) } ?? false }
+}
+
+public struct HintList: Codable, Equatable, Sendable {
+    public let items: [HintItem]
+    /// Whether the items are the run's own, or simply all of the game's.
+    public let known: Bool
+    public init(items: [HintItem], known: Bool) { self.items = items; self.known = known }
+
+    public func groups(state: HintState) -> [String] {
+        let all = Set(items.filter(state.needs).map(\.group))
+        return all.subtracting(["Other"]).sorted() + (all.contains("Other") ? ["Other"] : [])
+    }
+
+    public func shown(_ search: String, group: String?, state: HintState, game: GameKind) -> [HintItem] {
+        let words = search.trimmingCharacters(in: .whitespaces)
+        return items.map { ($0, $0.title(in: game)) }.filter { i, title in
+            state.needs(i) && (group == nil || i.group == group)
+                && (words.isEmpty || title.range(of: words, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
+        }.sorted { $0.1.localizedStandardCompare($1.1) == .orderedAscending }.map(\.0)
+    }
+}
+
+/// The lines about hints in the log of whatever listens for them.
+struct HintLog {
+    private(set) var state: HintState?
+    private(set) var answers: [String] = []
+
+    private struct Line: Decodable { var hints: HintState?, asked: Int?, answer: String? }
+
+    init(_ text: String) {
+        guard let end = text.lastIndex(of: "\n") else { return }  // the last line may still be half written
+        for line in text[..<end].split(separator: "\n") where line.hasPrefix("{\"hints\"") || line.hasPrefix("{\"asked\"") {
+            guard let l = try? JSONDecoder().decode(Line.self, from: Data(line.utf8)) else { continue }
+            if let a = l.answer { answers.append(a) } else { state = l.hints }
+        }
+    }
+}
+
+/// Hints for the run being played: what is known, and the one request that may be waiting.
+@MainActor @Observable public final class HintBoard {
+    public private(set) var state: HintState?
+    public private(set) var list: HintList?
+    public private(set) var asking: HintItem?
+    /// Why the last request gave no hint.
+    public private(set) var notice: String?
+    /// Counts up with each new hint, so the screen can close the list.
+    public private(set) var successes = 0
+
+    private var answers = 0
+    private var asked = Date.distantPast
+    private var before: Set<[String]> = []
+    private var new: Set<[String]> = []
+    private static let away = "Not connected right now. No points were used."
+    private static let dropped = "The connection dropped. Check your hints before asking again."
+
+    public init() {}
+
+    public func clear() { state = nil; list = nil; asking = nil; notice = nil; answers = 0; before = []; new = [] }
+    public func setList(_ l: HintList) { if list != l { list = l } }
+    public func dismissNotice() { notice = nil }
+    public func isNew(_ h: Hint) -> Bool { new.contains(h.spot) }
+
+    public func read(_ text: String, now: Date = .now) {
+        let log = HintLog(text)
+        if state != log.state { state = log.state }
+        if let item = asking {
+            if log.answers.count > answers { finish(item, log.answers.last!) }
+            else if log.answers.count < answers || now.timeIntervalSince(asked) > 15 { asking = nil; notice = Self.dropped }
+        }
+        answers = log.answers.count
+    }
+
+    /// `send` passes the request on, and says whether there was anywhere to send it.
+    public func ask(_ item: HintItem, now: Date = .now, send: () async -> Bool) async {
+        guard asking == nil else { return }
+        asking = item; asked = now; notice = nil
+        before = Set((state?.toFind ?? []).map(\.spot))
+        if await !send(), asking == item { asking = nil; notice = Self.away }
+    }
+
+    private func finish(_ item: HintItem, _ answer: String) {
+        asking = nil
+        switch answer {
+        case "new":
+            new = Set((state?.toFind ?? []).filter { $0.id == item.id }.map(\.spot)).subtracting(before)
+            successes += 1
+        case "nothing": notice = "That item isn't left to find in this run. No points were used."
+        case "poor":
+            let more = max(1, (state?.cost ?? 0) - (state?.points ?? 0))
+            notice = "You need \(more) more point\(more == 1 ? "" : "s")."
+        case "away": notice = Self.away
+        default: notice = Self.dropped
+        }
+    }
+}
