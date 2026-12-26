@@ -197,21 +197,15 @@ private actor SlowWeb: Helper {
 
     /// Everything but the screens and the game: look a room up, join it, connect, see progress, stop.
     @Test func aRoomIsJoinedAndConnected() async throws {
-        let site = Process(), out = Pipe(), input = Pipe()
-        site.executableURL = URL(filePath: python)
-        site.arguments = ["-W", "ignore", projectRoot.appending(path: "Tests/stand_in_room.py").path]
-        site.standardOutput = out; site.standardInput = input; site.standardError = FileHandle.nullDevice
-        try site.run()
-        defer { try? input.fileHandleForWriting.close() }
-        let words = String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).split(whereSeparator: \.isWhitespace).map(String.init)
-        try #require(words.count == 2)
+        let site = try StandInSite()
+        defer { site.stop() }
 
         var stage = try Stage()
         let relay = projectRoot.appending(path: "helper/relay.py").path
-        stage.config.relayCommand = [python, "-B", relay, "--port", "\(stage.port)", "--site", words[0]]
-        let web = HelperClient(python: URL(filePath: python), script: projectRoot.appending(path: "helper/solo_helper.py"), arguments: ["--site", words[0]])
+        stage.config.relayCommand = [python, "-B", relay, "--port", "\(stage.port)", "--site", site.url]
+        let web = HelperClient(python: URL(filePath: python), script: projectRoot.appending(path: "helper/solo_helper.py"), arguments: ["--site", site.url])
         let store = GameStore(root: stage.dir.appending(path: "Games"), support: stage.dir.appending(path: "S"), helper: helper, web: web)
-        let room = try await store.room(at: words[1])
+        let room = try await store.room(at: site.room)
         #expect(room.players.map(\.kind) == [.balatro, nil])
         await #expect(throws: SoloError.self) { try await store.room(at: "https://example.com/room/abc") }
         let g = try store.join(room.info(playing: 0), kind: .balatro), services = MacServices(config: stage.config), feed = RunFeed()

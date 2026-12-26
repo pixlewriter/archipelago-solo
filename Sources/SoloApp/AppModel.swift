@@ -1,10 +1,11 @@
 import AppKit
 import Observation
 import SoloCore
+import UniformTypeIdentifiers
 
 /// Joins the parts together and decides which screen shows.
 @MainActor @Observable final class AppModel {
-    enum Screen { case start, picker, newGame, spoiler, join }
+    enum Screen { case start, picker, newGame, spoiler, join, room }
 
     var screen = Screen.start
     private(set) var games: [Game] = []
@@ -16,6 +17,12 @@ import SoloCore
     private(set) var isLookingUp = false
     /// A shared run to ask about before it is opened for the first time, and why.
     var warning: (game: Game, text: String)?
+    /// The run whose new room is on screen.
+    private(set) var roomGame: Game?
+    private(set) var isMakingRoom = false
+    private(set) var roomProblem: String?
+    /// A room about to be opened in the browser.
+    var managing: Game?
     private var askedWebsite: [UUID: Date] = [:]
     private(set) var form: SettingsForm?
     private(set) var isReady = false
@@ -81,7 +88,7 @@ import SoloCore
         for g in games where !g.isShared { progress[g.id] = try? await store.progress(of: g) }
         games = store.games()  // some may have turned out to be damaged
         // The website can be slow, and solo runs shouldn't wait for it.
-        Task { for g in games where g.isShared && g.isReadable { await updateShared(g) } }
+        Task { for g in games where g.isShared && g.isReadable && !g.needsRoom { await updateShared(g) } }
     }
 
     /// Asks the website, which has news about once a minute.
@@ -146,7 +153,7 @@ import SoloCore
     func openNewGame(_ kind: GameKind) async {
         do {
             let description = try await helper.describe(kind)
-            let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper)
+            let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper, playerName: store.playerName)
             for option in form.unknownOptions { NSLog("The mod has a setting this app doesn't know: \(option)") }
             self.form = form
             screen = .newGame
@@ -156,11 +163,86 @@ import SoloCore
     func createAndPlay() async {
         guard let form, let game = await form.create(in: store) else { return }
         games = store.games()
+        if game.needsRoom {
+            openRoom(game)
+            return await makeRoom(game)
+        }
         screen = .start
         await sequence.play(game)
     }
 
+    // MARK: Rooms this app makes
+
+    func openRoom(_ g: Game) { roomGame = g; roomProblem = nil; screen = .room }
+
+    func makeRoom(_ g: Game) async { await finish(g) { try await self.store.finishMaking(g) } }
+    func useRoom(_ link: String, for g: Game) async { await finish(g, isUpload: false) { try await self.store.useRoom(link, for: g) } }
+
+    private func finish(_ g: Game, isUpload: Bool = true, _ work: () async throws -> Game) async {
+        guard !isMakingRoom else { return }
+        isMakingRoom = isUpload
+        defer { isMakingRoom = false }
+        do {
+            let made = try await work()
+            if roomGame?.id == g.id { roomGame = made }
+            await refresh()
+        } catch { if isUpload { roomProblem = error.localizedDescription } else { message = error.localizedDescription } }
+    }
+
+    /// The copy for uploading by hand has no spoiler log. The run's own file does.
+    func showUploadFile(_ g: Game) {
+        let file = g.folder.appending(path: "Game to upload.zip")
+        guard FileManager.default.fileExists(atPath: file.path) else { message = "Press Try again first. The file is made then."; return }
+        NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
+
+    func openInBrowser(_ g: Game) {
+        guard let owner = store.ownerPage, let room = g.room.flatMap({ URL(string: $0.link) }) else { return }
+        NSWorkspace.shared.open(owner)
+        Task {  // the browser has to be signed in before it opens the room
+            try? await Task.sleep(for: .seconds(3))
+            NSWorkspace.shared.open(room)
+        }
+    }
+
+    func startOver(_ g: Game) async {
+        do {
+            let new = try await store.startOver(g)
+            games = store.games()
+            openRoom(new)
+            await makeRoom(new)
+        } catch { message = error.localizedDescription }
+    }
+
+    private static let settingsFiles = ["yaml", "yml"].compactMap { UTType(filenameExtension: $0) }
+
+    func addFriends() async {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = Self.settingsFiles
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose your friends' Archipelago settings files."
+        guard panel.runModal() == .OK, let setup = form?.setup else { return }
+        for f in panel.urls {
+            await setup.add(f)
+            if setup.refusal != nil { return }
+        }
+    }
+
+    func saveSettingsFile() async {
+        guard let form else { return }
+        let panel = NSSavePanel(), player = form.setup.player
+        panel.allowedContentTypes = Array(Self.settingsFiles.prefix(1))
+        panel.nameFieldStringValue = "\(player.name).yaml"
+        panel.message = "Send this file to the friend who is creating the room."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try await helper.export(form.settings, game: form.game, player: player, to: url)
+            store.rememberName(player.name)
+        } catch { message = "The file couldn't be saved. \(error.localizedDescription)" }
+    }
+
     func play(_ g: Game) async {
+        if g.needsRoom { return openRoom(g) }
         if g.lastPlayed == nil, let text = shared[g.id]?.warning { warning = (g, text); return }
         await sequence.play(g)
     }
@@ -220,7 +302,7 @@ import SoloCore
 
     func openSpoilerLog(_ g: Game) async {
         do {
-            spoiler = (g, try await helper.spoiler(in: g.gameFile, game: g.kind))
+            spoiler = (g, try await helper.spoiler(in: g.gameFile, game: g.kind, slot: g.room?.slot ?? 1))
             if !isPlaying { screen = .spoiler }
         } catch { message = "The spoiler log couldn't be opened. \(error.localizedDescription)" }
     }

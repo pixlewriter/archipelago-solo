@@ -9,11 +9,24 @@ public protocol Helper: Sendable {
     func spoiler(in gameFile: URL, game: GameKind) async throws -> SpoilerLog
     func shared(run: URL, game: GameKind) async throws -> SharedState
     func room(at link: String) async throws -> RoomLookup
+    func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog
+    func players(in file: URL) async throws -> [RoomLookup.Player]
+    func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws
+    func generateShared(_ s: Settings, game: GameKind, player: OwnPlayer, friends: [URL], into: URL) async throws -> MadeSharedGame
+    func makeRoom(run: URL, session: URL) async throws -> MadeRoom
+    func useRoom(at link: String, run: URL) async throws -> MadeRoom
 }
 
 public extension Helper {
-    func shared(run: URL, game: GameKind) async throws -> SharedState { throw SoloError("Shared runs aren't available here.") }
-    func room(at link: String) async throws -> RoomLookup { throw SoloError("Shared runs aren't available here.") }
+    private var none: SoloError { SoloError("Shared runs aren't available here.") }
+    func shared(run: URL, game: GameKind) async throws -> SharedState { throw none }
+    func room(at link: String) async throws -> RoomLookup { throw none }
+    func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog { try await spoiler(in: gameFile, game: game) }
+    func players(in file: URL) async throws -> [RoomLookup.Player] { throw none }
+    func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws { throw none }
+    func generateShared(_ s: Settings, game: GameKind, player: OwnPlayer, friends: [URL], into: URL) async throws -> MadeSharedGame { throw none }
+    func makeRoom(run: URL, session: URL) async throws -> MadeRoom { throw none }
+    func useRoom(at link: String, run: URL) async throws -> MadeRoom { throw none }
 }
 
 /// A newly created game: its file, and the name its player has on the server.
@@ -45,6 +58,10 @@ public actor HelperClient: Helper {
         let game: String
         var settings: Settings?
         var out_dir, game_file, run_dir: String?
+        var slot: Int?
+        var name, path: String?
+        var shared_deaths: Bool?
+        var files: [String]?
     }
 
     public func describe(_ game: GameKind) async throws -> Description { try await ask("describe", Args(game: game.rawValue)) }
@@ -80,6 +97,39 @@ public actor HelperClient: Helper {
     public func room(at link: String) async throws -> RoomLookup {
         struct Args: Encodable { let link: String }
         return try await ask("room", Args(link: link))
+    }
+
+    public func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog {
+        try await ask("spoiler", Args(game: game.rawValue, game_file: gameFile.path, slot: slot))
+    }
+
+    public func players(in file: URL) async throws -> [RoomLookup.Player] {
+        struct Args: Encodable { let path: String }
+        struct Result: Decodable { let players: [RoomLookup.Player] }
+        let r: Result = try await ask("player_file", Args(path: file.path))
+        return r.players
+    }
+
+    public func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws {
+        struct Nothing: Decodable {}
+        let _: Nothing = try await ask("export", Args(game: game.rawValue, settings: s, name: player.name, path: to.path, shared_deaths: player.sharedDeaths))
+    }
+
+    public func generateShared(_ s: Settings, game: GameKind, player: OwnPlayer, friends: [URL], into: URL) async throws -> MadeSharedGame {
+        struct Result: Decodable { let file, seed: String; let slot: Int; let players: [SharedPlayer] }
+        let r: Result = try await ask("generate_shared", Args(game: game.rawValue, settings: s, out_dir: into.path, name: player.name,
+                                                              shared_deaths: player.sharedDeaths, files: friends.map(\.path)))
+        return MadeSharedGame(file: URL(filePath: r.file), seed: r.seed, slot: r.slot, players: r.players)
+    }
+
+    public func makeRoom(run: URL, session: URL) async throws -> MadeRoom {
+        struct Args: Encodable { let run_dir, session_file: String }
+        return try await ask("make_room", Args(run_dir: run.path, session_file: session.path))
+    }
+
+    public func useRoom(at link: String, run: URL) async throws -> MadeRoom {
+        struct Args: Encodable { let run_dir, link: String }
+        return try await ask("use_room", Args(run_dir: run.path, link: link))
     }
 
     private struct Request<A: Encodable>: Encodable { let id: Int; let cmd: String; let args: A }

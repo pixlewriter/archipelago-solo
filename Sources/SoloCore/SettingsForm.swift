@@ -6,6 +6,7 @@ public struct SectionID: Hashable, Identifiable, Sendable {
     public init(_ name: String) { rawValue = name }
     public var id: String { rawValue }
     public static let more = SectionID("More settings")
+    public static let players = SectionID("Players")
 }
 
 public struct Choice: Equatable, Sendable, Identifiable {
@@ -84,7 +85,8 @@ private extension String {
     public let levels: [Description.Level]
 
     public let game: GameKind
-    public var sections: [SectionID] { layout.sections.map(\.id) + (more.isEmpty ? [] : [.more]) }
+    public var sections: [SectionID] { layout.sections.map(\.id) + (more.isEmpty ? [] : [.more]) + [.players] }
+    public let setup: SharedSetup
     public var layout: GameLayout { GameDefinition.of(game).layout }
 
     private let more: [Row]
@@ -92,7 +94,8 @@ private extension String {
     private let helper: Helper
     @ObservationIgnored private var revision = 0
 
-    public init(game: GameKind, description: Description, last: Settings?, helper: Helper) {
+    public init(game: GameKind, description: Description, last: Settings?, helper: Helper, playerName: String = "") {
+        setup = SharedSetup(name: playerName, canShareDeaths: description.sharedDeaths == true, helper: helper)
         self.game = game
         self.description = description
         self.helper = helper
@@ -109,13 +112,14 @@ private extension String {
         check()
     }
 
-    public var canPlay: Bool { problems.isEmpty && !isChecking }
+    public var canPlay: Bool { problems.isEmpty && !isChecking && setupProblem == nil }
+    private var setupProblem: Problem? { setup.withFriends ? setup.problem.map { Problem(section: SectionID.players.rawValue, message: $0) } : nil }
 
     public func reset() {
         settings = Self.cleaned([:], description: description, known: Set(settings.keys))
     }
 
-    public func problems(in section: SectionID) -> [Problem] { problems.filter { $0.section == section.rawValue } }
+    public func problems(in section: SectionID) -> [Problem] { (problems + [setupProblem].compactMap(\.self)).filter { $0.section == section.rawValue } }
 
     /// Creates the game, or returns nil and sets `creationError`. A second press while creating does nothing.
     public func create(in store: GameStore) async -> Game? {
@@ -123,7 +127,10 @@ private extension String {
         isCreating = true
         creationError = nil
         defer { isCreating = false }
-        do { return try await store.create(name: name, kind: game, settings: settings) } catch {
+        do {
+            guard setup.withFriends else { return try await store.create(name: name, kind: game, settings: settings) }
+            return try await store.createShared(name: name, kind: game, settings: settings, player: setup.player, friends: setup.friends.map(\.file))
+        } catch {
             creationError = error.localizedDescription
             return nil
         }

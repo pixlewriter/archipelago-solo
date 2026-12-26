@@ -156,6 +156,8 @@ class Uploading(Base):
                 self.site.fail_next(path, "lost reply")
                 with self.assertRaisesRegex(ValueError, "^The room couldn't be made.$"):
                     self.make(folder)
+                with zipfile.ZipFile(folder / "Game to upload.zip") as z:  # for doing it by hand
+                    self.assertEqual(sorted(z.namelist()), ["AP_12345.archipelago", "AP_12345_P2_Sam.apmc"])
                 r = self.make(folder)
                 self.assertEqual(self.counts(), (before[0] + 1, before[1] + 1))
                 self.assertIn(r["room"], self.site.rooms)

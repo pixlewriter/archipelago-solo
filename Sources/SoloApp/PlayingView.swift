@@ -214,9 +214,10 @@ struct ItemLogView: View {
 
 struct CopyButton: View {
     let text: String
+    var label: String?
     @State private var copied = false
     var body: some View {
-        Button(copied ? "Copied" : "Copy \(text)") {
+        Button(copied ? "Copied" : label ?? "Copy \(text)") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             copied = true

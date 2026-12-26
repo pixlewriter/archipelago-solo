@@ -49,7 +49,7 @@ struct StartView: View {
             Button("Move to Trash", role: .destructive) { model.delete(g) }
             Button("Cancel", role: .cancel) {}
         } message: { g in
-            Text((g.isShared ? "The room stays online. " : "") + (g.kind == .hitman ? "You can get it back from there."
+            Text((g.isShared && !g.needsRoom ? "The room stays online. " : "") + (g.kind == .hitman ? "You can get it back from there."
                  : "This also moves its farm, world or save. You can get it back from there."))
         }
     }
@@ -78,7 +78,10 @@ struct StartView: View {
                     RedBar(value: p.fraction)
                 }.frame(width: 185)
             }
-            if g.isReadable {
+            if g.needsRoom {
+                Button { model.openRoom(g) } label: { Text("Finish…").frame(width: 64) }.buttonStyle(SoloButton(main: true))
+                    .accessibilityLabel("Finish making the room for \(g.name)")
+            } else if g.isReadable {
                 Button { Task { await model.play(g) } } label: { Text(p?.complete == true ? "Open" : "Continue").frame(width: 64) }
                     .buttonStyle(SoloButton(main: p?.complete != true)).disabled(model.shared[g.id]?.gone == true)
                     .accessibilityLabel("\(p?.complete == true ? "Open" : "Continue") \(g.name)")
@@ -86,7 +89,11 @@ struct StartView: View {
             Menu {
                 if g.isReadable {
                     Button("Rename…") { newName = g.name; renaming = g }
-                    if g.isShared { Button("Copy Room Link") { model.copyRoomLink(g) } }
+                    if g.isShared, !g.needsRoom { Button("Copy Room Link") { model.copyRoomLink(g) } }
+                    if model.store.canManage(g) { Button("Manage Room in Browser…") { model.managing = g } }
+                    if model.shared[g.id]?.gone == true, model.store.canStartOver(g) {
+                        Button("New Game with the Same Players") { Task { await model.startOver(g) } }
+                    }
                     if FileManager.default.fileExists(atPath: g.gameFile.path) {
                         Button("Show Spoiler Log") { Task { await model.openSpoilerLog(g) } }
                     }
@@ -103,6 +110,7 @@ struct StartView: View {
 
     private func details(_ g: Game, _ p: SoloCore.Progress?) -> String {
         guard g.isReadable else { return "This game's files can't be read. They haven't been changed." }
+        if g.needsRoom { return "Room not made yet" }
         if model.shared[g.id]?.gone == true { return "This room no longer exists." }
         let waiting = model.store.unsent(of: g)
         if waiting > 0 { return "\(AppModel.checks(waiting)) waiting to be sent" }

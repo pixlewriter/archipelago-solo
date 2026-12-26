@@ -106,6 +106,81 @@ import Foundation
         }
     }
 
+    // MARK: Creating a shared run
+
+    private static let friendsFolder = "Friends"
+    private var sessionFile: URL { support.appending(path: "website-session") }
+    private var nameFile: URL { support.appending(path: "player-name") }
+    public var playerName: String { (try? String(contentsOf: nameFile, encoding: .utf8)) ?? "" }
+    public func rememberName(_ name: String) { try? Data(name.utf8).write(to: nameFile, options: .atomic) }
+
+    /// Creates the game on this computer. Nothing is uploaded until `finishMaking`.
+    public func createShared(name: String, kind: GameKind, settings: Settings, player: OwnPlayer, friends: [URL]) async throws -> Game {
+        let game = try await build(name: name, kind: kind) { folder in
+            // The friends' files are kept, for making the game again if its room ever goes away.
+            let kept = folder.appending(path: Self.friendsFolder)
+            try self.files.createDirectory(at: kept, withIntermediateDirectories: true)
+            var copies: [URL] = []
+            for (n, f) in friends.enumerated() {
+                copies.append(kept.appending(path: "\(n + 1).yaml"))
+                try self.files.copyItem(at: f, to: copies[n])
+            }
+            let made = try await self.helper.generateShared(settings, game: kind, player: player, friends: copies, into: folder)
+            try JSONEncoder().encode(settings).write(to: folder.appending(path: "settings.json"))
+            try JSONEncoder().encode(player).write(to: folder.appending(path: "player.json"))
+            try JSONEncoder().encode(RoomInfo(room: "", tracker: "", seed: made.seed, slot: made.slot, player: player.name, mine: true, players: made.players))
+                .write(to: RoomInfo.file(in: folder))
+            return player.name
+        }
+        remember(settings, for: kind)
+        rememberName(player.name)
+        return game
+    }
+
+    /// Uploads the game and opens its room. Trying again after a failure carries on where it stopped.
+    public func finishMaking(_ g: Game) async throws -> Game {
+        guard g.needsRoom else { return g }
+        return try await put(web.makeRoom(run: g.folder, session: sessionFile), in: g)
+    }
+
+    /// Uses a room the person made at the website themselves.
+    public func useRoom(_ link: String, for g: Game) async throws -> Game { try await put(web.useRoom(at: link, run: g.folder), in: g) }
+
+    private func put(_ made: MadeRoom, in g: Game) throws -> Game {
+        guard var info = g.room else { throw SoloError("This run isn't shared.") }
+        info.room = made.room; info.tracker = made.tracker
+        try JSONEncoder().encode(info).write(to: RoomInfo.file(in: g.folder), options: .atomic)
+        guard let game = read(g.folder) else { throw SoloError("The room couldn't be saved.") }
+        return game
+    }
+
+    /// Whether the room belongs to this app, and not to the browser it was made in.
+    public func canManage(_ g: Game) -> Bool {
+        struct Made: Decodable { let room: String? }
+        let made = try? JSONDecoder().decode(Made.self, from: Data(contentsOf: g.folder.appending(path: "making.json")))
+        return g.isShared && !g.needsRoom && made?.room == g.room?.room && session != nil
+    }
+
+    private var session: String? { (try? String(contentsOf: sessionFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Opening this makes a browser the owner of this app's rooms.
+    public var ownerPage: URL? { session.flatMap { URL(string: "https://archipelago.gg/session/\($0)") } }
+
+    public func canStartOver(_ g: Game) -> Bool {
+        g.room?.mine == true && files.fileExists(atPath: g.folder.appending(path: Self.friendsFolder).path)
+    }
+
+    /// The same players and settings in a new game. The old run stays as it is.
+    public func startOver(_ g: Game) async throws -> Game {
+        guard canStartOver(g) else { throw SoloError("Only the person who created this game can start it over.") }
+        let old = g.folder.appending(path: Self.friendsFolder)
+        let friends = try files.contentsOfDirectory(at: old, includingPropertiesForKeys: nil).filter { $0.pathExtension == "yaml" }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        let settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: g.folder.appending(path: "settings.json")))
+        let player = try JSONDecoder().decode(OwnPlayer.self, from: Data(contentsOf: g.folder.appending(path: "player.json")))
+        return try await createShared(name: g.name, kind: g.kind, settings: settings, player: player, friends: friends)
+    }
+
     /// How everyone is doing, or were when the website last answered.
     public func shared(of g: Game) async throws -> SharedState { try await web.shared(run: g.folder, game: g.kind) }
 
@@ -132,6 +207,7 @@ import Foundation
     /// Call before starting the game server. The server treats a damaged save as a new game and
     /// writes over it, so such a game must never start. Also backs up the progress so far.
     public func prepare(_ g: Game) async throws {
+        if g.needsRoom { throw SoloError("This run's room isn't made yet.") }
         if g.isShared { return }  // its progress is in the room
         _ = try await progress(of: g)
         let save = g.gameFile.deletingPathExtension().appendingPathExtension("apsave")

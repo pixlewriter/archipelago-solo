@@ -22,6 +22,7 @@ struct NewGameView: View {
                         if let note = form.note(in: section) {
                             Text(note).foregroundStyle(Color.soft).padding(.bottom, 6)
                         }
+                        if section == .players { PlayersPane(model: model, form: form) }
                         ForEach(form.fields(in: section)) { field in
                             FieldRow(form: form, field: field) { choosing = field }
                             Divider().overlay(Color.line)
@@ -69,14 +70,20 @@ struct NewGameView: View {
             .background(Color.hitmanRed.opacity(0.3), in: .rect(cornerRadius: 7)).padding(.bottom, 8)
     }
 
+    private var friends: Bool { form.setup.withFriends }
+
     private var footer: some View {
         HStack(spacing: 16) {
             Button("Back") { Task { await model.openPicker() } }.buttonStyle(SoloButton()).keyboardShortcut(.cancelAction)
-            Text(form.creationError ?? form.problems.first?.message ?? form.summary)
+            Text(form.creationError ?? form.problems.first?.message ?? (friends ? form.setup.problem ?? "\(form.setup.count) players. This uploads the game to archipelago.gg." : form.summary))
                 .foregroundStyle(form.creationError == nil && form.problems.isEmpty ? Color.soft : Color(red: 1, green: 0.6, blue: 0.58))
                 .frame(maxWidth: .infinity).multilineTextAlignment(.center).lineLimit(3)
+            if friends {
+                Button("Save settings file") { Task { await model.saveSettingsFile() } }.buttonStyle(SoloButton())
+                    .help("For a friend who is creating the room").disabled(form.setup.nameProblem != nil || !form.problems.isEmpty || form.isChecking)
+            }
             Button { Task { await model.createAndPlay() } } label: {
-                Text(form.isCreating ? "Creating…" : "Play").frame(minWidth: 80)
+                Text(form.isCreating ? "Creating…" : friends ? "Create room" : "Play").frame(minWidth: 80)
             }
             .buttonStyle(SoloButton(main: true)).disabled(!form.canPlay || form.isCreating)
         }

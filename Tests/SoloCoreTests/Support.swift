@@ -55,3 +55,20 @@ actor FakeHelper: Helper {
         return .init(goalMode: "number_of_completions", done: 0, needed: 10, complete: false, detail: "professional", checks: 0)
     }
 }
+
+/// A stand-in for archipelago.gg on this computer, with one room.
+final class StandInSite {
+    let url, room: String
+    private let process = Process(), input = Pipe()
+    init() throws {
+        let out = Pipe()
+        process.executableURL = home.appending(path: "Archipelago/venv/bin/python")
+        process.arguments = ["-W", "ignore", projectRoot.appending(path: "Tests/stand_in_room.py").path]
+        process.standardOutput = out; process.standardInput = input; process.standardError = FileHandle.nullDevice
+        try process.run()
+        let words = String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).split(whereSeparator: \.isWhitespace).map(String.init)
+        guard words.count == 2 else { throw SoloError("The stand-in website didn't start.") }
+        (url, room) = (words[0], words[1])
+    }
+    func stop() { try? input.fileHandleForWriting.close() }
+}

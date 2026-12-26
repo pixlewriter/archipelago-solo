@@ -11,6 +11,9 @@ import SwiftUI
         let real: HelperClient
         init(_ real: HelperClient) { self.real = real }
         func describe(_ g: GameKind) async throws -> Description { try await real.describe(g) }
+        func players(in file: URL) async throws -> [RoomLookup.Player] {
+            file.lastPathComponent == "a" ? [.init(name: "Sam", game: "Stardew Valley", kind: .stardew)] : [.init(name: "Alex", game: "Minecraft", kind: nil)]
+        }
         func validate(_ s: SoloCore.Settings, game: GameKind) async throws -> [Problem] { try await real.validate(s, game: game) }
         func generate(_ s: SoloCore.Settings, game: GameKind, into: URL) async throws -> MadeGame {
             let f = into.appending(path: "AP_1.zip")
@@ -143,6 +146,15 @@ import SwiftUI
         try await picture("join-empty", JoinView(model: model), in: window, folder: folder)
         await model.lookUp("x")
         try await picture("join", JoinView(model: model, link: "https://archipelago.gg/room/aB3dE5"), in: window, folder: folder)
+        let unmade = try model.store.join(RoomInfo(room: "", tracker: "", seed: "1", slot: 1, player: "Robin", mine: true, players: [
+            SharedPlayer(name: "Robin", game: "shapez"), SharedPlayer(name: "Sam", game: "Stardew Valley")]), kind: .shapez)
+        try model.store.rename(unmade, to: "Weekend factory")
+        await model.refresh()
+        try await picture("start-unmade", StartView(model: model), in: window, folder: folder)
+        try await picture("room-failed", RoomView(model: model, game: unmade), in: window, folder: folder)
+        try await picture("room-ready", RoomView(model: model, game: friends), in: window, folder: folder)
+        model.store.canStartOver(unmade) ? () : try FileManager.default.removeItem(at: unmade.folder)
+        await model.refresh()
         await model.openPicker()
         try await picture("picker", PickerView(model: model), in: window, folder: folder)
         for s in form.sections {
@@ -151,6 +163,14 @@ import SwiftUI
         for k in [GameKind.balatro, .shapez, .terraria, .stardew] {
             await model.openNewGame(k)
             guard let other = model.form else { continue }
+            if k == .balatro {
+                try await picture("players-alone", NewGameView(model: model, form: other, section: .players), in: window, folder: folder)
+                other.setup.withFriends = true
+                other.setup.name = "Robin"
+                await other.setup.add(URL(filePath: "/a")); await other.setup.add(URL(filePath: "/b"))
+                try await picture("players", NewGameView(model: model, form: other, section: .players), in: window, folder: folder)
+                other.setup.withFriends = false
+            }
             for s in other.sections {
                 try await picture("\(k.rawValue)-\(s.rawValue)", NewGameView(model: model, form: other, section: s), in: window, folder: folder)
             }

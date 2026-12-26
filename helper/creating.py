@@ -191,6 +191,9 @@ def make_room(args):
     try:
         return open_room(folder, Path(args["session_file"]))
     except (Unreachable, RoomGone, KeyError):
+        by_hand = folder / "Game to upload.zip"  # not named like a game, or it could be taken for the run's own
+        if not by_hand.exists():
+            by_hand.write_bytes(for_upload(game_file(folder)))
         raise ValueError(NO_ROOM) from None
 
 

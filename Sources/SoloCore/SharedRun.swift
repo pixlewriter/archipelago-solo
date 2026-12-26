@@ -5,8 +5,25 @@ public struct SharedPlayer: Codable, Equatable, Sendable {
     public init(name: String, game: String) { self.name = name; self.game = game }
 }
 
+/// This app's own player in a game that is about to be created.
+public struct OwnPlayer: Codable, Equatable, Sendable {
+    public let name: String
+    public let sharedDeaths: Bool
+    public init(name: String, sharedDeaths: Bool) { self.name = name; self.sharedDeaths = sharedDeaths }
+}
+
+public struct MadeSharedGame: Equatable, Sendable {
+    public let file: URL
+    public let seed: String
+    public let slot: Int
+    public let players: [SharedPlayer]
+}
+
+public struct MadeRoom: Codable, Equatable, Sendable { public let room, tracker: String }
+
 /// The room a shared run belongs to, and who this app plays there. Kept in the run's folder.
 public struct RoomInfo: Codable, Equatable, Sendable {
+    /// Both are empty until the room is made.
     public var room, tracker: String
     /// Nil in a joined run until it has been connected once. The relay fills it in.
     public var seed: String?

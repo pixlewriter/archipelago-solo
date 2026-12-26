@@ -7,6 +7,6 @@ let package = Package(
     targets: [
         .target(name: "SoloCore"),
         .executableTarget(name: "SoloApp", dependencies: ["SoloCore"]),
-        .testTarget(name: "SoloCoreTests", dependencies: ["SoloCore"]),
+        .testTarget(name: "SoloCoreTests", dependencies: ["SoloCore", "SoloApp"]),
     ]
 )

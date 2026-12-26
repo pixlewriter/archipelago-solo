@@ -86,6 +86,10 @@ public struct Description: Codable, Equatable, Sendable {
     public var levels: [Level]
     public var items: [String]
     public var defaults: Settings
+    /// Whether the game can share deaths between players.
+    public var sharedDeaths: Bool? = nil
+
+    enum CodingKeys: String, CodingKey { case options, levels, items, defaults, sharedDeaths = "shared_deaths" }
 }
 
 public struct Game: Identifiable, Equatable, Sendable {
@@ -102,6 +106,8 @@ public struct Game: Identifiable, Equatable, Sendable {
     /// Set in a run shared with others.
     public var room: RoomInfo?
     public var isShared: Bool { room != nil }
+    /// A shared run whose game is created, but not its room.
+    public var needsRoom: Bool { room?.room.isEmpty == true }
 
     var lastUsed: Date { lastPlayed ?? created }
 
