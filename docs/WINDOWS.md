@@ -9,7 +9,7 @@ The Windows version of the Mac app, for 64-bit Windows 10 and 11.
 | | |
 |---|---|
 | Creating runs, settings, progress, starting and stopping the game server | Automated tests on Windows |
-| The screens | Automated tests on Windows, without a real window |
+| The app and its screens | It opens on Windows and shows its first screen. Automated tests cover the rest, without a real window |
 | Stardew Valley's save folder | Automated test on Windows with SMAPI 4.5.2's own files, but not the game |
 | Opening and playing Balatro, shapez, Terraria, Stardew Valley or HITMAN | **Not tested** |
 | Popups and the corner list over HITMAN | **Not tested** |
