@@ -58,7 +58,8 @@ public struct MacConfig: Sendable {
                                      normal: home.appending(path: "Library/Preferences/shapez.io")),
                 .terraria: TerrariaSetup(game: steam.appending(path: "tModLoader"),
                                          workshop: steam.deletingLastPathComponent().appending(path: "workshop/content/1281930"),
-                                         cloud: steam.deletingLastPathComponent().deletingLastPathComponent().appending(path: "userdata")),
+                                         cloud: TerrariaSetup.steamCloud,
+                                         backups: folder.appending(path: "Save backups/terraria cloud")),
                 .stardew: StardewSetup(game: steam.appending(path: "Stardew Valley/Contents/MacOS"),
                                        mods: folder.appending(path: "Mods/Stardew Valley"))])
     }
@@ -181,10 +182,14 @@ public actor MacServices: Services {
     public func openGame(_ r: Run) async throws {
         let title = GameDefinition.of(r.game.kind).title
         if let missing = await missing(r.game.kind) { throw SoloError(missing) }
-        if await gameIsRunning(r.game.kind) { return }
         guard let setup = config.setups[r.game.kind] else { return }
         let c = setup.open(r)
-        if !c.handsOver { try await openSteam() }
+        if c.handsOver, await gameIsRunning(r.game.kind) { return }
+        if !c.handsOver {
+            try await openSteam()
+            // Opened from Steam in the meantime, it would be the person's own copy, not this run.
+            if await gameIsRunning(r.game.kind) { throw SoloError("Quit \(title) first, then try again.") }
+        }
         try setup.prepare(r, port: config.port)
         let p = try spawn([c.program] + c.arguments, in: c.folder, log: log(for: .game), environment: c.environment)
         guard c.handsOver else { return }

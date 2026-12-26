@@ -1,7 +1,7 @@
 """HITMAN World of Assassination: its settings, conflicts and progress."""
 import sys
 
-from generic import describe_option, load
+from generic import check, describe_option, load
 
 WORLD = "HITMAN World of Assassination"
 
@@ -53,7 +53,7 @@ def describe():
 
 
 def starting_choices(s):
-    final = s["goal_level"] if s["goal_mode"] in FINAL_MISSION_GOALS else None
+    final = s.get("goal_level") if s.get("goal_mode") in FINAL_MISSION_GOALS else None
     return [m for m in s["missions"] if m != final]
 
 
@@ -75,42 +75,55 @@ def player(s):
     return {"name": SLOT, "game": WORLD, WORLD: to_yaml_options(s)}
 
 
-def validate(s):
-    problems = []
-
-    def add(section, message):
-        problems.append({"section": section, "message": message})
-
-    missions = s["missions"]
-    if len(missions) < 2:
-        add("Missions", "Include at least two missions.")
-        return problems
-
+def enough_missions(s):
     if s["goal_mode"] == "number_of_completions":
-        need, sniper = s["goal_amount"], s["goal_rating"] == "sniper_assassin"
-        possible = len([m for m in missions if not (sniper and m == "carpathian_mountains")])
+        need, missions = s["goal_amount"], s["missions"]
+        possible = len([m for m in missions if not (s["goal_rating"] == "sniper_assassin" and m == "carpathian_mountains")])
         if need > len(missions):
-            add("Goal", f"You need {need} missions to win, but only {len(missions)} are included.")
+            yield "Goal", f"You need {need} missions to win, but only {len(missions)} are included."
         elif need > possible:
-            add("Goal", f"You need {need} missions to win, but only {possible} can be finished with that rating.")
-    if s["goal_mode"] in FINAL_MISSION_GOALS:
-        if s["goal_level"] == s["starting_location"]:
-            add("Goal", "The final mission can't also be the starting mission.")
-        if s["goal_level"] == "carpathian_mountains" and s["goal_rating"] == "sniper_assassin":
-            add("Goal", "Carpathian Mountains can't be finished with Sniper Assassin.")
+            yield "Goal", f"You need {need} missions to win, but only {possible} can be finished with that rating."
 
-    if s["starting_location"] != "random" and s["starting_location"] not in missions:
-        add("Missions", "The starting mission isn't one of your included missions.")
+
+def final_mission(s):
+    if s["goal_mode"] in FINAL_MISSION_GOALS and s["goal_level"] == s["starting_location"]:
+        yield "Goal", "The final mission can't also be the starting mission."
+
+
+def final_rating(s):
+    if s["goal_mode"] in FINAL_MISSION_GOALS and s["goal_level"] == "carpathian_mountains" and s["goal_rating"] == "sniper_assassin":
+        yield "Goal", "Carpathian Mountains can't be finished with Sniper Assassin."
+
+
+def start_included(s):
+    if s["starting_location"] != "random" and s["starting_location"] not in s["missions"]:
+        yield "Missions", "The starting mission isn't one of your included missions."
+
+
+def targets(s):
     if s["random_targets"] and s["min_number_of_targets"] > s["max_number_of_targets"]:
-        add("Missions", "The fewest targets can't be more than the most.")
+        yield "Missions", "The fewest targets can't be more than the most."
+
+
+def complication_range(s):
+    if s["random_complications"] and s["min_number_of_complications"] > s["max_number_of_complications"]:
+        yield "Complications", "The fewest complications can't be more than the most."
+
+
+def enough_complications(s):
     if s["random_complications"]:
         most = s["max_number_of_complications"]
-        if s["min_number_of_complications"] > most:
-            add("Complications", "The fewest complications can't be more than the most.")
         if sum(1 for w in s["complications_weights"].values() if w > 0) < most:
-            noun = "complication" if most == 1 else "complications"
-            add("Complications", f"Allow at least {most} {noun}, or turn them off.")
-    return problems
+            yield "Complications", f"Allow at least {most} {'complication' if most == 1 else 'complications'}, or turn them off."
+
+
+RULES = (enough_missions, final_mission, final_rating, start_included, targets, complication_range, enough_complications)
+
+
+def validate(s):
+    if len(s["missions"]) < 2:
+        return [{"section": "Missions", "message": "Include at least two missions."}]
+    return check(RULES, s)
 
 
 def contract_piece_id():

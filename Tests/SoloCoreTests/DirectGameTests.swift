@@ -100,6 +100,19 @@ private struct StandInGame: GameSetup {
         try await before.stopPart(.server)
     }
 
+    @Test func copyOpenedWhileSteamStartsIsNotTakenForTheRun() async throws {
+        let mark = stage.dir.appending(path: "steam open"), r = try await run(), other = MacServices(config: stage.config)
+        stage.config.openSteam = ["/usr/bin/touch", mark.path]
+        stage.config.steamIsOpen = { FileManager.default.fileExists(atPath: mark.path) }
+        stage.config.steamSettle = 2
+        let s = MacServices(config: stage.config)
+        let opening = Task { try await s.openGame(r) }
+        #expect(await eventually { FileManager.default.fileExists(atPath: mark.path) })
+        try await other.openGame(r)
+        await #expect(throws: SoloError("Quit shapez first, then try again.")) { try await opening.value }
+        try await quit(r, other)
+    }
+
     @Test func failedPrepareNeverOpensTheGame() async throws {
         stage.config.setups = [.shapez: StandInGame(program: program, broken: true)]
         let s = MacServices(config: stage.config), r = try await run()

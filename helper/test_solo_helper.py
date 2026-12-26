@@ -92,6 +92,16 @@ class Validate(unittest.TestCase):
     def one(self, changes, section, message):
         self.assertEqual(validate(D() | changes), [{"section": section, "message": message}])
 
+    def test_a_setting_the_mod_dropped_never_blocks_a_new_run(self):
+        from games import hitman
+        own = {"missions", "starting_location", "completion_checks", "rating_checks"}  # made by the helper itself
+        for mode in ("number_of_completions", "level_completion"):
+            whole = hitman.DEFAULTS | {"goal_mode": mode}
+            for key in set(whole) - own:
+                left = {k: v for k, v in whole.items() if k != key}
+                self.assertEqual(h.validate({"settings": left}), {"problems": []}, key)
+                hitman.to_yaml_options(left)
+
     def test_no_missions(self):
         self.one({"missions": []}, "Missions", "Include at least two missions.")
 

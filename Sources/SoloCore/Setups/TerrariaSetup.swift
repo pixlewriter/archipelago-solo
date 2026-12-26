@@ -5,6 +5,11 @@ public struct TerrariaSetup: GameSetup {
     let game, workshop: URL
     /// Steam's folder for each user, where cloud saves are kept.
     let cloud: URL
+    /// Copies of the person's own cloud saves, which tModLoader can also open.
+    let backups: URL
+
+    static let steamCloud = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Application Support/Steam/userdata")
 
     private static let needed = "SeldomArchipelago"
     private static let optional = [
@@ -37,6 +42,9 @@ public struct TerrariaSetup: GameSetup {
         if let gone = mods.first(where: { !isInstalled($0) }) {
             throw SoloError("\(gone) isn't installed. Subscribe to it in the Steam Workshop.")
         }
+        do { try backUpCloud() } catch {
+            throw SoloError("Your own Terraria saves in Steam Cloud couldn't be backed up, so Terraria wasn't opened.")
+        }
         func write(_ value: some Encodable, _ path: String) throws {
             let file = r.saves.appending(path: path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -44,6 +52,26 @@ public struct TerrariaSetup: GameSetup {
         }
         try write(mods, "Mods/enabled.json")
         try write(Connection(name: r.player, address: "localhost", port: port), "ModConfigs/SeldomArchipelago_Config.json")
+    }
+
+    /// Keeps a dated copy whenever the cloud saves have changed since the last one.
+    private func backUpCloud() throws {
+        let fm = FileManager.default
+        let users = ((try? fm.contentsOfDirectory(atPath: cloud.path)) ?? []).sorted()
+            .filter { fm.fileExists(atPath: cloud.appending(path: "\($0)/105600/remote").path) }
+        guard !users.isEmpty else { return }
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        let made = try fm.contentsOfDirectory(atPath: backups.path).filter { !$0.hasPrefix(".") }.sorted()
+        if let last = made.last.map({ backups.appending(path: $0) }), users.allSatisfy({
+            fm.contentsEqual(atPath: cloud.appending(path: "\($0)/105600/remote").path, andPath: last.appending(path: $0).path)
+        }) { return }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH.mm.ss.SSS"
+        let name = format.string(from: Date()), draft = backups.appending(path: ".\(name)")
+        try fm.createDirectory(at: draft, withIntermediateDirectories: false)
+        for u in users { try fm.copyItem(at: cloud.appending(path: "\(u)/105600/remote"), to: draft.appending(path: u)) }
+        try fm.moveItem(at: draft, to: backups.appending(path: name))
     }
 
     public func open(_ r: Run) -> OpenCommand {
@@ -58,10 +86,17 @@ public struct TerrariaSetup: GameSetup {
 
     static func saveName(_ saves: URL) -> String? { TerrariaSave.last(in: saves).map { "\($0.character) in \($0.world)" } }
 
-    static func steps(_ r: Run) -> [Step] {
-        if r.isFirstTime { return [Step("Make a new character and world, then open them.")] }
-        guard let s = TerrariaSave.last(in: r.saves) else { return [Step("Open this run's world.")] }
-        return [Step("Your character \(s.character) and world \(s.world) should open by themselves. If they don't, choose them."),
+    static func steps(_ r: Run, cloud: URL = steamCloud) -> [Step] {
+        if r.isFirstTime {
+            return [Step("Make a new character and world, then open those. Any already listed are your own, so leave them alone.")]
+        }
+        guard let s = TerrariaSave.last(in: r.saves) else {
+            return [Step("Open this run's character and world. Any others listed are your own, so leave them alone.")]
+        }
+        let names = "your character \(s.character) and world \(s.world)"
+        return [Step(s.openArgument(cloud: cloud) != nil
+                     ? "Y\(names.dropFirst()) should open by themselves. If they don't, choose them, and leave any others alone."
+                     : "Open \(names) yourself. If you see a name twice, choose the one that isn't in the cloud."),
                 Step("If tModLoader says mods are missing, press Continue Anyway. This run doesn't need them.")]
     }
 

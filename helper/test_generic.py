@@ -99,6 +99,12 @@ class Base:
         self.assertTrue(h.progress(ask)["complete"])
         self.assertEqual(sorted(os.listdir(ARCHIPELAGO / "output")), before)
 
+    def test_a_setting_the_world_dropped_never_blocks_a_new_run(self):
+        defaults = h.describe({"game": self.game})["defaults"]
+        for key in defaults:
+            left = {k: v for k, v in defaults.items() if k != key}
+            self.assertEqual(h.validate({"game": self.game, "settings": left}), {"problems": []}, key)
+
     def test_received_items_have_names_and_sources(self):
         made = self.make(h.describe({"game": self.game})["defaults"])
         ask = {"game": self.game, "game_file": made["file"]}

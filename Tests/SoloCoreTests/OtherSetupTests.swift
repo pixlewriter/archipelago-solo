@@ -100,7 +100,7 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
 }
 
 @MainActor final class TerrariaSetupTests: SetupStage {
-    private var setup: TerrariaSetup { TerrariaSetup(game: dir.appending(path: "tModLoader"), workshop: dir.appending(path: "workshop"), cloud: dir.appending(path: "cloud")) }
+    private var setup: TerrariaSetup { TerrariaSetup(game: dir.appending(path: "tModLoader"), workshop: dir.appending(path: "workshop"), cloud: dir.appending(path: "cloud"), backups: dir.appending(path: "backups")) }
     private let all = ["SeldomArchipelago", "RecipeBrowser", "BossChecklist", "OreExcavator", "MagicStorage", "SerousCommonLib"]
     private func install(_ mods: [String]) throws {
         try put("tModLoader/start-tModLoader.sh")
@@ -155,10 +155,10 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
     @Test func isFirstTimeUntilAWorldExists() async throws {
         let r = try await run(.terraria), d = GameDefinition.of(.terraria)
         #expect(d.isFirstTime(r.saves))
-        #expect(d.steps(r) == [Step("Make a new character and world, then open them.")])
+        #expect(d.steps(r) == [Step("Make a new character and world, then open those. Any already listed are your own, so leave them alone.")])
         try put("Games/\(r.game.folder.lastPathComponent)/Saves/Worlds/My world.wld")
         #expect(!d.isFirstTime(r.saves))
-        #expect(d.steps(Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)) == [Step("Open this run's world.")])
+        #expect(d.steps(Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)) == [Step("Open this run's character and world. Any others listed are your own, so leave them alone.")])
     }
 
     /// The start of a real Terraria file, with only the name in it.
@@ -181,7 +181,7 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
 
     @Test func theLastPlayedSaveOpensByItself() async throws {
         let r = try await run(.terraria), cloud = dir.appending(path: "userdata")
-        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: cloud)
+        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: cloud, backups: dir)
         #expect(setup.open(r).arguments == ["-tmlsavedirectory", r.saves.path])
         try save(character("Old one"), r.saves.appending(path: "Players/a.plr"), age: 100)
         try save(character("Zoë B"), r.saves.appending(path: "Players/b.plr"))
@@ -199,9 +199,40 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
         #expect(setup.open(r).arguments.count == 2)
     }
 
+    @Test func stepsOnlyPromiseWhatHappens() async throws {
+        let r = try await run(.terraria), cloud = dir.appending(path: "userdata")
+        try save(character("A"), r.saves.appending(path: "Players/a.plr"))
+        try save(world("W"), r.saves.appending(path: "Worlds/w.wld"))
+        let again = Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)
+        #expect(TerrariaSetup.steps(again, cloud: cloud)[0].text.contains("open by themselves"))
+        try save(character("A"), cloud.appending(path: "1/105600/remote/tModLoader/players/A.plr"))
+        #expect(TerrariaSetup.steps(again, cloud: cloud)[0].text.contains("isn't in the cloud"))
+    }
+
+    @Test func cloudSavesAreBackedUpBeforeEachSession() async throws {
+        try install(all)
+        let r = try await run(.terraria), mine = "cloud/7/105600/remote/tModLoader/players/Mine.plr"
+        try setup.prepare(r, port: 1)  // no cloud saves: nothing to do
+        try put(mine, "one")
+        try setup.prepare(r, port: 1)
+        try setup.prepare(r, port: 1)  // unchanged, so no second copy
+        #expect(contents(dir.appending(path: "backups")).count == 1)
+        try put(mine, "two")
+        try setup.prepare(r, port: 1)
+        let made = contents(dir.appending(path: "backups"))
+        #expect(made.count == 2)
+        #expect(try made.map { try read("backups/\($0)/7/tModLoader/players/Mine.plr") } == ["one", "two"])
+        try put("blocked")
+        let stuck = TerrariaSetup(game: dir.appending(path: "tModLoader"), workshop: dir.appending(path: "workshop"),
+                                  cloud: dir.appending(path: "cloud"), backups: dir.appending(path: "blocked"))
+        #expect(throws: SoloError("Your own Terraria saves in Steam Cloud couldn't be backed up, so Terraria wasn't opened.")) {
+            try stuck.prepare(r, port: 1)
+        }
+    }
+
     @Test func namesTheGameWouldMisreadAreLeftToThePerson() async throws {
         let r = try await run(.terraria)
-        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: dir)
+        let setup = TerrariaSetup(game: dir, workshop: dir, cloud: dir, backups: dir)
         try save(world("W"), r.saves.appending(path: "Worlds/w.wld"))
         for name in ["a:b", "-x", "+x"] {
             try save(character(name), r.saves.appending(path: "Players/a.plr"))

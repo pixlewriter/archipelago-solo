@@ -56,7 +56,7 @@ public struct GameDefinition: Sendable {
                                : [Step("Load this run's farm.")]
                        }, isFirstTime: StardewSetup.isFirstTime),
         GameDefinition(kind: .terraria, title: "Terraria", letter: "T", tagline: "Bosses and events", parts: [.server, .game],
-                       layout: TerrariaLayout.layout, steps: TerrariaSetup.steps,
+                       layout: TerrariaLayout.layout, steps: { TerrariaSetup.steps($0) },
                        isFirstTime: TerrariaSetup.isFirstTime, saveName: TerrariaSetup.saveName, afterServerStops: "Then reload your world."),
         GameDefinition(kind: .shapez, title: "shapez", letter: "Z", tagline: "Buildings and upgrades", parts: [.server, .game],
                        layout: ShapezLayout.layout, steps: { r in

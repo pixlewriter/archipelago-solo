@@ -8,26 +8,48 @@ def included(mode, chosen, number, everything):
     return {"all": everything, "choose": len(chosen), "number": number}[mode]
 
 
-def conflicts(s):
-    decks = included(s["include_decksMode"], s["include_deckChoice"], s["include_deckNumber"], 15)
-    stakes = included(s["include_stakesMode"], s["include_stakesList"], s["include_stakesNumber"], 8)
-    if not decks:
+def decks(s):
+    return included(s["include_decksMode"], s["include_deckChoice"], s["include_deckNumber"], 15)
+
+
+def stakes(s):
+    return included(s["include_stakesMode"], s["include_stakesList"], s["include_stakesNumber"], 8)
+
+
+def some_decks(s):
+    if not decks(s):
         yield "Decks and stakes", "Choose at least one deck."
-    if not stakes:
+
+
+def some_stakes(s):
+    if not stakes(s):
         yield "Decks and stakes", "Choose at least one stake."
-    if decks and s["goal"] in DECK_GOALS and s["decks_win_goal"] > decks:
-        yield "Goal", f"The goal needs {s['decks_win_goal']} decks, but only {decks} {'is' if decks == 1 else 'are'} included."
-    if decks and stakes and s["goal"] == "beat_unique_decks" and s["unique_deck_win_goal"] > decks * stakes:
-        yield "Goal", (f"The goal needs {s['unique_deck_win_goal']} wins, but there are only {decks * stakes} "
-                       "deck and stake combinations.")
+
+
+def enough_decks(s):
+    n = decks(s)
+    if n and s["goal"] in DECK_GOALS and s["decks_win_goal"] > n:
+        yield "Goal", f"The goal needs {s['decks_win_goal']} decks, but only {n} {'is' if n == 1 else 'are'} included."
+
+
+def enough_combinations(s):
+    n = decks(s) * stakes(s)
+    if n and s["goal"] == "beat_unique_decks" and s["unique_deck_win_goal"] > n:
+        yield "Goal", f"The goal needs {s['unique_deck_win_goal']} wins, but there are only {n} deck and stake combinations."
+
+
+def goal_stake(s):
     stake = s["required_stake_for_goal"]
-    if s["goal"] in STAKE_GOALS and s["include_stakesMode"] == "choose" and stakes and stake not in s["include_stakesList"]:
+    if s["goal"] in STAKE_GOALS and s["include_stakesMode"] == "choose" and stakes(s) and stake not in s["include_stakesList"]:
         yield "Goal", f"{stake} isn't one of the included stakes."
+
+
+def prices(s):
     if s["minimum_price"] > s["maximum_price"]:
         yield "Shop", "The lowest price is above the highest price."
 
 
 CUSTOM = {f"{card}_bundle": {"custom_bundles"} for card in ("tarot", "planet", "spectral")}
 
-game = World("Balatro", "B", conflicts=conflicts, hidden_choices=CUSTOM, pick_one={"required_stake_for_goal"},
+game = World("Balatro", "B", rules=(some_decks, some_stakes, enough_decks, enough_combinations, goal_stake, prices), hidden_choices=CUSTOM, pick_one={"required_stake_for_goal"},
              hidden={"forceyaml", "filler_jokers", "custom_tarot_bundles", "custom_planet_bundles", "custom_spectral_bundles"})

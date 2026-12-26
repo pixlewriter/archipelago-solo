@@ -61,16 +61,36 @@ def plain_help(t):
     return text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "…"
 
 
+class Missing(Exception):
+    """A rule asked for a setting that the installed game no longer has."""
+
+
+class Given(dict):
+    def __missing__(self, key):
+        raise Missing(key)
+
+
+def check(rules, s):
+    """What each rule has against these settings. A rule about a setting that is gone says nothing."""
+    out = []
+    for rule in rules:
+        try:
+            out += [{"section": section, "message": message} for section, message in rule(Given(s))]
+        except Missing:
+            pass
+    return out
+
+
 class World:
     """One game whose settings come straight from its Archipelago world."""
 
-    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), conflicts=lambda s: []):
+    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), rules=()):
         self.WORLD, self.letter = world, letter
         self.hidden = ALWAYS_HIDDEN | set(hidden)
         self.hidden_choices = hidden_choices or {}
         self.switches = switches  # used by the app only, never sent to Archipelago
         self.pick_one = pick_one  # lists of which only the first value counts
-        self.conflicts = conflicts
+        self.rules = rules
 
     def types(self):
         load()
@@ -102,7 +122,7 @@ class World:
         return {"options": options, "levels": [], "items": [], "defaults": {k: o["default"] for k, o in options.items()}}
 
     def validate(self, s):
-        return [{"section": section, "message": message} for section, message in self.conflicts(s)]
+        return check(self.rules, s)
 
     def player(self, s):
         name = f"{self.letter}-" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(8))
