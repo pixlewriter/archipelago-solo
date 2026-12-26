@@ -5,4 +5,5 @@ CALAMITY_GOALS = {"calamitas_clone", "astrum_deus", "providence_the_profaned_god
                   "yharon_dragon_of_rebirth", "calamity_final_bosses", "primordial_wyrm", "boss_rush"}
 
 game = World("Terraria", "T", hidden={"calamity", "getfixedboi"}, hidden_choices={"goal": CALAMITY_GOALS},
-             switches=("mod_recipe_browser", "mod_boss_checklist", "mod_magic_storage", "mod_ore_excavator"))
+             switches=("mod_recipe_browser", "mod_boss_checklist", "mod_magic_storage", "mod_ore_excavator"),
+             block=lambda slot: "This run uses Calamity, which this app doesn't set up." if slot.get("calamity") else None)

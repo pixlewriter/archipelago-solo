@@ -3,11 +3,12 @@
 Reads one JSON request per line and writes one JSON reply per line.
 The installed Archipelago games decide which options and values exist.
 """
-import contextlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
+import argparse, contextlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 from pathlib import Path
 
+import shared
 from games import GAMES
-from generic import ARCHIPELAGO, load
+from generic import ARCHIPELAGO, Seen, load
 
 
 def game_module(args):
@@ -95,7 +96,9 @@ def progress(args):
     with damage():
         checks = len(save["location_checks"].get((0, 1), ())) if save else 0
         total = len(made["locations"][1])
-        return game.progress(made["slot_data"][1], save, checks, total) | {"checks": checks, "total": total}
+        received = [i.item for i in save["received_items"].get((0, 1, True), [])] if save else []
+        complete = bool(save) and save["client_game_state"].get((0, 1)) == 30
+        return game.progress(made["slot_data"][1], Seen(received, complete, checks, total)) | {"checks": checks, "total": total}
 
 
 def kinds_of(world, made):
@@ -194,10 +197,13 @@ def spoiler(args):
 
 
 COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "generate": generate, "progress": progress, "received": received,
-            "missing": missing}
+            "missing": missing} | shared.COMMANDS
 
 
 def main():
+    options = argparse.ArgumentParser()
+    options.add_argument("--site", default=shared.SITE)  # for tests
+    shared.SITE = options.parse_args().site
     replies = os.fdopen(os.dup(1), "w", buffering=1)
     os.dup2(2, 1)  # anything Archipelago prints goes to the log, not into the replies
     for line in sys.stdin:

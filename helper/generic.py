@@ -1,6 +1,7 @@
 """Loading Archipelago and describing the options of its games."""
 import os, re, secrets, string, sys
 from pathlib import Path
+from typing import NamedTuple
 
 ARCHIPELAGO = Path(os.environ.get("ARCHIPELAGO_DIR", "~/Archipelago")).expanduser()
 
@@ -81,16 +82,25 @@ def check(rules, s):
     return out
 
 
+class Seen(NamedTuple):
+    """How far a player is, whether read from a save or from the website."""
+    received: list  # item numbers
+    complete: bool
+    checks: int
+    total: int
+
+
 class World:
     """One game whose settings come straight from its Archipelago world."""
 
-    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), rules=()):
+    def __init__(self, world, letter, hidden=(), hidden_choices=None, switches=(), pick_one=(), rules=(), block=None):
         self.WORLD, self.letter = world, letter
         self.hidden = ALWAYS_HIDDEN | set(hidden)
         self.hidden_choices = hidden_choices or {}
         self.switches = switches  # used by the app only, never sent to Archipelago
         self.pick_one = pick_one  # lists of which only the first value counts
         self.rules = rules
+        self.block = block
 
     def types(self):
         load()
@@ -129,7 +139,9 @@ class World:
         return {"name": name, "game": self.WORLD, self.WORLD: {
             k: [v] if k in self.pick_one else v for k, v in s.items() if k not in self.switches}}
 
-    def progress(self, slot, save, checks, total):
-        from NetUtils import ClientStatus
-        complete = bool(save) and save["client_game_state"].get((0, 1)) == ClientStatus.CLIENT_GOAL
-        return {"goal_mode": "checks", "done": checks, "needed": total, "complete": complete, "difficulty": "", "detail": ""}
+    def progress(self, slot, seen):
+        return {"goal_mode": "checks", "done": seen.checks, "needed": seen.total, "complete": seen.complete, "difficulty": "", "detail": ""}
+
+    def blocked(self, slot):
+        """Why this app can't set up a run someone else made, if it can't."""
+        return self.block(slot) if self.block else None

@@ -132,20 +132,19 @@ def contract_piece_id():
     return AutoWorldRegister.world_types[WORLD].item_name_to_id["Contract Piece"]
 
 
-def progress(slot, save, checks, total):
-    """`save` is None when the game hasn't been played yet."""
-    from NetUtils import ClientStatus
+def blocked(slot):
+    return None
+
+
+def progress(slot, seen):
     piece = contract_piece_id()
     mode = slot["goal_mode_name"]
     needed = {"level_completion": 1, "number_of_completions": slot["goal_amount"]}.get(
         mode, slot["goal_required_contract_pieces"])
-    pieces, complete = 0, False
-    if save:
-        pieces = sum(1 for i in save["received_items"].get((0, 1, True), []) if i.item == piece)
-        complete = save["client_game_state"].get((0, 1)) == ClientStatus.CLIENT_GOAL
-    done = int(complete) if mode == "level_completion" else min(pieces, needed)
+    pieces = seen.received.count(piece)
+    done = int(seen.complete) if mode == "level_completion" else min(pieces, needed)
     difficulty = DIFFICULTIES.get(slot.get("difficulty"), "professional")
-    return {"goal_mode": mode, "done": done, "needed": needed, "complete": complete,
+    return {"goal_mode": mode, "done": done, "needed": needed, "complete": seen.complete,
             "difficulty": difficulty, "detail": difficulty}
 
 
