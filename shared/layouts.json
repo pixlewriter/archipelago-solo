@@ -1,0 +1,831 @@
+{
+  "balatro" : {
+    "afterServerStops" : "",
+    "hasMore" : true,
+    "labels" : {
+      "all" : "All",
+      "beat_ante" : "Beat an ante",
+      "beat_decks" : "Win with different decks",
+      "beat_decks_on_stake" : "Win with different decks on a stake",
+      "beat_unique_decks" : "Win with deck and stake combinations",
+      "choose" : "Choose them",
+      "high_amount" : "Many",
+      "individual" : "One at a time",
+      "linear" : "In a random order",
+      "low_amount" : "Few",
+      "mayhem" : "Every spare item",
+      "medium_amount" : "Some",
+      "no_traps" : "None",
+      "number" : "A random few",
+      "one_bundle" : "All together",
+      "stake_as_item" : "Found as items",
+      "stake_as_item_per_deck" : "Found as items, per deck",
+      "unlock_jokers" : "Unlock jokers",
+      "unlocked" : "All unlocked",
+      "vanilla" : "In the usual order",
+      "win_with_jokers_on_stake" : "Win with jokers on a stake"
+    },
+    "letter" : "B",
+    "optionLabels" : {
+
+    },
+    "parts" : [
+      "server",
+      "game"
+    ],
+    "resetHelp" : "Go back to the usual settings",
+    "sections" : [
+      {
+        "id" : "Goal",
+        "rows" : [
+          {
+            "id" : "name",
+            "label" : "Name"
+          },
+          {
+            "id" : "goal",
+            "label" : "How to win"
+          },
+          {
+            "id" : "decks_win_goal",
+            "label" : "Decks to win with"
+          },
+          {
+            "id" : "jokers_unlock_goal",
+            "label" : "Jokers needed"
+          },
+          {
+            "help" : "A normal game ends at ante 8.",
+            "id" : "ante_win_goal",
+            "label" : "Ante to beat"
+          },
+          {
+            "id" : "unique_deck_win_goal",
+            "label" : "Combinations to win with"
+          },
+          {
+            "id" : "required_stake_for_goal",
+            "label" : "Stake to win on"
+          }
+        ]
+      },
+      {
+        "id" : "Decks and stakes",
+        "rows" : [
+          {
+            "id" : "decks_unlocked_from_start",
+            "label" : "Decks to start with"
+          },
+          {
+            "id" : "include_decksMode",
+            "label" : "Decks in the game"
+          },
+          {
+            "id" : "include_deckNumber",
+            "label" : "How many decks"
+          },
+          {
+            "id" : "include_deckChoice",
+            "label" : "Which decks"
+          },
+          {
+            "id" : "stake_unlock_mode",
+            "label" : "How stakes unlock"
+          },
+          {
+            "id" : "include_stakesMode",
+            "label" : "Stakes in the game"
+          },
+          {
+            "id" : "include_stakesNumber",
+            "label" : "How many stakes"
+          },
+          {
+            "id" : "include_stakesList",
+            "label" : "Which stakes"
+          }
+        ]
+      },
+      {
+        "id" : "Unlocks",
+        "rows" : [
+          {
+            "help" : "Unlocks several jokers at once.",
+            "id" : "joker_bundles",
+            "label" : "Jokers in bundles"
+          },
+          {
+            "id" : "joker_bundle_size",
+            "label" : "Jokers in each bundle"
+          },
+          {
+            "id" : "tarot_bundle",
+            "label" : "Tarot cards"
+          },
+          {
+            "id" : "planet_bundle",
+            "label" : "Planet cards"
+          },
+          {
+            "id" : "spectral_bundle",
+            "label" : "Spectral cards"
+          },
+          {
+            "help" : "Otherwise they appear but do nothing.",
+            "id" : "remove_or_debuff_jokers",
+            "label" : "Hide locked jokers"
+          },
+          {
+            "help" : "Otherwise they appear but do nothing.",
+            "id" : "remove_or_debuff_consumables",
+            "label" : "Hide locked cards"
+          }
+        ]
+      },
+      {
+        "id" : "Shop",
+        "rows" : [
+          {
+            "id" : "shop_items",
+            "label" : "Items to buy at each stake"
+          },
+          {
+            "id" : "minimum_price",
+            "label" : "Lowest price"
+          },
+          {
+            "id" : "maximum_price",
+            "label" : "Highest price"
+          }
+        ]
+      },
+      {
+        "id" : "Traps",
+        "rows" : [
+          {
+            "id" : "trap_amount",
+            "label" : "Traps"
+          }
+        ]
+      }
+    ],
+    "tagline" : "Jokers, vouchers and packs",
+    "title" : "Balatro"
+  },
+  "hitman" : {
+    "afterServerStops" : "",
+    "hasMore" : false,
+    "labels" : {
+      "contract_collection" : "Collect Contract Pieces",
+      "contract_collection_level_completion" : "Collect Contract Pieces, then finish a final mission",
+      "exclude" : "Only give extras",
+      "in_inventory" : "Have them from the start",
+      "in_itempool" : "Find them as unlocks",
+      "keep" : "Count as normal",
+      "level_completion" : "Finish one final mission",
+      "number_of_completions" : "Complete a number of missions",
+      "off" : "Off",
+      "remove" : "Leave out",
+      "sa" : "Silent Assassin",
+      "saso" : "Silent Assassin, Suit Only",
+      "silent_assassin" : "Silent Assassin",
+      "silent_assassin_suit_only" : "Silent Assassin, Suit Only",
+      "skip_buried_locations" : "Buried items",
+      "skip_locations_carried_by_npcs" : "Items carried by other people",
+      "skip_locations_requiring_other_items" : "Items that need another item first",
+      "skip_locations_with_extra_steps" : "Several steps to get the item",
+      "skip_locations_with_wait_time" : "Waiting for someone to do something",
+      "sna" : "Sniper Assassin",
+      "sniper_assassin" : "Sniper Assassin",
+      "so" : "Suit Only",
+      "suit_only" : "Suit Only"
+    },
+    "letter" : "H",
+    "optionLabels" : {
+
+    },
+    "parts" : [
+      "peacock",
+      "server",
+      "client",
+      "patcher",
+      "game"
+    ],
+    "resetHelp" : "Go back to the Freelancer-style settings",
+    "sections" : [
+      {
+        "id" : "Missions",
+        "rows" : [
+          {
+            "id" : "name",
+            "label" : "Name"
+          },
+          {
+            "help" : "Master allows one save per mission.",
+            "id" : "game_difficulty",
+            "label" : "Difficulty"
+          },
+          {
+            "help" : "Replaces each mission's usual targets.",
+            "id" : "random_targets",
+            "label" : "Random targets"
+          },
+          {
+            "id" : "min_number_of_targets",
+            "label" : "Fewest targets per mission"
+          },
+          {
+            "id" : "max_number_of_targets",
+            "label" : "Most targets per mission"
+          },
+          {
+            "help" : "The first mission you can play.",
+            "id" : "starting_location",
+            "label" : "Starting mission"
+          },
+          {
+            "help" : "New York and Haven Island need DLC.",
+            "id" : "missions",
+            "label" : "Included missions"
+          }
+        ]
+      },
+      {
+        "id" : "Goal",
+        "rows" : [
+          {
+            "id" : "goal_mode",
+            "label" : "How to win"
+          },
+          {
+            "id" : "goal_amount",
+            "label" : "Missions to complete"
+          },
+          {
+            "id" : "goal_required_contract_pieces",
+            "label" : "Contract Pieces needed"
+          },
+          {
+            "help" : "Extra pieces, so you don't have to find every one.",
+            "id" : "goal_additional_contract_pieces",
+            "label" : "Spare Contract Pieces"
+          },
+          {
+            "id" : "goal_level",
+            "label" : "Final mission"
+          },
+          {
+            "id" : "goal_rating",
+            "label" : "Rating needed"
+          },
+          {
+            "id" : "remove_goal_level_locations",
+            "label" : "Item and disguise checks in the final mission"
+          }
+        ]
+      },
+      {
+        "id" : "Unlocks",
+        "rows" : [
+          {
+            "id" : "completion_checks",
+            "label" : "Completing missions"
+          },
+          {
+            "id" : "enable_target_checks",
+            "label" : "Killing targets"
+          },
+          {
+            "id" : "enable_itemsanity",
+            "label" : "Picking up new items"
+          },
+          {
+            "id" : "split_itemsanity",
+            "label" : "Count items separately on each map"
+          },
+          {
+            "id" : "enable_disguisesanity",
+            "label" : "Wearing new disguises"
+          },
+          {
+            "help" : "0 means no limit.",
+            "id" : "max_sanity_checks_per_level",
+            "label" : "Most item and disguise checks per mission"
+          },
+          {
+            "help" : "On every included mission.",
+            "id" : "rating_checks",
+            "label" : "Extra unlocks for ratings"
+          },
+          {
+            "id" : "disable_annoying_locations",
+            "label" : "Skip annoying checks"
+          }
+        ]
+      },
+      {
+        "id" : "Complications",
+        "rows" : [
+          {
+            "help" : "Extra rules for each mission.",
+            "id" : "random_complications",
+            "label" : "Random complications"
+          },
+          {
+            "id" : "min_number_of_complications",
+            "label" : "Fewest per mission"
+          },
+          {
+            "id" : "max_number_of_complications",
+            "label" : "Most per mission"
+          },
+          {
+            "id" : "complications_weights",
+            "label" : "How often each one appears"
+          }
+        ]
+      },
+      {
+        "id" : "Gear",
+        "rows" : [
+          {
+            "id" : "include_freelancer_items",
+            "label" : "Freelancer gear"
+          },
+          {
+            "id" : "include_sniper_assassin_weapons",
+            "label" : "Sniper Assassin rifles"
+          },
+          {
+            "help" : "One slot that brings all your unlocked gear of that type.",
+            "id" : "item_packages",
+            "label" : "Item packages"
+          },
+          {
+            "id" : "excluded_starting_items",
+            "label" : "Always start with"
+          },
+          {
+            "id" : "excluded_items",
+            "label" : "Never include"
+          },
+          {
+            "help" : "Used before other gear when there isn't room for everything.",
+            "id" : "prioritized_filler",
+            "label" : "Include first"
+          }
+        ]
+      },
+      {
+        "id" : "DLC packs",
+        "note" : "Turn on only the packs you own.",
+        "rows" : [
+          {
+            "id" : "include_deluxe_items",
+            "label" : "Deluxe Pack"
+          },
+          {
+            "id" : "include_h2_expansion_items",
+            "label" : "HITMAN 2 Expansion Pack"
+          },
+          {
+            "id" : "include_sins_items",
+            "label" : "Seven Deadly Sins"
+          },
+          {
+            "id" : "include_street_art_items",
+            "label" : "Street Art Pack"
+          },
+          {
+            "id" : "include_makeshift_items",
+            "label" : "Makeshift Pack"
+          },
+          {
+            "id" : "include_trinity_items",
+            "label" : "Trinity Pack"
+          },
+          {
+            "id" : "include_splitter_items",
+            "label" : "Splitter Pack"
+          },
+          {
+            "id" : "include_disruptor_items",
+            "label" : "Disruptor Pack"
+          },
+          {
+            "id" : "include_undying_items",
+            "label" : "Undying Pack"
+          },
+          {
+            "id" : "include_drop_items",
+            "label" : "Drop Pack"
+          },
+          {
+            "id" : "include_banker_items",
+            "label" : "Banker Pack"
+          },
+          {
+            "id" : "include_bruce_lee_items",
+            "label" : "Bruce Lee Pack"
+          },
+          {
+            "id" : "include_eminem_items",
+            "label" : "Eminem vs. Slim Shady Pack"
+          },
+          {
+            "id" : "include_jovovich_items",
+            "label" : "Patient Zero Requiem Pack"
+          }
+        ]
+      }
+    ],
+    "tagline" : "Missions, targets and gear",
+    "title" : "HITMAN"
+  },
+  "shapez" : {
+    "afterServerStops" : "",
+    "hasMore" : true,
+    "labels" : {
+      "efficiency_iii" : "Efficiency III (256 blueprints per second)",
+      "even_fasterer" : "Upgrade everything to a tier",
+      "long_game_mam" : "Long game, later level",
+      "long_play_even_fasterer" : "Long game, upgrades",
+      "mam" : "Finish a later level",
+      "minimum_even_fasterer" : "Lowest for upgrades",
+      "minimum_mam" : "Lowest for a later level",
+      "recommended_even_fasterer" : "Recommended for upgrades",
+      "recommended_mam" : "Recommended for a later level",
+      "sphere_1" : "Right at the start",
+      "vanilla" : "Usual"
+    },
+    "letter" : "Z",
+    "optionLabels" : {
+      "goal" : {
+        "vanilla" : "Finish level 26"
+      }
+    },
+    "parts" : [
+      "server",
+      "game"
+    ],
+    "resetHelp" : "Go back to the usual settings",
+    "sections" : [
+      {
+        "id" : "Goal",
+        "rows" : [
+          {
+            "id" : "name",
+            "label" : "Name"
+          },
+          {
+            "id" : "goal",
+            "label" : "How to win"
+          },
+          {
+            "id" : "goal_amount",
+            "label" : "Level or tier to reach"
+          }
+        ]
+      },
+      {
+        "id" : "Requirements",
+        "rows" : [
+          {
+            "id" : "randomize_level_requirements",
+            "label" : "Random shapes for levels"
+          },
+          {
+            "id" : "randomize_level_logic",
+            "label" : "How level shapes are chosen"
+          },
+          {
+            "id" : "randomize_upgrade_requirements",
+            "label" : "Random shapes for upgrades"
+          },
+          {
+            "id" : "randomize_upgrade_logic",
+            "label" : "How upgrade shapes are chosen"
+          },
+          {
+            "help" : "10 is the usual amount, 20 is double.",
+            "id" : "required_shapes_multiplier",
+            "label" : "How many shapes are needed"
+          }
+        ]
+      },
+      {
+        "id" : "Checks",
+        "rows" : [
+          {
+            "help" : "Each one is a check.",
+            "id" : "shapesanity_amount",
+            "label" : "Single shapes to deliver"
+          },
+          {
+            "id" : "include_achievements",
+            "label" : "Achievements"
+          }
+        ]
+      },
+      {
+        "id" : "Extras",
+        "rows" : [
+          {
+            "help" : "How many of the spare items are traps, in percent.",
+            "id" : "traps_percentage",
+            "label" : "Traps"
+          },
+          {
+            "id" : "toolbar_shuffling",
+            "label" : "Shuffle the toolbar"
+          },
+          {
+            "help" : "Needs achievements turned on.",
+            "id" : "lock_belt_and_extractor",
+            "label" : "Start without belts and extractors"
+          },
+          {
+            "id" : "early_balancer_tunnel_and_trash",
+            "label" : "Balancer, tunnel and trash early"
+          }
+        ]
+      }
+    ],
+    "tagline" : "Buildings and upgrades",
+    "title" : "shapez"
+  },
+  "stardew" : {
+    "afterServerStops" : "",
+    "hasMore" : true,
+    "labels" : {
+      "allsanity" : "Every check",
+      "board_qi" : "Board and Mr. Qi",
+      "board_qi_short" : "Board and Mr. Qi, shorter",
+      "board_qi_very_short" : "Board and Mr. Qi, much shorter",
+      "bottom_of_the_mines" : "Bottom of the Mines",
+      "community_center" : "Community Center",
+      "full_house" : "Full house",
+      "grandpa_evaluation" : "Grandpa's evaluation",
+      "legend" : "Catch the Legend",
+      "npcs" : "Villagers",
+      "random" : "Surprise me",
+      "starting_npcs" : "Starting villagers"
+    },
+    "letter" : "S",
+    "optionLabels" : {
+
+    },
+    "parts" : [
+      "server",
+      "game"
+    ],
+    "resetHelp" : "Go back to the usual settings",
+    "sections" : [
+      {
+        "id" : "Goal",
+        "rows" : [
+          {
+            "id" : "name",
+            "label" : "Name"
+          },
+          {
+            "id" : "goal",
+            "label" : "How to win"
+          },
+          {
+            "id" : "farm_type",
+            "label" : "Farm type"
+          },
+          {
+            "id" : "exclude_ginger_island",
+            "label" : "Leave out Ginger Island"
+          }
+        ]
+      },
+      {
+        "id" : "Bundles",
+        "rows" : [
+          {
+            "id" : "bundle_randomization",
+            "label" : "Bundles"
+          },
+          {
+            "id" : "bundle_price",
+            "label" : "Bundle price"
+          },
+          {
+            "id" : "bundle_per_room",
+            "label" : "Bundles per room"
+          }
+        ]
+      },
+      {
+        "id" : "Unlocks",
+        "rows" : [
+          {
+            "id" : "season_randomization",
+            "label" : "Seasons"
+          },
+          {
+            "id" : "tool_progression",
+            "label" : "Tools"
+          },
+          {
+            "id" : "backpack_progression",
+            "label" : "Backpack"
+          },
+          {
+            "id" : "skill_progression",
+            "label" : "Skills"
+          },
+          {
+            "id" : "building_progression",
+            "label" : "Buildings"
+          },
+          {
+            "id" : "elevator_progression",
+            "label" : "Mine elevator"
+          },
+          {
+            "id" : "cropsanity",
+            "label" : "Crops"
+          }
+        ]
+      },
+      {
+        "id" : "Checks",
+        "rows" : [
+          {
+            "id" : "fishsanity",
+            "label" : "Fish"
+          },
+          {
+            "id" : "museumsanity",
+            "label" : "Museum"
+          },
+          {
+            "id" : "friendsanity",
+            "label" : "Friendship"
+          },
+          {
+            "id" : "monstersanity",
+            "label" : "Monsters"
+          },
+          {
+            "id" : "cooksanity",
+            "label" : "Cooking"
+          },
+          {
+            "id" : "quest_locations",
+            "label" : "Quests"
+          },
+          {
+            "id" : "special_order_locations",
+            "label" : "Special orders"
+          },
+          {
+            "id" : "festival_locations",
+            "label" : "Festivals"
+          },
+          {
+            "id" : "arcade_machine_locations",
+            "label" : "Arcade machines"
+          }
+        ]
+      },
+      {
+        "id" : "Speed and money",
+        "rows" : [
+          {
+            "id" : "starting_money",
+            "label" : "Starting gold"
+          },
+          {
+            "help" : "100 is the usual amount.",
+            "id" : "profit_margin",
+            "label" : "Profit"
+          },
+          {
+            "help" : "100 is the usual speed.",
+            "id" : "experience_multiplier",
+            "label" : "Experience"
+          },
+          {
+            "help" : "100 is the usual speed.",
+            "id" : "friendship_multiplier",
+            "label" : "Friendship"
+          },
+          {
+            "help" : "A few items to help you begin.",
+            "id" : "quick_start",
+            "label" : "Quick start"
+          }
+        ]
+      },
+      {
+        "id" : "Extras",
+        "rows" : [
+          {
+            "id" : "trap_difficulty",
+            "label" : "Traps"
+          },
+          {
+            "id" : "movement_buff_number",
+            "label" : "Speed boosts to find"
+          },
+          {
+            "id" : "entrance_randomization",
+            "label" : "Shuffle entrances"
+          }
+        ]
+      }
+    ],
+    "tagline" : "Tools, seasons and buildings",
+    "title" : "Stardew Valley"
+  },
+  "terraria" : {
+    "afterServerStops" : "Then reload your world.",
+    "hasMore" : true,
+    "labels" : {
+      "empress_of_light" : "Empress of Light",
+      "lunatic_cultist" : "Lunatic Cultist",
+      "mechanical_bosses" : "Mechanical bosses",
+      "moon_lord" : "Moon Lord",
+      "zenith" : "Craft the Zenith"
+    },
+    "letter" : "T",
+    "optionLabels" : {
+
+    },
+    "parts" : [
+      "server",
+      "game"
+    ],
+    "resetHelp" : "Go back to the usual settings",
+    "sections" : [
+      {
+        "id" : "Goal",
+        "rows" : [
+          {
+            "id" : "name",
+            "label" : "Name"
+          },
+          {
+            "help" : "Nothing after the goal is included.",
+            "id" : "goal",
+            "label" : "How to win"
+          }
+        ]
+      },
+      {
+        "id" : "Checks",
+        "rows" : [
+          {
+            "help" : "Before Hardmode.",
+            "id" : "early_achievements",
+            "label" : "Early achievements"
+          },
+          {
+            "id" : "normal_achievements",
+            "label" : "Normal achievements"
+          },
+          {
+            "id" : "grindy_achievements",
+            "label" : "Grindy achievements"
+          },
+          {
+            "id" : "fishing_achievements",
+            "label" : "Fishing quests"
+          },
+          {
+            "id" : "fill_extra_checks_with",
+            "label" : "Fill extra checks with"
+          }
+        ]
+      },
+      {
+        "id" : "Mods",
+        "rows" : [
+          {
+            "id" : "mod_recipe_browser",
+            "label" : "Recipe Browser"
+          },
+          {
+            "id" : "mod_boss_checklist",
+            "label" : "Boss Checklist"
+          },
+          {
+            "id" : "mod_magic_storage",
+            "label" : "Magic Storage"
+          },
+          {
+            "id" : "mod_ore_excavator",
+            "label" : "Ore Excavator"
+          }
+        ]
+      }
+    ],
+    "tagline" : "Bosses and events",
+    "title" : "Terraria"
+  }
+}
