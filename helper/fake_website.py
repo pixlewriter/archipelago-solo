@@ -1,5 +1,5 @@
 """A stand-in for archipelago.gg on this computer, for tests. Its rooms are real Archipelago servers."""
-import contextlib, http.server, io, json, pickle, re, socket, subprocess, sys, tempfile, threading, time, urllib.parse, uuid, zipfile, zlib
+import contextlib, http.server, io, json, pickle, re, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, uuid, zipfile, zlib
 from base64 import urlsafe_b64encode
 from email import message_from_bytes
 from pathlib import Path
@@ -47,7 +47,7 @@ def made_game(folder, players, seed="12345", starting=None, packages=None, slot_
         "locations": {i: p[2] for i, p in zip(n, players)},
         "checks_in_area": {}, "server_options": options or {}, "er_hint_data": {},
         "precollected_items": {i: (starting or {}).get(i, []) for i in n}, "precollected_hints": {i: set() for i in n},
-        "version": (0, 6, 8), "tags": ["AP"], "minimum_versions": {"server": (0, 5, 0), "clients": {}},
+        "version": (0, 6, 8), "tags": ["AP"], "minimum_versions": {"server": (0, 5, 0), "clients": {i: (0, 5, 0) for i in n}},
         "seed_name": seed, "spheres": [], "datapackage": known, "race_mode": 0}
     file = Path(folder) / f"AP_{seed}.zip"
     with zipfile.ZipFile(file, "w") as z:
@@ -71,6 +71,7 @@ class Room:
         self.made, self.password = read_game(data), password
         self.port, self.next_port, self.server, self.lock = 0, None, None, threading.RLock()
         self.wakes = 0
+        self.log = open(self.file.with_suffix('.log'), 'a')
         self.fails = 0
 
     @property
@@ -91,7 +92,7 @@ class Room:
             self.server = subprocess.Popen(
                 [sys.executable, "MultiServer.py", "--host", "localhost", "--port", str(port), "--loglevel", "error"]
                 + (["--password", self.password] if self.password else []) + [str(self.file)],
-                cwd=ARCHIPELAGO, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+                cwd=ARCHIPELAGO, stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, text=True)
             for _ in range(300):
                 if answers(port) or not self.awake:
                     break
@@ -112,6 +113,13 @@ class Room:
         with self.lock:
             self.server.kill()
             self.server.wait()
+
+    def freeze(self):
+        """It stays connected but stops answering."""
+        self.server.send_signal(signal.SIGSTOP)
+
+    def thaw(self):
+        self.server.send_signal(signal.SIGCONT)
 
     def save(self):
         """What the room knows now. The real website saves about once a minute."""
@@ -138,6 +146,7 @@ class FakeWebsite:
         load()
         self.folder = tempfile.TemporaryDirectory(prefix="fake website ")
         self.rooms, self.seeds, self.failures, self.asked, self.released = {}, {}, [], [], threading.Event()
+        self.down = False
         site = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -158,6 +167,7 @@ class FakeWebsite:
         self.server.shutdown()
         self.server.server_close()
         for r in list(self.rooms.values()):
+            r.log.close()
             if r.awake:
                 r.crash()
         self.folder.cleanup()
@@ -205,6 +215,8 @@ class FakeWebsite:
         path = urllib.parse.urlparse(r.path).path
         self.asked.append((r.command, path, r.headers.get("User-Agent")))
         body = r.rfile.read(int(r.headers.get("Content-Length") or 0))
+        if self.down:
+            return self.send(r, 502, "<h1>Bad Gateway</h1>")
         how = next((f for f in self.failures if path.startswith(f[0])), None)
         if how:
             self.failures.remove(how)
