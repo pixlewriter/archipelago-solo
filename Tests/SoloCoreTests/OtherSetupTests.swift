@@ -191,6 +191,7 @@ private func json(_ url: URL) throws -> [String: AnyHashable] {
         #expect(TerrariaSave.last(in: r.saves) == TerrariaSave(character: "Zoë B", world: "The Deep: Two"))
         let again = Run(game: r.game, settings: [:], saves: r.saves, isFirstTime: false)
         #expect(GameDefinition.of(.terraria).steps(again).first?.text.contains("Zoë B") == true)
+        #expect(GameDefinition.of(.terraria).steps(again).last?.text.contains("Continue Anyway") == true)
         #expect(GameDefinition.of(.terraria).saveName(r.saves) == "Zoë B in The Deep: Two")
         #expect(GameDefinition.of(.balatro).saveName(r.saves) == nil)
         // A cloud save with the same name could be opened by mistake.

@@ -61,7 +61,8 @@ public struct TerrariaSetup: GameSetup {
     static func steps(_ r: Run) -> [Step] {
         if r.isFirstTime { return [Step("Make a new character and world, then open them.")] }
         guard let s = TerrariaSave.last(in: r.saves) else { return [Step("Open this run's world.")] }
-        return [Step("Your character \(s.character) and world \(s.world) should open by themselves. If they don't, choose them.")]
+        return [Step("Your character \(s.character) and world \(s.world) should open by themselves. If they don't, choose them."),
+                Step("If tModLoader says mods are missing, press Continue Anyway. This run doesn't need them.")]
     }
 
     static func isFirstTime(_ saves: URL) -> Bool {
