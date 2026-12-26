@@ -58,12 +58,13 @@ public sealed class FakeHelper : IHelper
     public int Generated;
     public Task<Description> Describe(GameKind k) => Task.FromResult(new Description([], [], [], []));
     public Task<List<Problem>> Validate(Settings s, GameKind k) => Task.FromResult(new List<Problem>());
-    public Task<MadeGame> Generate(Settings s, GameKind k, string into)
+    public async Task<MadeGame> Generate(Settings s, GameKind k, string into)
     {
+        await Task.Yield();
         if (Fails) throw new SoloException("Not enough levels");
         var file = Path.Combine(into, $"AP_{++Generated}.zip");
         File.WriteAllText(file, $"game {Generated}");
-        return Task.FromResult(new MadeGame(file, k == GameKind.Hitman ? "Agent47" : $"{k.Id()}-1"));
+        return new(file, k == GameKind.Hitman ? "Agent47" : $"{k.Id()}-1");
     }
     public Task<Received> ReceivedIn(string gameFile, GameKind k) => Task.FromResult(new Received([], []));
     public Task<Progress> ProgressOf(string gameFile, GameKind k)

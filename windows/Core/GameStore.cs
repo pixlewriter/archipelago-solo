@@ -176,7 +176,8 @@ internal sealed class MacDate : JsonConverter<DateTime>
     public override DateTime Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o)
     {
         if (r.TokenType != JsonTokenType.Number) throw new JsonException("Not a date.");
-        try { return Start.AddSeconds(r.GetDouble()); } catch (ArgumentOutOfRangeException e) { throw new JsonException("Not a date.", e); }
+        // Whole milliseconds, so a date stays the same however often it is read and written.
+        try { return Start.AddMilliseconds(Math.Round(r.GetDouble() * 1000)); } catch (ArgumentOutOfRangeException e) { throw new JsonException("Not a date.", e); }
     }
     public override void Write(Utf8JsonWriter w, DateTime v, JsonSerializerOptions o) => w.WriteNumberValue((v.ToUniversalTime() - Start).TotalSeconds);
 }
