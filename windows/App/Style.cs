@@ -184,6 +184,10 @@ internal static class Ui
         yield return S(x => Inside(x.OfType<Button>().Class("section").Class(":pointerover")), (ContentPresenter.BackgroundProperty, Faint));
         yield return S(x => x.OfType<Button>().Class("section").Class("chosen"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold));
         yield return S(x => Inside(x.OfType<Button>().Class("section").Class("chosen")), (ContentPresenter.BackgroundProperty, Red));
+        yield return S(x => x.OfType<Button>().Class("row"), (TemplatedControl.PaddingProperty, new Thickness(0)), (TemplatedControl.FontWeightProperty, FontWeight.Normal), (TemplatedControl.CornerRadiusProperty, new CornerRadius(0)),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch), (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch));
+        yield return S(x => Inside(x.OfType<Button>().Class("row")), (ContentPresenter.BackgroundProperty, Brushes.Transparent), (ContentPresenter.ForegroundProperty, Brushes.White));
+        yield return S(x => Inside(x.OfType<Button>().Class("row").Class(":pointerover")), (ContentPresenter.BackgroundProperty, B(255, 255, 255, 0.06)));
         yield return S(x => x.OfType<Button>().Class("link"), (TemplatedControl.PaddingProperty, new Thickness(4)), (TemplatedControl.FontWeightProperty, FontWeight.Normal));
         yield return S(x => Inside(x.OfType<Button>().Class("link")), (ContentPresenter.BackgroundProperty, Brushes.Transparent), (ContentPresenter.ForegroundProperty, Blue));
         yield return S(x => x.OfType<ToggleButton>().Class("chip"), (TemplatedControl.PaddingProperty, new Thickness(10, 5)), (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)), (Layoutable.MarginProperty, new Thickness(0, 0, 7, 7)));

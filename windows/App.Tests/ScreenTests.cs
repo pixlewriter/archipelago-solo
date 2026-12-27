@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -610,6 +611,55 @@ public class ScreenTests
         Assert.False(s.ButtonNamed("Continue Friday group").IsEffectivelyEnabled);
     });
 
+    [Fact] public Task TheItemGuideExplainsItems() => Run(async s =>
+    {
+        await WithRuns(s);
+        var run = s.Model.Games.Single(g => g.Name == "Community Center run");
+        await s.Window.ShowGuide(run.Kind, run);
+        await s.Until(() => s.Says("Choose an item to see what it does."));
+        s.All<TextBox>().Single().Text = "progressive pickaxe";
+        await s.Until(() => s.All<ListBoxItem>().Count() == 1 && s.Says("Have 2"));
+        s.All<ListBox>().Single().SelectedIndex = 0;
+        await s.Until(() => s.Says("You have 2 of 4. Next: Gold Pickaxe.") && s.Says("Copper Pickaxe"));
+        s.Click("Done");
+        await s.Until(() => !s.Says("Item guide"));
+        // For a game without a run, nothing is said about what the player has.
+        await s.Window.ShowGuide(GameKind.Hitman);
+        await s.Until(() => s.Says("Item guide") && s.Says("Places"));
+        s.All<ListBox>().Single().SelectedIndex = 0;
+        await s.Until(() => !s.Says("Choose an item to see what it does."));
+        Assert.DoesNotContain(s.Texts(), t => t.StartsWith("You "));
+        s.Click("Done");
+    });
+
+    [Fact] public Task ReceivedItemsAndHintsSayWhatTheyDo() => Run(async s =>
+    {
+        await WithRuns(s);
+        await Playing(s, "Freelancer-style");
+        await s.Until(() => s.Model.Guide is not null);
+        var row = s.ButtonNamed("What New mission: Paris does");
+        var flyout = (Flyout)row.Flyout!;
+        flyout.ShowAt(row);
+        Dispatcher.UIThread.RunJobs();
+        var inside = (Avalonia.Controls.Control)flyout.Content!;
+        Assert.Contains("Opens the mission in Paris.", inside.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
+        inside.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Open item guide")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await s.Until(() => s.Says("Search items") || s.All<ListBox>().Any());
+        Assert.Equal("Level - Paris", (s.All<ListBox>().Single().SelectedItem as GuideItem)?.Name);
+        s.Click("Done");
+        Demo.Hear(s.Model, Demo.State(64, 20, Demo.SoloHints));
+        await s.Model.UpdateFeed();
+        s.Click("Hints");
+        await s.Until(() => s.Says("3 hints ready"));
+        s.ButtonNamed("What Lockpick does");
+        s.Click("Ask for a hint");
+        s.All<TextBox>().Single().Text = "paris";
+        await s.Until(() => s.All<ListBoxItem>().Count() == 2);
+        s.All<ListBox>().Single().SelectedIndex = 0;
+        await s.Until(() => s.Says("Opens the mission in Paris."));
+        s.Click("Cancel");
+    });
+
     [Fact] public Task EveryButtonHasAName() => Run(async s =>
     {
         await WithRuns(s);
@@ -679,6 +729,18 @@ public class ScreenTests
                 await s.Model.OpenNewGame(k);
                 await s.Until(() => s.Model.Form is { IsChecking: false } && s.All<FieldRow>().Any());
                 foreach (var x in s.Model.Form!.Sections) { s.Window.ShowSection(x); await Save($"{(k == GameKind.Hitman ? "new" : k.Id())}-{x}"); }
+            }
+            s.Model.Screen = Screen.Start;
+            await s.Until(() => s.Says("Continue game"));
+            foreach (var (k, search) in new[] { (GameKind.Stardew, "progressive pickaxe"), (GameKind.Hitman, "") })
+            {
+                await s.Window.ShowGuide(k, s.Model.Games.First(g => g.Kind == k));
+                await s.Until(() => s.Says("Item guide") && s.All<ListBox>().Any());
+                s.All<TextBox>().Single().Text = search;
+                await s.Until(() => search == "" || s.All<ListBoxItem>().Count() == 1);
+                s.All<ListBox>().Single().SelectedIndex = 0;
+                await Save($"guide-{k.Id()}");
+                s.Click("Done");
             }
             await s.Model.OpenNewGame(GameKind.Hitman);
             s.Model.Form!.Set("goal_amount", 21);

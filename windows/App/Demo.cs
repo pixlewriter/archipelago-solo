@@ -47,6 +47,12 @@ internal static class Demo
                 : [("Baron", "Jokers"), ("Blueprint", "Jokers"), ("Mime", "Jokers"), ("Ghost Deck", "Decks"), ("Red Stake", "Stakes"), ("The Sun", "Cards"), ("Mega Arcana Pack", "Packs")];
             return Task.FromResult(new HintList(all.Select((x, n) => new HintItem(n, x.Item1, x.Item2, k == GameKind.Hitman ? 1 : null)).ToList(), k == GameKind.Hitman));
         }
+        /// The sample runs have no files to read, so they get the numbers a usual run has.
+        public async Task<ItemGuide> Guide(GameKind k, string? f, int slot)
+        {
+            var g = await real.Guide(k, null, 1);
+            return f is null ? g : new(g.Items.Select(i => i with { Total = Math.Max(1, i.Steps.Count) }).ToList());
+        }
         public Task<MissingChecks> MissingIn(string f, GameKind k) => Task.FromResult(new MissingChecks([], ""));
         /// SOLO_SPOILERS=<folder with hitman.zip and so on> shows real logs in the pictures.
         public Task<SpoilerLog> SpoilerIn(string f, GameKind k) => Environment.GetEnvironmentVariable("SOLO_SPOILERS") is { Length: > 0 } folder

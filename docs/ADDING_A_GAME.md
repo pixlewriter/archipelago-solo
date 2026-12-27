@@ -66,6 +66,12 @@ Then:
 - Add its letter to `[BSTZ]` in `failure_reason` in `helper/creating.py`, so the player's name is left
   out of error messages.
 
+**For the item guide,** create `helper/guides/widgets.py` and add it to `GUIDES` in `helper/guides/__init__.py`. Its
+`describe(name, groups, slot)` returns what an item does, and a list saying what each copy gives, which is empty for most
+items. `shapez.py` is the simplest example. Check each description against the mod or the game, and say so when you can't tell.
+`left_out(world)` names items the app's settings can never give. A test fails if any other item has no description. Then add
+the game to `scripts/item-pages.py` and run it to make its page.
+
 **For shared runs:**
 
 - `shared_deaths` is filled in by itself when the game uses Archipelago's usual death link option.

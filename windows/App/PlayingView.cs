@@ -11,6 +11,7 @@ internal sealed class PlayingView : View
     private readonly AppModel model;
     private readonly Live_<string> top, status, bottom;
     private readonly ItemsControl items;
+    private readonly MainWindow window;
     private readonly HintsView hints;
     private readonly TextBlock count = Ui.Text("0", color: Ui.Soft), nothing = Ui.Text("New items will show up here.", color: Ui.Soft);
     private IReadOnlyList<LogItem> shown = [];
@@ -19,7 +20,7 @@ internal sealed class PlayingView : View
 
     public PlayingView(AppModel model, MainWindow window)
     {
-        this.model = model;
+        (this.model, this.window) = (model, window);
         top = new(() => $"{Seq.Game?.Name}|{Headline()}", () =>
         {
             var name = Ui.Heading(Seq.Game?.Name ?? "");
@@ -178,7 +179,8 @@ internal sealed class PlayingView : View
     {
         var stop = Ui.Button(Seq.Phase == Phase.Stopping ? "Saving…" : "Save and stop", () => _ = model.Attempt(model.SaveAndStop));
         stop.IsEnabled = Seq.Phase == Phase.Playing;
-        var line = Ui.Spread(16, Ui.Text("Progress saves automatically.", color: Ui.Soft), stop);
+        var guide = Ui.Button("Item guide", () => _ = model.Attempt(() => window.ShowGuide(Def.Kind, Seq.Game)));
+        var line = Ui.Spread(16, Ui.Text("Progress saves automatically.", color: Ui.Soft), guide, stop);
         line.Margin = new(0, 14, 0, 0);
         return line;
     }
@@ -186,6 +188,6 @@ internal sealed class PlayingView : View
     private AControl Item(LogItem i)
     {
         var words = Ui.Column(2, Ui.ItemTitle(i, Def.Kind), Ui.Text(i.Origin(Def.Kind), 12.5, Ui.Soft));
-        return new Border { BorderBrush = Ui.KindColor(i.Kind), BorderThickness = new(3, 0, 0, 0), Padding = new(10, 0, 8, 0), Margin = new(0, 0, 0, 11), Child = words };
+        return new Border { BorderBrush = Ui.KindColor(i.Kind), BorderThickness = new(3, 0, 0, 0), Padding = new(10, 0, 8, 0), Margin = new(0, 0, 0, 11), Child = GuideView.Row(words, i.Item, Def.Kind, model, window) };
     }
 }

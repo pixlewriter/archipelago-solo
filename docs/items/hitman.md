@@ -1,0 +1,420 @@
+# What HITMAN's items do
+
+The app shows this in its item guide. This page is made by `scripts/item-pages.py`, so don't change it by hand.
+
+[Gear](#gear) · [Missions](#missions) · [Outfits](#outfits) · [Places](#places) · [Other](#other)
+
+## Gear
+
+- **Assault Rifle - RS-15, Assault Rifle - Shashka A33 Gold, Assault Rifle - Shashka A33 H, Assault Rifle - Sieger AR552 Tactical, Assault Rifle - TAC-4 AR Auto, Assault Rifle - TAC-4 AR Desert, Assault Rifle - TAC-4 AR MKII, Assault Rifle - TAC-4 AR Stealth, Assault Rifle - TAC-4 S/A, Assault Rifle - TAC-4 S/A Jungle, Assault Rifle - The Ancestral Assault Rifle, Assault Rifle - The Concrete Assault Rifle, Assault Rifle - The Makeshift Scrap Assault Rifle, Assault Rifle - The Ornamental Assault Rifle, Assault Rifle - The Shashka Beast**: An assault rifle. It's hard to hide, so bring a case or pick it up on the way.
+- **Distraction - "Mixtape 47", Distraction - Purple Easter Egg, Distraction - Red-Tie Kiwi, Distraction - Star Apple, Distraction - The Big One, Distraction - The Poker Face Duck**: Draws people's attention to where you leave or throw it.
+- **Distraction - Classic Coin, Distraction - Coin, Distraction - Gold Coin, Distraction - Greedy Little Coin, Distraction - ICA Commendable Performance Coin, Distraction - ICA Commendable Service Coin, Distraction - ICA Outstanding Performance Coin, Distraction - ICA Outstanding Service Coin, Distraction - ICA Superior Performance Coin, Distraction - ICA Superior Service Coin, Distraction - The "Casino Monarchique" Chip (1.000.000), Distraction - The "Casino Monarchique" Chip (100.000), Distraction - The Purple Streak Coin**: Throw it, and people nearby come to look where it lands. You can pick it up again.
+- **Distraction - ICA Remote Audio Distraction, Distraction - ICA Remote Audio Distraction MKII, Distraction - ICA Remote Audio Distraction MKIII, Distraction - ICA Remote Micro Audio Distraction**: Makes a noise when you set it off, so people come to look.
+- **Explosive - Bomb-Ass Dynamite, Explosive - Explosive Baseball, Explosive - Explosive Compound, Explosive - Explosive Golf Ball, Explosive - Explosive Xmas Gift, Explosive - Magnesium Pouch, Explosive - Mr. Chainsaw Jr., Explosive - Nitroglycerin, Explosive - The Iconator, Explosive - The Party Cracker, Explosive - The Serpent's Bite**: An explosive. How it's set off isn't listed here.
+- **Explosive - Breaching Charge MK II, Explosive - Breaching Charge MK III, Explosive - Remote Breaching Charge**: A small charge that blows doors open. It can kill someone right next to it.
+- **Explosive - Concussion Grenade**: Knocks out people nearby instead of killing them.
+- **Explosive - Explosive Pen, Explosive - Kronstadt Explosive Pen, Explosive - The Ancestral Fountain Pen**: An explosive disguised as a pen.
+- **Explosive - Flash Grenade, Explosive - Flash Grenade MK III, Explosive - ICA Remote Flash Device, Explosive - Kronstadt Mini Flash Robo XOI-2900, Explosive - Lil' Flashy, Explosive - The Red Light Flash Grenade, Explosive - The Roar Flash Grenade**: Blinds everyone nearby for a moment without hurting them.
+- **Explosive - Fragmentation Grenade, Explosive - ICA Impact Explosive, Explosive - Molotov Cocktail**: Goes off when you throw it.
+- **Explosive - Goldbrick Proximity Mine, Explosive - ICA Proximity Explosive, Explosive - ICA Proximity Explosive MK II, Explosive - ICA Proximity Explosive MK III, Explosive - ICA Proximity Micro Explosive, Explosive - ICA Tripwire Mine, Explosive - Proximity CX Demo Block, Explosive - Proximity CX Demo Block MK II, Explosive - Proximity Explosive Duck, Explosive - Proximity Explosive Duck MK III, Explosive - Proximity Explosive Rubber Duck MK II, Explosive - Proximity Lucky Cat Figurine, Explosive - Proximity Semtex Demo Block MK III**: Explodes when someone walks up to it.
+- **Explosive - ICA Explosive Phone**: A phone people pick up. You can then set it off while they're holding it.
+- **Explosive - ICA Micro Remote Explosive, Explosive - ICA Remote Explosive, Explosive - ICA Remote Explosive MK II, Explosive - ICA Remote Explosive MK III, Explosive - Remote CX Demo Block, Explosive - Remote CX Demo Block MK II, Explosive - Remote Explosive Classic Rubber Duck, Explosive - Remote Explosive Duck, Explosive - Remote Explosive Rubber Duck MK II, Explosive - Remote Semetex Demo Block MK III, Explosive - Remove Explosive Devil Rubber Duck**: Explodes when you set it off, from as far away as you like.
+- **Explosive - ICA Proximity Concussion Device, Explosive - ICA Proximity Concussion Device MK III**: Knocks out people nearby when someone walks up to it.
+- **Explosive - ICA Remote Concussion Device, Explosive - Remote Concussion Collectors Duck, Explosive - Remote Concussion Rubber Duck**: Knocks out people nearby when you set it off.
+- **Explosive - Napolen Blownaparte**: An explosive disguised as a figurine.
+- **Explosive - RFID Triggered Explosive**: An explosive with an RFID trigger. Exactly what sets it off isn't confirmed here.
+- **Explosive - Shaman Powder**: A powder you throw. What it does to people isn't confirmed here.
+- **Explosive - Sunset Rubber Duck, Explosive - The Chainsaw Duck, Explosive - The Creator Duck, Explosive - The Dino Duck, Explosive - The Dragon Duck, Explosive - The IOI Showcase Duck, Explosive - The Neon Duck, Explosive - The Pale Duck, Explosive - The Purple Streak Explosive Duck, Explosive - The Tracksuit Duck, Explosive - The Trophy Duck**: An explosive disguised as a rubber duck. Whether you set it off or someone walking up does depends on the duck.
+- **Heavy Sniper - Druzhina 34 ICA, Heavy Sniper - Druzhina 34 ICA Arctic, Heavy Sniper - Jaeger 7 Copperhead, Heavy Sniper - Jaeger 7 Rude Ruby, Heavy Sniper - Jaeger 7 Snow Fox, Heavy Sniper - Sieger 300 Viper, Heavy Sniper - Siger 300 Ghost, Heavy Sniper - Siger 300 Ice, Heavy Sniper - Siger 300 Redeemer**: A sniper rifle from the sniper missions. How it differs from the usual ones isn't confirmed here.
+- **Melee - A New Bat, Melee - Banana, Melee - Blueberry Muffin, Melee - Burj Al-Ghazali Snowglobe, Melee - Claw Hammer, Melee - Cocktail Shaker, Melee - Concealable Baton, Melee - Crystal Ball, Melee - Durian, Melee - Feather Duster, Melee - Fish, Melee - HF Championship Bat, Melee - Hook, Melee - Jar of Mom's Spaghetti Sauce, Melee - Kali Sticks, Melee - Mace, Melee - Meat Hook, Melee - Meaty Bone, Melee - Okinawan Tonfa, Melee - Pinot Noir, Melee - Pretzel, Melee - Quickdraw, Melee - Small Goldbar, Melee - Snowball, Melee - The \“Good Quark Vol. 3\” VHS Tape, Melee - The Cat's Claw, Melee - The Club Boom 12" Vinyl Sampler, Melee - The Concrete Bat, Melee - The Devil's Cane, Melee - The Disruptor Cane, Melee - The Disruptor Kettlebell, Melee - The Purple Streak Baseball Bat, Melee - The Sapienza FA-Sanguine Boot, Melee - Unicorn Horn, Melee - Violin, Melee - Walking Cane**: Something to hit with, or to throw as a distraction. Whether it kills or only knocks out isn't listed here.
+- **Melee - Antique Carved Knife, Melee - Bat Shuriken, Melee - Broadsword, Melee - Burial Dagger, Melee - Butcher's Saw, Melee - Combat Knife, Melee - Concealable Knife, Melee - Golden Dragon Scissors, Melee - Hobby Knife, Melee - ICA combat axe, Melee - Ice Axe, Melee - Ice Pick, Melee - Jade Dagger, Melee - Janbiya, Melee - Jarl's Pirate Saber, Melee - Kukri Knife, Melee - Kukri Machette, Melee - Masamune, Melee - Nne Obara's Machete, Melee - Ornate Scimitar, Melee - Piton, Melee - Sacrificial Knife, Melee - Shuriken, Melee - Sickle Sacrificus, Melee - Tanto, Melee - The Ancestral Knife, Melee - The Black Almond's Dagger, Melee - The Iridescent Katana, Melee - The Makeshift Katana, Melee - The Ornamental Katana, Melee - The Proud Swashbuckler, Melee - The Splitter Kukri Knife , Melee - White Katana**: A sharp weapon. It kills, up close or thrown if it can be thrown.
+- **Melee - Earphones, Melee - Fiber  Wire Classic, Melee - Fiber Wire Red Tie, Melee - Fishing Line, Melee - IO Elite S2VP Earphones, Melee - Kronstadt IOI-1998X Surround Earphones, Melee - Measuring Tape, Melee - The Banker Rope, Melee - The Disruptor Resistance Band, Melee - The Purple Streak Fiber Wire, Melee - The Straitjacket Belt**: Strangles someone silently from behind, like the fiber wire.
+- **Melee - Fiber Wire**: Strangles someone silently from behind, and you can drag the body straight after.
+- **Package - Assault Rifles**: Pick it when planning a mission to bring every assault rifle you've received.
+- **Package - Distractions**: Pick it when planning a mission to bring every distraction you've received.
+- **Package - Everythings**: Pick it when planning a mission to bring everything you've received, of every type.
+- **Package - Explosives**: Pick it when planning a mission to bring every explosive you've received.
+- **Package - Melees**: Pick it when planning a mission to bring every melee weapon you've received.
+- **Package - Pistols**: Pick it when planning a mission to bring every pistol you've received.
+- **Package - Poisons**: Pick it when planning a mission to bring every poison you've received.
+- **Package - Shotguns**: Pick it when planning a mission to bring every shotgun you've received.
+- **Package - SMGs**: Pick it when planning a mission to bring every SMG you've received.
+- **Package - Snipers**: Pick it when planning a mission to bring every sniper rifle you've received.
+- **Package - Tools**: Pick it when planning a mission to bring every tool you've received.
+- **Pistol - "El Matador", Pistol - "Rude Ruby", Pistol - Bartoli 75S  "Lucky Knight", Pistol - Concept 5, Pistol - Custom 5mm, Pistol - Custom 5mm DTI, Pistol - HWK21, Pistol - HWK21 Covert, Pistol - HWK21 MK II, Pistol - HWK21 Pale Homemade Silencer, Pistol - ICA DTI Stealth, Pistol - ICA19, Pistol - ICA19 Black Lilly, Pistol - ICA19 Black Trinity, Pistol - ICA19 Chrome, Pistol - ICA19 Classicballer, Pistol - ICA19 F/A, Pistol - ICA19 F/A Stealth, Pistol - ICA19 F/A Stealth "Ducky" Edition, Pistol - ICA19 Goldballer, Pistol - ICA19 Iceballer, Pistol - ICA19 Red Trinity, Pistol - ICA19 Shortballer, Pistol - ICA19 Silverballer, Pistol - ICA19 Silverballer MK II, Pistol - ICA19 White Trinity, Pistol - Krugermeier 2-2, Pistol - Krugermeier 2-2 Dark, Pistol - Krugermeier 2-2 Silver, Pistol - Sieker 1, Pistol - Striker, Pistol - Striker V3, Pistol - The Ancestral Pistol, Pistol - The Banker Silenced Pistol, Pistol - The Cherry Blossom Baller, Pistol - The Concrete Bunny Pistol, Pistol - The Ducky Gun, Pistol - The Floral Baller, Pistol - The Ornamental Pistol, Pistol - The Prank Pistol, Pistol - The Purple Streak ICA19 Classic Baller, Pistol - The Scrap Gun, Pistol - The Serpent's Tounge**: A pistol. You can hide it under any outfit.
+- **Pistol - Kalmer 1 - Tranquilizer, Pistol - Kalmer 2 - Tranquilizer, Pistol - The Taunton Dart Gun**: A gun that fires darts instead of bullets, so it doesn't kill.
+- **Poison - "Bubble Queen"Gum Pack, Poison - Blue Easter Egg**: A poison to use on food, drink or people. Which kind it is isn't confirmed here.
+- **Poison - Antique Emetic Syringe, Poison - Emetic Syringe Mk II, Poison - Guru's Pen Syringe Emetic, Poison - ICA Pen Syringe Emetic, Poison - Modern Emetic Syringe**: Makes someone sick with a jab, so they hurry to a toilet or trash can on their own.
+- **Poison - Antique Lethal Syringe, Poison - Lethal Syringe Mk II, Poison - Lethal Syringe Mk III, Poison - Modern Lethal Syringe**: Kills someone with a jab from behind.
+- **Poison - Emetic Pills, Poison - Emetic Poison Vial, Poison - Emetic Poison Vial  MK III**: Makes whoever eats or drinks it sick, so they hurry to a toilet or trash can on their own.
+- **Poison - Lethal Pills, Poison - Lethal Pills MK III, Poison - Lethal Poison Vial, Poison - Lethal Poison Vial MK III**: Kills whoever eats or drinks what you put it in. Poisoning a target doesn't spoil Silent Assassin, even if the body is found.
+- **Poison - Modern Sedative Syringe**: Knocks someone out with a jab.
+- **Poison - Red Mushroom**: A poison that goes in food or drink. Which kind isn't confirmed here.
+- **Poison - Sedative Pills, Poison - Sedative Poison Vial, Poison - Sedative Poison Vial MK III**: Knocks out whoever eats or drinks what you put it in.
+- **Shotgun - Bartoli 12G Short H, Shotgun - Bartoli Hunting Shotgun Deluxe, Shotgun - Enram HV, Shotgun - Enram HV CM, Shotgun - ENRAM HV Covert, Shotgun - Enram HV Covert MKII, Shotgun - Golden Sawed-Off Bartoli 12G, Shotgun - ICA Tactical Shotgun, Shotgun - ICA Tactical Shotgun Covert, Shotgun - ICA Tactical White Shotgun Covert, Shotgun - Sawed-Off Bartoli 12G, Shotgun - The Ancestral Shotgun, Shotgun - The Concrete Shotgun, Shotgun - The Makeshift Scrap Shotgun, Shotgun - The Maximalist Shotgun, Shotgun - The Ornamental Shotgun**: A shotgun, strong up close. Most are hard to hide.
+- **SMG - Brine-Damaged SMG, SMG - DAK Black Covert, SMG - DAK Gold Covert, SMG - DAK X2 Covert Special, SMG - ICA SMG Raptor Covert, SMG - Malitia-Issued HX-10 SMG, SMG - Slapdash SMG, SMG - SMG Raptor Rude Ruby Covert, SMG - TAC-SMAG MKII, SMG - TAC-SMG, SMG - TAC-SMG Covert, SMG - TAC-SMG S, SMG - The Ornamental SMG, SMG - The Scrap SMG, SMG - The Shark SMG, SMG - The Splitter SMG**: A submachine gun that fires fast.
+- **Sniper - Bartoli Woodsman Hunting Rifle, Sniper - Druzhina 34, Sniper - Druzhina 34 DTI, Sniper - Druzhina 34 ICA, Sniper - Druzhina 34 ICA Arctic, Sniper - Hackl Leviathan Sniper Rifle Covert, Sniper - Hackl Sniper Riffle Covert "Ducky" Edition, Sniper - ICA Bartoli Woodsman Hunting Rifle Covert, Sniper - Jaeger 7, Sniper - Jaeger 7 Covert, Sniper - Jaeger 7 Green Eye, Sniper - Jaeger 7 Lancer, Sniper - Jaeger 7 MKII, Sniper - Jaeger 7 Tiger, Sniper - Jaeger 7 Tuatara, Sniper - Sieger 300, Sniper - Sieger 300 Advanced, Sniper - Sieger 300 Arctic, Sniper - Sieger 300 Ghost, Sniper - Sieger 300 Tactical, Sniper - Siger 300 Viper, Sniper - The Ancestral Sniper Rifle, Sniper - The Concrete Sniper Rifle, Sniper - The Golden Dragon, Sniper - The Majestic, Sniper - The Ornamental Sniper Rifle, Sniper - The Scrappy Sniper Rifle, Sniper - The White Ruby Rude 300 Sniper Rifle**: A sniper rifle for shooting from far away. Hide it in a case or pick it up on the way.
+- **Suitcase - Aluminum Travel Briefcase, Suitcase - Aluminum Travel Briefcase (H3), Suitcase - Artic Toolbox, Suitcase - Black Leather Briefcase, Suitcase - Chinese Briefase, Suitcase - Crimson Red Briefcase, Suitcase - Golden Briefcase, Suitcase - Hunters Breifcase, Suitcase - ICA Briefcase, Suitcase - ICA Briefcase MK III, Suitcase - ICA Executive Briefcase, Suitcase - ICA Executive Briefcase MK II, Suitcase - Orange Pinstripe Briefcase, Suitcase - Premiere White Briefcase, Suitcase - Rifle Case, Suitcase - Siger 300 Sniper Case, Suitcase - The Club Boom 12" Flightcase, Suitcase - The Purple Streak ICA Briefcase, Suitcase - Toolbox, Suitcase - Ultimate Black Briefcase**: Carries a weapon or tool that people would notice, so you can walk around with it.
+- **Tool - Bone Lockpick, Tool - Classic Lockpick, Tool - Lockpick, Tool - Lockpick MK II, Tool - Lockpick MK III**: Opens locked doors without a key. Being seen using it is suspicious.
+- **Tool - Disposable Scrambler**: Opens doors with electronic locks. It's used up as you go.
+- **Tool - Electronic Key Hacker, Tool - Electronic Key Hacker MK III**: Opens doors with electronic locks from a short distance.
+- **Tool - Emetic Gas Grenade, Tool - Emetic Grenade, Tool - Guru's Emetic Grenade, Tool - Remote Emetic Gas Device**: Lets out gas that makes people sick, so they hurry to a toilet or trash can on their own.
+- **Tool - Handyman Wrench, Tool - Professional Screwdriver, Tool - The Golden Wrench, Tool - The Purple Streak Screwdriver, Tool - The Purple Streak Wrench**: Repairs or sabotages machines, and works as a weapon.
+- **Tool - ICA Flash Phone**: A phone people pick up. You can then set it off to blind whoever is holding it.
+- **Tool - ICA Proximity Micro Taser, Tool - ICA Proximity Taser**: Stuns people with electricity when someone walks up to it.
+- **Tool - ICA Remote Micro Taser, Tool - ICA Remote Taser**: Stuns people nearby with electricity when you set it off.
+- **Tool - ICA Titanium Crowbar**: Forces open doors and boxes, loudly. It also works as a blunt weapon.
+- **Tool - Manypass**: A keycard for locked doors. How many doors it opens isn't confirmed here.
+- **Tool - Oil Canister**: Leaves a puddle of oil that a spark or explosion can set on fire.
+- **Tool - Proximity EMP Charge**: Knocks out electronics nearby when someone walks up to it.
+- **Tool - Remote EMP Charge**: Knocks out electronics nearby when you set it off.
+- **Tool - RFID Triggered Taser**: Stuns people with electricity. It has an RFID trigger, and exactly what sets it off isn't confirmed here.
+- **Tool - The In-flu-ential Duck**: A tool to bring on a mission. Exactly what it does isn't confirmed here.
+
+## Missions
+
+- **Level - Ambrose Island**: Opens the mission in Ambrose Island.
+- **Level - Bangkok**: Opens the mission in Bangkok.
+- **Level - Berlin**: Opens the mission in Berlin.
+- **Level - Carpathian Mountains**: Opens the mission in Carpathian Mountains.
+- **Level - Chongqing**: Opens the mission in Chongqing.
+- **Level - Colorado**: Opens the mission in Colorado.
+- **Level - Dartmoor**: Opens the mission in Dartmoor.
+- **Level - Dubai**: Opens the mission in Dubai.
+- **Level - Haven Island**: Opens the mission in Haven Island.
+- **Level - Hawkes Bay**: Opens the mission in Hawkes Bay.
+- **Level - Hokkaido**: Opens the mission in Hokkaido.
+- **Level - ICA Facility**: Opens the mission in ICA Facility.
+- **Level - Isle of Sgail**: Opens the mission in Isle of Sgail.
+- **Level - Marrakesh**: Opens the mission in Marrakesh.
+- **Level - Mendoza**: Opens the mission in Mendoza.
+- **Level - Miami**: Opens the mission in Miami.
+- **Level - Mumbai**: Opens the mission in Mumbai.
+- **Level - New York**: Opens the mission in New York.
+- **Level - Paris**: Opens the mission in Paris.
+- **Level - Santa Fortuna**: Opens the mission in Santa Fortuna.
+- **Level - Sapienza**: Opens the mission in Sapienza.
+- **Level - Whittleton Creek**: Opens the mission in Whittleton Creek.
+
+## Outfits
+
+- **Suit - 47's Signature Suit, Suit - 47's Signature Suit with Gloves, Suit - Absolution Suit, Suit - Agent 17's Signature Suit, Suit - Ashen Suit, Suit - Ashen Suit With Gloves, Suit - Black & White Tuxedo Set, Suit - Black & White Tuxedo Set With Gloves, Suit - Black Winter Suit, Suit - Blood Money Suit with Gloves, Suit - Blue Flamingo Suit, Suit - Breach Response Gear, Suit - Casual Suit, Suit - Casual Suit with Gloves, Suit - Casual Tourist, Suit - Casual Tourist With Gloves, Suit - Casual Undercover, Suit - Classic All-Black Suit, Suit - Classic Cut Long Coat Suit, Suit - Classic Cut Long Coat Suit With Gloves, Suit - Clown Suit, Suit - Cowboy Suit, Suit - Crimson Red Suit, Suit - Florida Fit, Suit - Florida Fit With Gloves, Suit - Formal Hunting Attire, Suit - Freedom Phantom Suit, Suit - Futo Suit, Suit - Guerilla Wetsuit, Suit - Guru Suit, Suit - Imperial Classic, Suit - Imperial Classic With Gloves, Suit - Italian Suit, Suit - Italian Suit (No Glasses), Suit - Italian Suit with Gloves, Suit - Little Helper 47, Suit - Lynch Suit, Suit - Midnight Black Suit, Suit - Neon City Suit With Gloves, Suit - Number Six, Suit - Number Six With Gloves, Suit - Only Overalls, Suit - Patient Gown, Suit - Phantom Suit, Suit - Plague Doctor, Suit - Polar Survival Suit, Suit - Premiere White Suit, Suit - Rave On Suit, Suit - Raven Suit, Suit - Requiem Suit, Suit - Santa 47, Suit - Smart Casual Suit, Suit - Snow Festival Suit, Suit - Solstice Suit, Suit - Subburban Suit, Suit - Subburban Suit With Driving Gloves, Suit - Subject 47, Suit - Summer Sightseeing Suit, Suit - Summer Sightseeing Suit With Gloves, Suit - Summer Suave Suit, Suit - Summer Suit, Suit - Summer Suit with Gloves, Suit - Super Fan, Suit - Tactical Gear, Suit - Tactical Gear with Hunter's Hat, Suit - Tactical Turtleneck, Suit - Tactical Turtleneck with Gloves, Suit - Tactical Wetsuit, Suit - Terminus, Suit - The Ancestral Hunter Suit, Suit - The Arkian Tuxedo, Suit - The Banker King of Cards Suit, Suit - The Banker Suit, Suit - The Big, Bad Wolf Suit, Suit - The Black Bruiser Suit, Suit - The Black Dragon, Suit - The Black Streak Suit, Suit - The Black Turtle Streak Suit, Suit - The Blue Streak Suit, Suit - The Buccaneer, Suit - The Butcher, Suit - The Cashmerian, Suit - The Cerise Suit, Suit - The Club Boom DJ Suit, Suit - The Codename 47 Suit, Suit - The Cozy Christmas Suit, Suit - The Devil's Own, Suit - The Disruptor Fur Coat, Suit - The Disruptor MMA Suit, Suit - The Egg Hunt Suit, Suit - The Ephemeral Suit, Suit - The Ephemeral Suit with Eye Patch, Suit - The Fire 47 Suit, Suit - The Gauze Suit, Suit - The Golden Contender Suit, Suit - The Graffiti Hoody Suit, Suit - The Greek Fire Suit, Suit - The Green Streak Suit, Suit - The Jack-O'-Lantern Suit, Suit - The Krampus Little Helper Suit, Suit - The Lotophage Suit, Suit - The Lucky Ducky Suit, Suit - The Mansion Suit, Suit - The Master Freelancer Suit, Suit - The Master Martial Artist Suit, Suit - The MC Fit, Suit - The Narcissus Suit, Suit - The Neon Ninja Suit, Suit - The New Yorker, Suit - The New Yorker with Gloves, Suit - The Odium Suit, Suit - The Pastel Suit, Suit - The Profligacy Suit, Suit - The Public Enemy Suit, Suit - The Purple Streak Boxer Suit, Suit - The Purple Streak Suit, Suit - The Purple Streak Swimwear Suit, Suit - The Rapacious Suit, Suit - The Raver, Suit - The Ruby Rude Track Suit, Suit - The Sandman Suit, Suit - The Sangfroid Suit, Suit - The Scarlet Suit, Suit - The Scrap Poncho Suit, Suit - The Sniper Challenge Suit, Suit - The Solstice Suit, Suit - The Splitter Boxer Suit, Suit - The Splitter Suit, Suit - The Strait Jacket, Suit - The Temper Suit, Suit - The Tropical Islander, Suit - The Tropical Suit, Suit - The Undying Look, Suit - The Urban Maverick, Suit - The Urban Maverick with Gloves, Suit - The White Shadow, Suit - The Yellow Rabbit, Suit - The Yellow Tracksuit, Suit - Trendy Tourist Suit, Suit - Tuxedo, Suit - Tuxedo with Gloves, Suit - Tuxedo, Mask and Gloves, Suit - Tuxido and Mask, Suit - Ultimate Black Suit, Suit - VIP Patient, Suit - White Sunset Suit, Suit - White Yukata, Suit - Winter Sports Suit, Suit - Winter Suit**: An outfit you can start a mission in. Outfits look different, but most don't change how the mission plays.
+
+## Places
+
+- **Agency Pickup - Ambrose Island - Boat Cradle**: Lets the agency leave one large or small item for you to collect: Boat Cradle in Ambrose Island.
+- **Agency Pickup - Ambrose Island - Colonial Ruins**: Lets the agency leave one large or small item for you to collect: Colonial Ruins in Ambrose Island.
+- **Agency Pickup - Ambrose Island - Food Storage**: Lets the agency leave one large or small item for you to collect: Food Storage in Ambrose Island.
+- **Agency Pickup - Ambrose Island - Green Container**: Lets the agency leave one large or small item for you to collect: Green Container in Ambrose Island.
+- **Agency Pickup - Bangkok - Garden Shed**: Lets the agency leave one large or small item for you to collect: Garden Shed in Bangkok.
+- **Agency Pickup - Bangkok - Penthouse**: Lets the agency leave one large or small item for you to collect: Penthouse in Bangkok.
+- **Agency Pickup - Bangkok - Recording Studio**: Lets the agency leave one large or small item for you to collect: Recording Studio in Bangkok.
+- **Agency Pickup - Bangkok - South Wing Basement**: Lets the agency leave one large or small item for you to collect: South Wing Basement in Bangkok.
+- **Agency Pickup - Bangkok - Storage Room**: Lets the agency leave one large or small item for you to collect: Storage Room in Bangkok.
+- **Agency Pickup - Berlin - Basement Boiler Room**: Lets the agency leave one large or small item for you to collect: Basement Boiler Room in Berlin.
+- **Agency Pickup - Berlin - Chill-Out Stff Trailer**: Lets the agency leave one large or small item for you to collect: Chill-Out Stff Trailer in Berlin.
+- **Agency Pickup - Berlin - Entrance Staff Room**: Lets the agency leave one large or small item for you to collect: Entrance Staff Room in Berlin.
+- **Agency Pickup - Berlin - Overpass**: Lets the agency leave one large or small item for you to collect: Overpass in Berlin.
+- **Agency Pickup - Berlin - Skylight Access**: Lets the agency leave one large or small item for you to collect: Skylight Access in Berlin.
+- **Agency Pickup - Chongqing - Apartment**: Lets the agency leave one large or small item for you to collect: Apartment in Chongqing.
+- **Agency Pickup - Chongqing - Arcade**: Lets the agency leave one large or small item for you to collect: Arcade in Chongqing.
+- **Agency Pickup - Chongqing - Corridor**: Lets the agency leave one large or small item for you to collect: Corridor in Chongqing.
+- **Agency Pickup - Chongqing - Facility Maintenance Tunnel**: Lets the agency leave one large or small item for you to collect: Facility Maintenance Tunnel in Chongqing.
+- **Agency Pickup - Chongqing - Side Alley**: Lets the agency leave one large or small item for you to collect: Side Alley in Chongqing.
+- **Agency Pickup - Colorado - Red Barn**: Lets the agency leave one large or small item for you to collect: Red Barn in Colorado.
+- **Agency Pickup - Colorado - Water Tower**: Lets the agency leave one large or small item for you to collect: Water Tower in Colorado.
+- **Agency Pickup - Colorado - West Bridge**: Lets the agency leave one large or small item for you to collect: West Bridge in Colorado.
+- **Agency Pickup - Dartmoor - Bathroom**: Lets the agency leave one large or small item for you to collect: Bathroom in Dartmoor.
+- **Agency Pickup - Dartmoor - Changing room**: Lets the agency leave one large or small item for you to collect: Changing room in Dartmoor.
+- **Agency Pickup - Dartmoor - Graveyard**: Lets the agency leave one large or small item for you to collect: Graveyard in Dartmoor.
+- **Agency Pickup - Dartmoor - Hallway**: Lets the agency leave one large or small item for you to collect: Hallway in Dartmoor.
+- **Agency Pickup - Dubai - Art Backstage Balcony**: Lets the agency leave one large or small item for you to collect: Art Backstage Balcony in Dubai.
+- **Agency Pickup - Dubai - Maintenance Room**: Lets the agency leave one large or small item for you to collect: Maintenance Room in Dubai.
+- **Agency Pickup - Dubai - Penthouse Supply Room**: Lets the agency leave one large or small item for you to collect: Penthouse Supply Room in Dubai.
+- **Agency Pickup - Dubai - Penthouse Ventilation Area**: Lets the agency leave one large or small item for you to collect: Penthouse Ventilation Area in Dubai.
+- **Agency Pickup - Haven Island - Security Hut**: Lets the agency leave one large or small item for you to collect: Security Hut in Haven Island.
+- **Agency Pickup - Haven Island - Shark Hut**: Lets the agency leave one large or small item for you to collect: Shark Hut in Haven Island.
+- **Agency Pickup - Haven Island - Villa Beach Storage Area**: Lets the agency leave one large or small item for you to collect: Villa Beach Storage Area in Haven Island.
+- **Agency Pickup - Hawkes Bay - Beach Shack**: Lets the agency leave one large or small item for you to collect: Beach Shack in Hawkes Bay.
+- **Agency Pickup - Hokkaido - Garage**: Lets the agency leave one large or small item for you to collect: Garage in Hokkaido.
+- **Agency Pickup - Hokkaido - Kitchen Food Storage**: Lets the agency leave one large or small item for you to collect: Kitchen Food Storage in Hokkaido.
+- **Agency Pickup - Hokkaido - Morgue Storage**: Lets the agency leave one large or small item for you to collect: Morgue Storage in Hokkaido.
+- **Agency Pickup - Hokkaido - Mountain Path**: Lets the agency leave one large or small item for you to collect: Mountain Path in Hokkaido.
+- **Agency Pickup - Isle of Sgail - Chapel**: Lets the agency leave one large or small item for you to collect: Chapel in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Cistern**: Lets the agency leave one large or small item for you to collect: Cistern in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Gallery Stairwell**: Lets the agency leave one large or small item for you to collect: Gallery Stairwell in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Gatehouse**: Lets the agency leave one large or small item for you to collect: Gatehouse in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Hyperborean Showrooms**: Lets the agency leave one large or small item for you to collect: Hyperborean Showrooms in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Kitchen**: Lets the agency leave one large or small item for you to collect: Kitchen in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Morgue**: Lets the agency leave one large or small item for you to collect: Morgue in Isle of Sgail.
+- **Agency Pickup - Isle of Sgail - Warehouse**: Lets the agency leave one large or small item for you to collect: Warehouse in Isle of Sgail.
+- **Agency Pickup - Marrakesh - Consulate Parking Garage**: Lets the agency leave one large or small item for you to collect: Consulate Parking Garage in Marrakesh.
+- **Agency Pickup - Marrakesh - Old Headmaster's Terrace**: Lets the agency leave one large or small item for you to collect: Old Headmaster's Terrace in Marrakesh.
+- **Agency Pickup - Marrakesh - School Gate**: Lets the agency leave one large or small item for you to collect: School Gate in Marrakesh.
+- **Agency Pickup - Marrakesh - West Bazaar Rooftops**: Lets the agency leave one large or small item for you to collect: West Bazaar Rooftops in Marrakesh.
+- **Agency Pickup - Mendoza - Barrel Room**: Lets the agency leave one large or small item for you to collect: Barrel Room in Mendoza.
+- **Agency Pickup - Mendoza - Grapefield Shed**: Lets the agency leave one large or small item for you to collect: Grapefield Shed in Mendoza.
+- **Agency Pickup - Mendoza - Steel Tanks**: Lets the agency leave one large or small item for you to collect: Steel Tanks in Mendoza.
+- **Agency Pickup - Mendoza - Villa Attic**: Lets the agency leave one large or small item for you to collect: Villa Attic in Mendoza.
+- **Agency Pickup - Miami - Backstage Truck**: Lets the agency leave one large or small item for you to collect: Backstage Truck in Miami.
+- **Agency Pickup - Miami - Boat Rental Hut**: Lets the agency leave one large or small item for you to collect: Boat Rental Hut in Miami.
+- **Agency Pickup - Miami - Kronstadt Storage Area**: Lets the agency leave one large or small item for you to collect: Kronstadt Storage Area in Miami.
+- **Agency Pickup - Miami - Parkside Food Stands**: Lets the agency leave one large or small item for you to collect: Parkside Food Stands in Miami.
+- **Agency Pickup - Miami - Pit Building Locker Room**: Lets the agency leave one large or small item for you to collect: Pit Building Locker Room in Miami.
+- **Agency Pickup - Miami - Thwack Paddock**: Lets the agency leave one large or small item for you to collect: Thwack Paddock in Miami.
+- **Agency Pickup - Mumbai - Carpark**: Lets the agency leave one large or small item for you to collect: Carpark in Mumbai.
+- **Agency Pickup - Mumbai - Construction site**: Lets the agency leave one large or small item for you to collect: Construction site in Mumbai.
+- **Agency Pickup - Mumbai - Mumbai Laundry**: Lets the agency leave one large or small item for you to collect: Mumbai Laundry in Mumbai.
+- **Agency Pickup - Mumbai - Rooftop North**: Lets the agency leave one large or small item for you to collect: Rooftop North in Mumbai.
+- **Agency Pickup - Mumbai - Rooftop South**: Lets the agency leave one large or small item for you to collect: Rooftop South in Mumbai.
+- **Agency Pickup - Mumbai - The Hill**: Lets the agency leave one large or small item for you to collect: The Hill in Mumbai.
+- **Agency Pickup - Mumbai - Train Tracks**: Lets the agency leave one large or small item for you to collect: Train Tracks in Mumbai.
+- **Agency Pickup - Mumbai - Train yard**: Lets the agency leave one large or small item for you to collect: Train yard in Mumbai.
+- **Agency Pickup - New York - Executive Floor**: Lets the agency leave one large or small item for you to collect: Executive Floor in New York.
+- **Agency Pickup - New York - First Floor Janitor Room**: Lets the agency leave one large or small item for you to collect: First Floor Janitor Room in New York.
+- **Agency Pickup - New York - Vault's Loading Bay**: Lets the agency leave one large or small item for you to collect: Vault's Loading Bay in New York.
+- **Agency Pickup - Paris - Empty Attic Room**: Lets the agency leave one large or small item for you to collect: Empty Attic Room in Paris.
+- **Agency Pickup - Paris - Logistics Trailer**: Lets the agency leave one large or small item for you to collect: Logistics Trailer in Paris.
+- **Agency Pickup - Paris - Shed**: Lets the agency leave one large or small item for you to collect: Shed in Paris.
+- **Agency Pickup - Santa Fortuna - Coca Fields**: Lets the agency leave one large or small item for you to collect: Coca Fields in Santa Fortuna.
+- **Agency Pickup - Santa Fortuna - Construction Site**: Lets the agency leave one large or small item for you to collect: Construction Site in Santa Fortuna.
+- **Agency Pickup - Santa Fortuna - Village Construction Building**: Lets the agency leave one large or small item for you to collect: Village Construction Building in Santa Fortuna.
+- **Agency Pickup - Santa Fortuna - Wine cellar**: Lets the agency leave one large or small item for you to collect: Wine cellar in Santa Fortuna.
+- **Agency Pickup - Sapienza - Café Basement**: Lets the agency leave one large or small item for you to collect: Café Basement in Sapienza.
+- **Agency Pickup - Sapienza - Ether Field Lab**: Lets the agency leave one large or small item for you to collect: Ether Field Lab in Sapienza.
+- **Agency Pickup - Sapienza - Sapienza Ruins**: Lets the agency leave one large or small item for you to collect: Sapienza Ruins in Sapienza.
+- **Agency Pickup - Sapienza - Sewers**: Lets the agency leave one large or small item for you to collect: Sewers in Sapienza.
+- **Agency Pickup - Whittleton Creek - Bench**: Lets the agency leave one large or small item for you to collect: Bench in Whittleton Creek.
+- **Agency Pickup - Whittleton Creek - Cassidys Attic**: Lets the agency leave one large or small item for you to collect: Cassidys Attic in Whittleton Creek.
+- **Agency Pickup - Whittleton Creek - Hansons Basement**: Lets the agency leave one large or small item for you to collect: Hansons Basement in Whittleton Creek.
+- **Agency Pickup - Whittleton Creek - Park Shed**: Lets the agency leave one large or small item for you to collect: Park Shed in Whittleton Creek.
+- **Agency Pickup - Whittleton Creek - Treehouse**: Lets the agency leave one large or small item for you to collect: Treehouse in Whittleton Creek.
+- **Hidden Stash - Ambrose Island - Big Tree**: Lets you have one small item hidden for you: Big Tree in Ambrose Island.
+- **Hidden Stash - Ambrose Island - Farah's Place**: Lets you have one small item hidden for you: Farah's Place in Ambrose Island.
+- **Hidden Stash - Ambrose Island - Shrine**: Lets you have one small item hidden for you: Shrine in Ambrose Island.
+- **Hidden Stash - Bangkok - 1st Floor South Wing Balcony**: Lets you have one small item hidden for you: 1st Floor South Wing Balcony in Bangkok.
+- **Hidden Stash - Bangkok - Ground Floor Restaurant Restroom**: Lets you have one small item hidden for you: Ground Floor Restaurant Restroom in Bangkok.
+- **Hidden Stash - Bangkok - Room 102 Bathroom**: Lets you have one small item hidden for you: Room 102 Bathroom in Bangkok.
+- **Hidden Stash - Berlin - Basement Toilet**: Lets you have one small item hidden for you: Basement Toilet in Berlin.
+- **Hidden Stash - Berlin - Biker Garage**: Lets you have one small item hidden for you: Biker Garage in Berlin.
+- **Hidden Stash - Berlin - Projection Bar**: Lets you have one small item hidden for you: Projection Bar in Berlin.
+- **Hidden Stash - Chongqing - Facility Rooftop**: Lets you have one small item hidden for you: Facility Rooftop in Chongqing.
+- **Hidden Stash - Chongqing - Facility Server Supply Room**: Lets you have one small item hidden for you: Facility Server Supply Room in Chongqing.
+- **Hidden Stash - Chongqing - Facility Ventilation Room**: Lets you have one small item hidden for you: Facility Ventilation Room in Chongqing.
+- **Hidden Stash - Chongqing - Restaurant Back Stairwell**: Lets you have one small item hidden for you: Restaurant Back Stairwell in Chongqing.
+- **Hidden Stash - Chongqing - The Laundry**: Lets you have one small item hidden for you: The Laundry in Chongqing.
+- **Hidden Stash - Colorado - Courtyard Shed**: Lets you have one small item hidden for you: Courtyard Shed in Colorado.
+- **Hidden Stash - Colorado - Ground Floor Laundry Room**: Lets you have one small item hidden for you: Ground Floor Laundry Room in Colorado.
+- **Hidden Stash - Colorado - Hay Shed**: Lets you have one small item hidden for you: Hay Shed in Colorado.
+- **Hidden Stash - Colorado - Orchard Road**: Lets you have one small item hidden for you: Orchard Road in Colorado.
+- **Hidden Stash - Colorado - Truck Loading Area**: Lets you have one small item hidden for you: Truck Loading Area in Colorado.
+- **Hidden Stash - Dartmoor - Deliveries**: Lets you have one small item hidden for you: Deliveries in Dartmoor.
+- **Hidden Stash - Dartmoor - Greenhouse**: Lets you have one small item hidden for you: Greenhouse in Dartmoor.
+- **Hidden Stash - Dartmoor - Laundry Room**: Lets you have one small item hidden for you: Laundry Room in Dartmoor.
+- **Hidden Stash - Dartmoor - Library**: Lets you have one small item hidden for you: Library in Dartmoor.
+- **Hidden Stash - Dubai - Atrium Toilet**: Lets you have one small item hidden for you: Atrium Toilet in Dubai.
+- **Hidden Stash - Dubai - Kitchen**: Lets you have one small item hidden for you: Kitchen in Dubai.
+- **Hidden Stash - Dubai - Laundry Room**: Lets you have one small item hidden for you: Laundry Room in Dubai.
+- **Hidden Stash - Haven Island - Buried In Sand**: Lets you have one small item hidden for you: Buried In Sand in Haven Island.
+- **Hidden Stash - Haven Island - Changing Room**: Lets you have one small item hidden for you: Changing Room in Haven Island.
+- **Hidden Stash - Haven Island - Laundry Room**: Lets you have one small item hidden for you: Laundry Room in Haven Island.
+- **Hidden Stash - Haven Island - Restaurant Storage Room**: Lets you have one small item hidden for you: Restaurant Storage Room in Haven Island.
+- **Hidden Stash - Haven Island - Underground Storage Room**: Lets you have one small item hidden for you: Underground Storage Room in Haven Island.
+- **Hidden Stash - Haven Island - Villa Bathroom**: Lets you have one small item hidden for you: Villa Bathroom in Haven Island.
+- **Hidden Stash - Hawkes Bay - Garbage Container**: Lets you have one small item hidden for you: Garbage Container in Hawkes Bay.
+- **Hidden Stash - Hokkaido - Operating Theater Restroom**: Lets you have one small item hidden for you: Operating Theater Restroom in Hokkaido.
+- **Hidden Stash - Hokkaido - Restaurant Restroom**: Lets you have one small item hidden for you: Restaurant Restroom in Hokkaido.
+- **Hidden Stash - Hokkaido - Staff Wardrobe**: Lets you have one small item hidden for you: Staff Wardrobe in Hokkaido.
+- **Hidden Stash - Marrakesh - Carpet Shop**: Lets you have one small item hidden for you: Carpet Shop in Marrakesh.
+- **Hidden Stash - Marrakesh - Consulate Top Floor**: Lets you have one small item hidden for you: Consulate Top Floor in Marrakesh.
+- **Hidden Stash - Marrakesh - Mechanic Shop**: Lets you have one small item hidden for you: Mechanic Shop in Marrakesh.
+- **Hidden Stash - Marrakesh - Shisha Café Restroom**: Lets you have one small item hidden for you: Shisha Café Restroom in Marrakesh.
+- **Hidden Stash - Mendoza - Boathouse**: Lets you have one small item hidden for you: Boathouse in Mendoza.
+- **Hidden Stash - Mendoza - Cinema**: Lets you have one small item hidden for you: Cinema in Mendoza.
+- **Hidden Stash - Mendoza - Dance Floor**: Lets you have one small item hidden for you: Dance Floor in Mendoza.
+- **Hidden Stash - Mendoza - Shrine**: Lets you have one small item hidden for you: Shrine in Mendoza.
+- **Hidden Stash - Mendoza - Villa Basement**: Lets you have one small item hidden for you: Villa Basement in Mendoza.
+- **Hidden Stash - Mendoza - Worker's Bathroom**: Lets you have one small item hidden for you: Worker's Bathroom in Mendoza.
+- **Hidden Stash - Miami - Kronstadt Reception**: Lets you have one small item hidden for you: Kronstadt Reception in Miami.
+- **Hidden Stash - Miami - Podium Storage**: Lets you have one small item hidden for you: Podium Storage in Miami.
+- **Hidden Stash - Miami - Stands Toilet**: Lets you have one small item hidden for you: Stands Toilet in Miami.
+- **Hidden Stash - Mumbai - Balcony Pot**: Lets you have one small item hidden for you: Balcony Pot in Mumbai.
+- **Hidden Stash - Mumbai - Beach**: Lets you have one small item hidden for you: Beach in Mumbai.
+- **Hidden Stash - Mumbai - Channel**: Lets you have one small item hidden for you: Channel in Mumbai.
+- **Hidden Stash - Mumbai - Homeless Tent**: Lets you have one small item hidden for you: Homeless Tent in Mumbai.
+- **Hidden Stash - Mumbai - Meat Market**: Lets you have one small item hidden for you: Meat Market in Mumbai.
+- **Hidden Stash - Mumbai - Old Tyre**: Lets you have one small item hidden for you: Old Tyre in Mumbai.
+- **Hidden Stash - Mumbai - Pottery Market**: Lets you have one small item hidden for you: Pottery Market in Mumbai.
+- **Hidden Stash - Mumbai - Rangan Tower**: Lets you have one small item hidden for you: Rangan Tower in Mumbai.
+- **Hidden Stash - Mumbai - Shoeshop**: Lets you have one small item hidden for you: Shoeshop in Mumbai.
+- **Hidden Stash - Mumbai - Slum Apartment**: Lets you have one small item hidden for you: Slum Apartment in Mumbai.
+- **Hidden Stash - Mumbai - Streets on the Hill**: Lets you have one small item hidden for you: Streets on the Hill in Mumbai.
+- **Hidden Stash - Mumbai - Washing Stalls**: Lets you have one small item hidden for you: Washing Stalls in Mumbai.
+- **Hidden Stash - New York - Deposit Box**: Lets you have one small item hidden for you: Deposit Box in New York.
+- **Hidden Stash - New York - Second Floor Bathroom**: Lets you have one small item hidden for you: Second Floor Bathroom in New York.
+- **Hidden Stash - New York - Waiting Area Bathroom**: Lets you have one small item hidden for you: Waiting Area Bathroom in New York.
+- **Hidden Stash - Paris - First Floor Apartments**: Lets you have one small item hidden for you: First Floor Apartments in Paris.
+- **Hidden Stash - Paris - Pantry**: Lets you have one small item hidden for you: Pantry in Paris.
+- **Hidden Stash - Paris - Top Floor Bathroom**: Lets you have one small item hidden for you: Top Floor Bathroom in Paris.
+- **Hidden Stash - Santa Fortuna - Caves**: Lets you have one small item hidden for you: Caves in Santa Fortuna.
+- **Hidden Stash - Santa Fortuna - Fishing village**: Lets you have one small item hidden for you: Fishing village in Santa Fortuna.
+- **Hidden Stash - Santa Fortuna - Hostel**: Lets you have one small item hidden for you: Hostel in Santa Fortuna.
+- **Hidden Stash - Santa Fortuna - Jungle**: Lets you have one small item hidden for you: Jungle in Santa Fortuna.
+- **Hidden Stash - Sapienza - Confessional Booth**: Lets you have one small item hidden for you: Confessional Booth in Sapienza.
+- **Hidden Stash - Sapienza - Mansion Garage**: Lets you have one small item hidden for you: Mansion Garage in Sapienza.
+- **Hidden Stash - Sapienza - Mansion Pantry**: Lets you have one small item hidden for you: Mansion Pantry in Sapienza.
+- **Hidden Stash - Whittleton Creek - Battys Garden**: Lets you have one small item hidden for you: Battys Garden in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - Creek Shed**: Lets you have one small item hidden for you: Creek Shed in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - Helens Garage**: Lets you have one small item hidden for you: Helens Garage in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - House For Sale**: Lets you have one small item hidden for you: House For Sale in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - Janus Kitchen**: Lets you have one small item hidden for you: Janus Kitchen in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - Lewinskys House**: Lets you have one small item hidden for you: Lewinskys House in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - Park**: Lets you have one small item hidden for you: Park in Whittleton Creek.
+- **Hidden Stash - Whittleton Creek - R. Cross Driveway**: Lets you have one small item hidden for you: R. Cross Driveway in Whittleton Creek.
+- **Starting Location - Ambrose Island - Central Social Hub**: Lets you start the Ambrose Island mission from here: Central Social Hub.
+- **Starting Location - Ambrose Island - Militia Camp**: Lets you start the Ambrose Island mission from here: Militia Camp.
+- **Starting Location - Ambrose Island - Pirate Camp**: Lets you start the Ambrose Island mission from here: Pirate Camp.
+- **Starting Location - Ambrose Island - Shrine**: Lets you start the Ambrose Island mission from here: Shrine.
+- **Starting Location - Ambrose Island - Stilt Village**: Lets you start the Ambrose Island mission from here: Stilt Village.
+- **Starting Location - Bangkok - 47's Suite**: Lets you start the Bangkok mission from here: 47's Suite.
+- **Starting Location - Bangkok - Undercover at the Himmapan Bar**: Lets you start the Bangkok mission from here: Undercover at the Himmapan Bar.
+- **Starting Location - Bangkok - Undercover by the Security Hut**: Lets you start the Bangkok mission from here: Undercover by the Security Hut.
+- **Starting Location - Bangkok - Undercover in the 2nd Floor Hallway**: Lets you start the Bangkok mission from here: Undercover in the 2nd Floor Hallway.
+- **Starting Location - Bangkok - Undercover in the Linen Room**: Lets you start the Bangkok mission from here: Undercover in the Linen Room.
+- **Starting Location - Bangkok - Undercover in the Restaurant Kitchen**: Lets you start the Bangkok mission from here: Undercover in the Restaurant Kitchen.
+- **Starting Location - Bangkok - Undercover in the Side Garden**: Lets you start the Bangkok mission from here: Undercover in the Side Garden.
+- **Starting Location - Berlin - Biker Hangout**: Lets you start the Berlin mission from here: Biker Hangout.
+- **Starting Location - Berlin - Chill Out**: Lets you start the Berlin mission from here: Chill Out.
+- **Starting Location - Berlin - Club Entrance**: Lets you start the Berlin mission from here: Club Entrance.
+- **Starting Location - Berlin - Directors Commentary - Mission Introduction**: Lets you start the Berlin mission from here: Directors Commentary - Mission Introduction.
+- **Starting Location - Berlin - DJ Booth**: Lets you start the Berlin mission from here: DJ Booth.
+- **Starting Location - Berlin - Projection Bar**: Lets you start the Berlin mission from here: Projection Bar.
+- **Starting Location - Berlin - Radio Tower**: Lets you start the Berlin mission from here: Radio Tower.
+- **Starting Location - Carpathian Mountains - Laboratory**: Lets you start the Carpathian Mountains mission from here: Laboratory.
+- **Starting Location - Carpathian Mountains - Outdoors**: Lets you start the Carpathian Mountains mission from here: Outdoors.
+- **Starting Location - Chongqing - Balcony**: Lets you start the Chongqing mission from here: Balcony.
+- **Starting Location - Chongqing - Directors Commentary - Mission Introduction**: Lets you start the Chongqing mission from here: Directors Commentary - Mission Introduction.
+- **Starting Location - Chongqing - Facility Locker Room**: Lets you start the Chongqing mission from here: Facility Locker Room.
+- **Starting Location - Chongqing - Facility Rooftop**: Lets you start the Chongqing mission from here: Facility Rooftop.
+- **Starting Location - Chongqing - Restaurant Kitchen**: Lets you start the Chongqing mission from here: Restaurant Kitchen.
+- **Starting Location - Chongqing - River-side Walkway**: Lets you start the Chongqing mission from here: River-side Walkway.
+- **Starting Location - Chongqing - The Block**: Lets you start the Chongqing mission from here: The Block.
+- **Starting Location - Colorado - Old Orchard**: Lets you start the Colorado mission from here: Old Orchard.
+- **Starting Location - Colorado - Undercover by the Greenhouse**: Lets you start the Colorado mission from here: Undercover by the Greenhouse.
+- **Starting Location - Colorado - Undercover in the Farm House**: Lets you start the Colorado mission from here: Undercover in the Farm House.
+- **Starting Location - Colorado - Undercover in the Garage**: Lets you start the Colorado mission from here: Undercover in the Garage.
+- **Starting Location - Colorado - Undercover on the Demolition Range**: Lets you start the Colorado mission from here: Undercover on the Demolition Range.
+- **Starting Location - Colorado - Water Tower**: Lets you start the Colorado mission from here: Water Tower.
+- **Starting Location - Colorado - West Bridge**: Lets you start the Colorado mission from here: West Bridge.
+- **Starting Location - Dartmoor - Behind Mansion**: Lets you start the Dartmoor mission from here: Behind Mansion.
+- **Starting Location - Dartmoor - Behind Mansion (Skipped)**: Lets you start the Dartmoor mission from here: Behind Mansion (Skipped).
+- **Starting Location - Dartmoor - Directors Commentary - Mission Introduction**: Lets you start the Dartmoor mission from here: Directors Commentary - Mission Introduction.
+- **Starting Location - Dartmoor - Garden**: Lets you start the Dartmoor mission from here: Garden.
+- **Starting Location - Dartmoor - Library**: Lets you start the Dartmoor mission from here: Library.
+- **Starting Location - Dartmoor - Main Road (Skipped)**: Lets you start the Dartmoor mission from here: Main Road (Skipped).
+- **Starting Location - Dartmoor - Staff Room**: Lets you start the Dartmoor mission from here: Staff Room.
+- **Starting Location - Dartmoor - Zachery's Bedroom**: Lets you start the Dartmoor mission from here: Zachery's Bedroom.
+- **Starting Location - Dubai - Art Installation**: Lets you start the Dubai mission from here: Art Installation.
+- **Starting Location - Dubai - Atrium Lobby**: Lets you start the Dubai mission from here: Atrium Lobby.
+- **Starting Location - Dubai - Directors Commentary - Mission Introduction**: Lets you start the Dubai mission from here: Directors Commentary - Mission Introduction.
+- **Starting Location - Dubai - Guard Room**: Lets you start the Dubai mission from here: Guard Room.
+- **Starting Location - Dubai - Meeting Room**: Lets you start the Dubai mission from here: Meeting Room.
+- **Starting Location - Dubai - Penthouse**: Lets you start the Dubai mission from here: Penthouse.
+- **Starting Location - Haven Island - Private Villa Pier**: Lets you start the Haven Island mission from here: Private Villa Pier.
+- **Starting Location - Haven Island - Resort Gym**: Lets you start the Haven Island mission from here: Resort Gym.
+- **Starting Location - Haven Island - Resort Pier**: Lets you start the Haven Island mission from here: Resort Pier.
+- **Starting Location - Haven Island - Resort Pool Area**: Lets you start the Haven Island mission from here: Resort Pool Area.
+- **Starting Location - Haven Island - Restaurant's Kitchen**: Lets you start the Haven Island mission from here: Restaurant's Kitchen.
+- **Starting Location - Hawkes Bay - Beach**: Lets you start the Hawkes Bay mission from here: Beach.
+- **Starting Location - Hawkes Bay - Office**: Lets you start the Hawkes Bay mission from here: Office.
+- **Starting Location - Hokkaido - Infiltrating Along the Mountain Path**: Lets you start the Hokkaido mission from here: Infiltrating Along the Mountain Path.
+- **Starting Location - Hokkaido - Infiltrating below the Helipad**: Lets you start the Hokkaido mission from here: Infiltrating below the Helipad.
+- **Starting Location - Hokkaido - Morgue**: Lets you start the Hokkaido mission from here: Morgue.
+- **Starting Location - Hokkaido - Restaurant**: Lets you start the Hokkaido mission from here: Restaurant.
+- **Starting Location - Hokkaido - Spa**: Lets you start the Hokkaido mission from here: Spa.
+- **Starting Location - Hokkaido - Undercover in the Garden**: Lets you start the Hokkaido mission from here: Undercover in the Garden.
+- **Starting Location - Hokkaido - Undercover in the Kitchen**: Lets you start the Hokkaido mission from here: Undercover in the Kitchen.
+- **Starting Location - Hokkaido - Undercover in the Operating Theater**: Lets you start the Hokkaido mission from here: Undercover in the Operating Theater.
+- **Starting Location - Hokkaido - Undercover in the Staff Quarters**: Lets you start the Hokkaido mission from here: Undercover in the Staff Quarters.
+- **Starting Location - Isle of Sgail - Architects' Lounge**: Lets you start the Isle of Sgail mission from here: Architects' Lounge.
+- **Starting Location - Isle of Sgail - Chapel**: Lets you start the Isle of Sgail mission from here: Chapel.
+- **Starting Location - Isle of Sgail - Gallery**: Lets you start the Isle of Sgail mission from here: Gallery.
+- **Starting Location - Isle of Sgail - Keep**: Lets you start the Isle of Sgail mission from here: Keep.
+- **Starting Location - Isle of Sgail - Kitchens**: Lets you start the Isle of Sgail mission from here: Kitchens.
+- **Starting Location - Isle of Sgail - Reception Area**: Lets you start the Isle of Sgail mission from here: Reception Area.
+- **Starting Location - Isle of Sgail - Warehouse**: Lets you start the Isle of Sgail mission from here: Warehouse.
+- **Starting Location - Marrakesh - Consulate Parking Garage**: Lets you start the Marrakesh mission from here: Consulate Parking Garage.
+- **Starting Location - Marrakesh - Lamp Store Rooftop**: Lets you start the Marrakesh mission from here: Lamp Store Rooftop.
+- **Starting Location - Marrakesh - School Alley**: Lets you start the Marrakesh mission from here: School Alley.
+- **Starting Location - Marrakesh - Undercover at the Snail Stand**: Lets you start the Marrakesh mission from here: Undercover at the Snail Stand.
+- **Starting Location - Marrakesh - Undercover in the Consulate**: Lets you start the Marrakesh mission from here: Undercover in the Consulate.
+- **Starting Location - Marrakesh - Undercover in the Courtyard Club**: Lets you start the Marrakesh mission from here: Undercover in the Courtyard Club.
+- **Starting Location - Marrakesh - Undercover in Zaydan's Compound**: Lets you start the Marrakesh mission from here: Undercover in Zaydan's Compound.
+- **Starting Location - Marrakesh - Undercover on the West Bazaar Rooftop**: Lets you start the Marrakesh mission from here: Undercover on the West Bazaar Rooftop.
+- **Starting Location - Mendoza - Dining Area**: Lets you start the Mendoza mission from here: Dining Area.
+- **Starting Location - Mendoza - Directors Commentary - Mission Introduction**: Lets you start the Mendoza mission from here: Directors Commentary - Mission Introduction.
+- **Starting Location - Mendoza - Parking Lot**: Lets you start the Mendoza mission from here: Parking Lot.
+- **Starting Location - Mendoza - Shrine**: Lets you start the Mendoza mission from here: Shrine.
+- **Starting Location - Mendoza - Sniper Spot**: Lets you start the Mendoza mission from here: Sniper Spot.
+- **Starting Location - Mendoza - Tasting Room**: Lets you start the Mendoza mission from here: Tasting Room.
+- **Starting Location - Mendoza - Vineyard**: Lets you start the Mendoza mission from here: Vineyard.
+- **Starting Location - Miami - Dolphin Fountain**: Lets you start the Miami mission from here: Dolphin Fountain.
+- **Starting Location - Miami - Drivers' Lounge**: Lets you start the Miami mission from here: Drivers' Lounge.
+- **Starting Location - Miami - Food Stand**: Lets you start the Miami mission from here: Food Stand.
+- **Starting Location - Miami - Kowoon Pit**: Lets you start the Miami mission from here: Kowoon Pit.
+- **Starting Location - Miami - Kronstadt Bayside Center**: Lets you start the Miami mission from here: Kronstadt Bayside Center.
+- **Starting Location - Miami - Marina**: Lets you start the Miami mission from here: Marina.
+- **Starting Location - Miami - Medical Area**: Lets you start the Miami mission from here: Medical Area.
+- **Starting Location - Miami - Overpass**: Lets you start the Miami mission from here: Overpass.
+- **Starting Location - Miami - Podium**: Lets you start the Miami mission from here: Podium.
+- **Starting Location - Miami - Stands**: Lets you start the Miami mission from here: Stands.
+- **Starting Location - Mumbai - Barge**: Lets you start the Mumbai mission from here: Barge.
+- **Starting Location - Mumbai - Boat**: Lets you start the Mumbai mission from here: Boat.
+- **Starting Location - Mumbai - Chawls**: Lets you start the Mumbai mission from here: Chawls.
+- **Starting Location - Mumbai - Hill**: Lets you start the Mumbai mission from here: Hill.
+- **Starting Location - Mumbai - Laundry**: Lets you start the Mumbai mission from here: Laundry.
+- **Starting Location - Mumbai - Metal Forge**: Lets you start the Mumbai mission from here: Metal Forge.
+- **Starting Location - Mumbai - Photoshoot**: Lets you start the Mumbai mission from here: Photoshoot.
+- **Starting Location - Mumbai - Skywalk**: Lets you start the Mumbai mission from here: Skywalk.
+- **Starting Location - Mumbai - Slums**: Lets you start the Mumbai mission from here: Slums.
+- **Starting Location - Mumbai - Taxi**: Lets you start the Mumbai mission from here: Taxi.
+- **Starting Location - Mumbai - Train**: Lets you start the Mumbai mission from here: Train.
+- **Starting Location - Mumbai - Train yard**: Lets you start the Mumbai mission from here: Train yard.
+- **Starting Location - New York - Audit Hall**: Lets you start the New York mission from here: Audit Hall.
+- **Starting Location - New York - Deposit Box Room**: Lets you start the New York mission from here: Deposit Box Room.
+- **Starting Location - New York - First Floor Mezzanine**: Lets you start the New York mission from here: First Floor Mezzanine.
+- **Starting Location - New York - Garage**: Lets you start the New York mission from here: Garage.
+- **Starting Location - New York - Investment Floor**: Lets you start the New York mission from here: Investment Floor.
+- **Starting Location - Paris - Attic**: Lets you start the Paris mission from here: Attic.
+- **Starting Location - Paris - Palace Garden**: Lets you start the Paris mission from here: Palace Garden.
+- **Starting Location - Paris - Pile-Driver Barge**: Lets you start the Paris mission from here: Pile-Driver Barge.
+- **Starting Location - Paris - Undercover at IAGO Auction**: Lets you start the Paris mission from here: Undercover at IAGO Auction.
+- **Starting Location - Paris - Undercover in AV Center**: Lets you start the Paris mission from here: Undercover in AV Center.
+- **Starting Location - Paris - Undercover in Dressing Area**: Lets you start the Paris mission from here: Undercover in Dressing Area.
+- **Starting Location - Paris - Undercover in Kitchen**: Lets you start the Paris mission from here: Undercover in Kitchen.
+- **Starting Location - Paris - Undercover in Locker Room**: Lets you start the Paris mission from here: Undercover in Locker Room.
+- **Starting Location - Santa Fortuna - Coca Fields**: Lets you start the Santa Fortuna mission from here: Coca Fields.
+- **Starting Location - Santa Fortuna - Construction Site**: Lets you start the Santa Fortuna mission from here: Construction Site.
+- **Starting Location - Santa Fortuna - Mansion Basement**: Lets you start the Santa Fortuna mission from here: Mansion Basement.
+- **Starting Location - Santa Fortuna - Shaman's Hut**: Lets you start the Santa Fortuna mission from here: Shaman's Hut.
+- **Starting Location - Santa Fortuna - Submarine Cave**: Lets you start the Santa Fortuna mission from here: Submarine Cave.
+- **Starting Location - Santa Fortuna - Village Bar**: Lets you start the Santa Fortuna mission from here: Village Bar.
+- **Starting Location - Santa Fortuna - Village Hostel**: Lets you start the Santa Fortuna mission from here: Village Hostel.
+- **Starting Location - Sapienza - Church Morgue**: Lets you start the Sapienza mission from here: Church Morgue.
+- **Starting Location - Sapienza - Harbor**: Lets you start the Sapienza mission from here: Harbor.
+- **Starting Location - Sapienza - ICA Safe House**: Lets you start the Sapienza mission from here: ICA Safe House.
+- **Starting Location - Sapienza - Main Square Tower**: Lets you start the Sapienza mission from here: Main Square Tower.
+- **Starting Location - Sapienza - Sapienza Ruins**: Lets you start the Sapienza mission from here: Sapienza Ruins.
+- **Starting Location - Sapienza - Undercover as Security Staff**: Lets you start the Sapienza mission from here: Undercover as Security Staff.
+- **Starting Location - Sapienza - Undercover in Field Lab**: Lets you start the Sapienza mission from here: Undercover in Field Lab.
+- **Starting Location - Sapienza - Undercover in Mansion Garden**: Lets you start the Sapienza mission from here: Undercover in Mansion Garden.
+- **Starting Location - Sapienza - Undercover in Mansion Kitchen**: Lets you start the Sapienza mission from here: Undercover in Mansion Kitchen.
+- **Starting Location - Whittleton Creek - BBQ Party**: Lets you start the Whittleton Creek mission from here: BBQ Party.
+- **Starting Location - Whittleton Creek - Construction Area**: Lets you start the Whittleton Creek mission from here: Construction Area.
+- **Starting Location - Whittleton Creek - Fumigation**: Lets you start the Whittleton Creek mission from here: Fumigation.
+- **Starting Location - Whittleton Creek - Garbage Removal**: Lets you start the Whittleton Creek mission from here: Garbage Removal.
+- **Starting Location - Whittleton Creek - Suburb Sign**: Lets you start the Whittleton Creek mission from here: Suburb Sign.
+
+## Other
+
+- **Contract Piece**: Has no use in a mission. It counts towards your goal if the goal is to collect contract pieces.

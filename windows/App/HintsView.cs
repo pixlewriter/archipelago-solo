@@ -98,7 +98,7 @@ internal sealed class HintsView : View
         if (!s.ToFind.Any()) all.Children.Add(Ui.Text("Hints you ask for will show up here.", 12.5, Ui.Soft));
         foreach (var h in s.ToFind.OrderBy(h => Board.IsNew(h) ? 0 : 1))
         {
-            var row = Row(h, h.Title(g.Kind), h.Whereabouts(g.Player));
+            AControl row = GuideView.Row(Row(h, h.Title(g.Kind), h.Whereabouts(g.Player)), h.Item, g.Kind, model, window);
             all.Children.Add(Board.IsNew(h) ? new Border { Background = Ui.Faint, CornerRadius = new(7), Padding = new(8), Child = row } : row);
         }
         if (s.Friends.Any()) all.Children.Add(Title("Friends need these from you"));
@@ -127,7 +127,7 @@ internal sealed class HintPicker : UserControl
     private readonly int before;
     private readonly TextBox search = new() { PlaceholderText = "Search items" };
     private readonly ListBox list = new() { Background = Brushes.Transparent, ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()) };
-    private readonly TextBlock none = Ui.Text("", color: Ui.Soft), unsure = Ui.Text("Some of these may not be in this run. Asking for one that isn't uses no points.", 12.5, Ui.Soft), price = Ui.Text("");
+    private readonly TextBlock none = Ui.Text("", color: Ui.Soft), unsure = Ui.Text("Some of these may not be in this run. Asking for one that isn't uses no points.", 12.5, Ui.Soft), price = Ui.Text(""), what = Ui.Text("");
     private readonly WrapPanel groups = new();
     private readonly Button ask;
     private string? group;
@@ -153,8 +153,8 @@ internal sealed class HintPicker : UserControl
         ask = Ui.Button("Get hint", () => { if (Chosen is { } i) _ = model.Attempt(() => model.AskHint(i)); }, main: true);
         var cancel = Ui.Button("Cancel", done);
         (ask.IsDefault, cancel.IsCancel) = (true, true);
-        var grid = new Grid { RowDefinitions = new("Auto,Auto,Auto,*,Auto,Auto"), RowSpacing = 12, Width = 500, Height = 460 };
-        AControl[] all = [Ui.Heading("What are you looking for?", 20), search, groups, new Panel { Children = { list, none } }, unsure, Ui.Spread(10, price, cancel, ask)];
+        var grid = new Grid { RowDefinitions = new("Auto,Auto,Auto,*,Auto,Auto,Auto"), RowSpacing = 12, Width = 500, Height = 500 };
+        AControl[] all = [Ui.Heading("What are you looking for?", 20), search, groups, new Panel { Children = { list, none } }, what, unsure, Ui.Spread(10, price, cancel, ask)];
         for (var i = 0; i < all.Length; i++) { Grid.SetRow(all[i], i); grid.Children.Add(all[i]); }
         Content = grid;
         AttachedToVisualTree += (_, _) => { model.Changed += Update; Update(); search.Focus(); };
@@ -182,6 +182,8 @@ internal sealed class HintPicker : UserControl
                 list.SelectedIndex = items.FindIndex(x => x.i.Id == chosenId);
             }
             (none.Text, none.IsVisible) = (s is null ? "Hints aren't connected right now." : "No item you still need matches that.", items.Count == 0);
+            what.Text = Chosen is { } c ? model.Guide?.Find(c.Name)?.Text ?? "" : "";
+            what.IsVisible = what.Text != "";
             unsure.IsVisible = l is { Known: false };
             (price.Text, price.Foreground) = (Board.Notice ?? Price(s), Board.Notice is null ? Ui.Soft : Ui.Bad);
             ask.Content = Board.Asking is null ? "Get hint" : "Asking…";

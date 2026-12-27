@@ -32,8 +32,12 @@ internal sealed class NewGameView : View
         ToolTip.SetTip(reset, form.Layout.ResetHelp);
         reset.HorizontalAlignment = HorizontalAlignment.Left;
         DockPanel.SetDock(reset, Dock.Bottom);
+        var guide = Ui.Button("Item guide", () => _ = model.Attempt(() => window.ShowGuide(form.Game)));
+        ToolTip.SetTip(guide, "What every item in this game does");
+        (guide.HorizontalAlignment, guide.Margin) = (HorizontalAlignment.Left, new(0, 8, 0, 8));
+        DockPanel.SetDock(guide, Dock.Bottom);
         var left = new DockPanel { Margin = new(12) };
-        left.Children.AddRange([reset, new ScrollViewer { Content = sidebar }]);
+        left.Children.AddRange([reset, guide, new ScrollViewer { Content = sidebar }]);
         var side = new Border { Width = 185, Background = Ui.Panel, Child = left };
         DockPanel.SetDock(side, Dock.Left);
         DockPanel.SetDock(footer, Dock.Bottom);

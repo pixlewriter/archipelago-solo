@@ -162,6 +162,12 @@ public sealed class MainWindow : Window
         (cover.Child, cover.IsVisible) = (box, true);
     }
 
+    internal async Task ShowGuide(GameKind k, Game? run = null, int? item = null)
+    {
+        // Something else may have come up while it loaded.
+        if (await model.OpenGuide(k, run, item) is { } p && !cover.IsVisible) ShowDialog(new GuideView(p, CloseDialog));
+    }
+
     internal void CloseDialog()
     {
         (asking, cover.Child, cover.IsVisible, page.IsEnabled) = (null, null, false, true);

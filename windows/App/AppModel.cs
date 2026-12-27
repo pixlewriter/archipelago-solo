@@ -39,6 +39,9 @@ public sealed class AppModel : IDisposable
     /// Opens a web page. Samples and tests replace it.
     internal Action<string> Browse = page => { using var p = Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); };
     internal TimeSpan BrowserWait = TimeSpan.FromSeconds(3);
+    /// What the items in the run being played do.
+    public ItemGuide? Guide { get; private set; }
+    public bool GuideFailed { get; private set; }
     public SettingsForm? Form { get; private set; }
     /// The run whose spoiler log is open.
     public (Game Game, SpoilerLog Log)? Spoiler { get; private set; }
@@ -73,7 +76,8 @@ public sealed class AppModel : IDisposable
         string[] site = !storage.IsReal && at >= 0 && at + 1 < arguments.Length ? ["--site", arguments[at + 1]] : [];
         config = config with { RelayCommand = [.. config.RelayCommand, .. site] };
         var services = new LiveServices(config, new WindowsPrograms(config.Python));  // also makes the log folder
-        var helper = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "helper.log"));
+        var helper = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "helper.log"))
+            { Balatro = () => Live.Steam.Game("Balatro", "Balatro.exe") is { } f ? Path.Combine(f, "Balatro.exe") : null };
         var web = new HelperClient(config.Python, Path.Combine(AppContext.BaseDirectory, "helper", "solo_helper.py"), Path.Combine(logs, "website.log"), site);
         return new(helper, services, new(storage.Runs, storage.Support, helper, RecycleBin.Move, web), new Overlays(),
             Path.Combine(config.PeacockFolder, "plugins", "archipelago.plugin.js"), HitmanExtras.CurrentContract);
@@ -288,7 +292,7 @@ public sealed class AppModel : IDisposable
     {
         if (!IsPlaying || Sequence.Game is not { } g)
         {
-            if (feedGame is not null) { feedGame = null; extrasOn = false; extras.Stop(); Feed.Clear(); Hints.Clear(); }
+            if (feedGame is not null) { feedGame = null; extrasOn = false; extras.Stop(); Guide = null; Feed.Clear(); Hints.Clear(); }
             return;
         }
         if (feedGame != g.Id)
@@ -297,8 +301,9 @@ public sealed class AppModel : IDisposable
             extrasOn = false;
             extras.Stop();
             Feed.Clear();
+            Guide = null;
             Hints.Clear();
-            _ = Attempt(() => LoadHintList(g));
+            _ = Attempt(async () => { await LoadHintList(g); await LoadGuide(g); });
             await LoadReceived(g);
             if (feedGame != g.Id) return;
         }
@@ -311,10 +316,44 @@ public sealed class AppModel : IDisposable
 
     private void ReadHints(Game g) => Hints.ReadFile(Services.HearsHints && Sequence.Parts[Part.Server] == PartState.Running ? Services.HintLog(g.IsShared) : null);
 
+    /// Only whoever created a shared run has its file.
+    private static string? FileOf(Game g) => g.Room?.Mine != false && File.Exists(g.GameFile) ? g.GameFile : null;
+
+    private async Task LoadGuide(Game g)
+    {
+        GuideFailed = false;
+        ItemGuide? l = null;
+        try { l = await helper.Guide(g.Kind, FileOf(g), g.Room?.Slot ?? 1); } catch (Exception) { }  // the screen says so
+        if (feedGame != g.Id) return;
+        (Guide, GuideFailed) = (l, l is null);
+        Tell();
+    }
+
+    public async Task RetryGuide()
+    {
+        if (Sequence.Game is { } g && feedGame == g.Id && Guide is null) await LoadGuide(g);
+    }
+
+    private static Dictionary<string, int> Count(IEnumerable<LogItem> items) => items.GroupBy(i => i.Item).ToDictionary(x => x.Key, x => x.Count());
+    /// Copies of each item received in the run being played.
+    internal Dictionary<string, int> Have() => Count(Feed.Items);
+
+    /// The guide for a game, or for one run with what the player has. Null after a problem, which is then on screen.
+    internal async Task<GuidePage?> OpenGuide(GameKind k, Game? g, int? item)
+    {
+        try
+        {
+            if (g is not null && feedGame == g.Id && Guide is { } now) return new(k, g, now, Have(), item);
+            var l = await helper.Guide(k, g is null ? null : FileOf(g), g?.Room?.Slot ?? 1);
+            var has = g is null ? [] : feedGame == g.Id ? Have() : Count(g.IsShared ? Shared.GetValueOrDefault(g.Id)?.Received.Items ?? [] : (await helper.ReceivedIn(g.GameFile, k)).Items);
+            return new(k, g, l, has, item);
+        }
+        catch (Exception e) { Message = $"The item guide couldn't be opened. {e.Message}"; return null; }
+    }
+
     private async Task LoadHintList(Game g)
     {
-        // Only whoever created a shared run has its file.
-        var file = g.Room?.Mine != false && File.Exists(g.GameFile) ? g.GameFile : null;
+        var file = FileOf(g);
         HintList? l = null;
         try { l = await helper.HintItems(file, g.Kind, g.Room?.Slot ?? 1); } catch (Exception) { }  // the screen says so
         if (feedGame == g.Id) Hints.SetList(l);

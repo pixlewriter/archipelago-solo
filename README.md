@@ -21,6 +21,7 @@ Works with **HITMAN World of Assassination, Balatro, Stardew Valley, Terraria an
 - See the connection and every item you receive.
 - Read the spoiler log in the app: search it, see what's left, or follow a walkthrough.
 - Ask for a hint when you're stuck, and see where to look.
+- Look up what any item does, including each step of the progressive ones.
 - Share a game with friends in an online room, whatever games they play.
 - Each run of Balatro, Stardew Valley, Terraria and shapez has its own save folder.
 
@@ -105,6 +106,16 @@ still need, and the app shows which check gives it.
 - **If the connection drops while you ask,** the app doesn't ask again by itself, so you never pay twice. Check your
   hints first.
 
+## What items do
+
+The **item guide** explains every item in all five games. Open it from **New game**, from a run's **…** menu, or while you
+play. For a run it also shows how many you have and what the next copy of a progressive item gives. You can also click an
+item under **Received** or **Hints**.
+
+The same descriptions are here: [Balatro](docs/items/balatro.md), [HITMAN](docs/items/hitman.md),
+[shapez](docs/items/shapez.md), [Stardew Valley](docs/items/stardew.md) and [Terraria](docs/items/terraria.md).
+Balatro's own wording is only in the app, which reads it from your copy of the game.
+
 ## Playing with friends
 
 Everyone plays their own game, and things you find can unlock items for someone else. The game is kept in a
@@ -140,6 +151,7 @@ Commands:
     scripts/all-tests.sh         every test suite
     scripts/demo-pictures.sh     a picture of every screen, using sample data
     scripts/saves.py             checks that trying a game leaves the normal saves alone
+    scripts/item-pages.py        writes docs/items again after a description changes
     scripts/build.sh             builds the app and its zip into build/
     scripts/local-website.sh     Archipelago's own website, on this computer only
 

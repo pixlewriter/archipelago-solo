@@ -21,6 +21,8 @@ public interface IHelper
     Task<RoomLookup> RoomAt(string link) => throw None;
     /// What the player can ask a hint for. Without the run's file, that is everything in the game.
     Task<HintList> HintItems(string? gameFile, GameKind k, int slot) => throw None;
+    /// What every item does. With the run's file, also how many of each are in it.
+    Task<ItemGuide> Guide(GameKind k, string? gameFile, int slot) => throw None;
     Task<RoomLookup.Player[]> PlayersIn(string file) => throw None;
     Task Export(Settings s, GameKind k, OwnPlayer player, string to) => throw None;
     Task<MadeSharedGame> GenerateShared(Settings s, GameKind k, OwnPlayer player, string[] friends, string into) => throw None;
@@ -38,6 +40,8 @@ public sealed record MadeGame(string File, string Player);
 /// If the helper dies, waiting requests fail and the next one starts a new helper.
 public sealed class HelperClient(string python, string script, string? log = null, params string[] arguments) : IHelper, IDisposable
 {
+    /// Where Balatro is, for the item guide. The game's own wording is read from the player's copy.
+    public Func<string?>? Balatro { get; init; }
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
     private readonly Lock gate = new();
     private Process? process;
@@ -57,6 +61,7 @@ public sealed class HelperClient(string python, string script, string? log = nul
         [property: JsonPropertyName("path")] string? Path = null,
         [property: JsonPropertyName("name")] string? Name = null,
         [property: JsonPropertyName("shared_deaths")] bool? SharedDeaths = null,
+        [property: JsonPropertyName("balatro")] string? Balatro = null,
         [property: JsonPropertyName("files")] string[]? Files = null,
         [property: JsonPropertyName("session_file")] string? SessionFile = null);
     private sealed record FilePlayers(RoomLookup.Player[] Players);
@@ -77,6 +82,8 @@ public sealed class HelperClient(string python, string script, string? log = nul
     public Task<MissingChecks> MissingInRoom(string run, GameKind k) => Ask<MissingChecks>("missing", new(k, RunDir: run));
     public Task<SharedState> SharedIn(string run, GameKind k) => Ask<SharedState>("shared", new(k, RunDir: run));
     public Task<HintList> HintItems(string? gameFile, GameKind k, int slot) => Ask<HintList>("hint_items", new(k, GameFile: gameFile, Slot: slot));
+    public Task<ItemGuide> Guide(GameKind k, string? gameFile, int slot) =>
+        Ask<ItemGuide>("guide", new(k, GameFile: gameFile, Slot: slot, Balatro: k == GameKind.Balatro ? Balatro?.Invoke() : null));
     public Task<RoomLookup> RoomAt(string link) => Ask<RoomLookup>("room", new(Link: link));
     public async Task<RoomLookup.Player[]> PlayersIn(string file) => (await Ask<FilePlayers>("player_file", new(Path: file))).Players;
     public Task Export(Settings s, GameKind k, OwnPlayer player, string to) =>
