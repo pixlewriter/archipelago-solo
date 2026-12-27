@@ -55,7 +55,7 @@ class Solo(unittest.TestCase):
     def test_asking(self):
         p = self.listen()
         self.assertTrue(until(self.state))
-        self.assertEqual(self.state(), {"points": 0, "cost": 2, "each": 1, "have": {}, "list": []})
+        self.assertEqual(self.state(), {"points": 0, "cost": 2, "each": 1, "percent": 10, "total": 20, "have": {}, "list": []})
         self.earn(1001, 1002)
         self.assertTrue(until(lambda: self.state()["points"] == 2))
         self.assertEqual(self.state()["have"], {"1": 1, "2": 1})
@@ -66,6 +66,20 @@ class Solo(unittest.TestCase):
         self.earn(1009)
         self.assertTrue(until(lambda: self.state()["list"][0]["found"]))
         self.assertNotIn(" playing ", self.log.read_text())  # or the app would think the game is connected
+
+    def test_the_price_can_change_in_a_run_that_has_begun(self):
+        p = self.listen()
+        self.earn(1001, 1002, 1003, 1004)
+        self.assertTrue(until(lambda: self.state() and self.state()["points"] == 4))
+        self.say(p, "/hint 9")
+        self.assertTrue(until(lambda: self.state()["points"] == 2))
+        self.say(self.server, "/option hint_cost 5")
+        self.assertTrue(until(lambda: self.state()["cost"] == 1))
+        self.assertEqual((self.state()["points"], self.state()["percent"]), (3, 5))  # the hint from before costs less too
+        self.say(self.server, "/option hint_cost 20")
+        self.assertTrue(until(lambda: self.state()["points"] == 0))
+        self.say(self.server, "/option hint_cost 0")
+        self.assertTrue(until(lambda: self.state()["cost"] == 0))
 
     def test_it_comes_back_after_the_server_does(self):
         self.listen()

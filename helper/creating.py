@@ -25,8 +25,26 @@ def failure_reason(output):
     return re.sub(r"^[BSTZ]-\w{8}: ", "", errors[-1].split(": ", 1)[1].strip())
 
 
-def create(files, out_dir):
+# Runs the generator with a hint price for whoever hosts the game. Only this one game gets it: the settings are read, never changed.
+PRICED = """
+import runpy, sys, types
+price, sys.argv = int(sys.argv[1]), sys.argv[2:]
+sys.path.insert(0, "")
+stand_in = types.ModuleType("Main")  # the real one can't be loaded before the generator has begun
+def main(args, seed=None, options=None):
+    del sys.modules["Main"]
+    import Main
+    from settings import get_settings
+    return Main.main(args, seed, dict(options or get_settings().server_options.as_dict()) | {"hint_cost": price})
+stand_in.main = main
+sys.modules["Main"] = stand_in
+runpy.run_path("Generate.py", run_name="__main__")
+"""
+
+
+def create(files, out_dir, hint_cost=None):
     """Runs Archipelago's own generator on the players' files, {file name: text}."""
+    generator = ["Generate.py"] if hint_cost is None else ["-c", PRICED, str(int(hint_cost)), "Generate.py"]
     with tempfile.TemporaryDirectory(prefix="archipelago-solo-") as tmp:
         players, made = Path(tmp) / "players", Path(tmp) / "made"
         players.mkdir()
@@ -35,7 +53,7 @@ def create(files, out_dir):
             (players / name).write_text(text, encoding="utf-8")
         try:
             run = subprocess.run(
-                [sys.executable, "Generate.py", "--player_files_path", str(players), "--outputpath", str(made)],
+                [sys.executable, *generator, "--player_files_path", str(players), "--outputpath", str(made)],
                 cwd=ARCHIPELAGO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, errors="replace", timeout=120 if len(files) == 1 else 300)
         except subprocess.TimeoutExpired:
@@ -141,7 +159,7 @@ def generate_shared(args):
     for n, one in enumerate(names):
         if one.casefold() in [x.casefold() for x in names[:n]]:
             raise ValueError(f"Two players are called {next(x for x in names if x.casefold() == one.casefold())}.")
-    file = create(files, args["out_dir"])
+    file = create(files, args["out_dir"], args.get("hint_cost"))
     slots = players_of(file)
     return {"file": str(file), "seed": file.stem.removeprefix("AP_"), "slot": next(n for n, s in slots if s.name == name),
             "players": [{"name": s.name, "game": s.game} for _, s in slots]}

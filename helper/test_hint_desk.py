@@ -35,7 +35,7 @@ class Desk(unittest.IsolatedAsyncioTestCase):
         await self.sign_in()
         self.assertIn({"cmd": "SetNotify", "keys": [KEY]}, self.sent)
         self.assertIn({"cmd": "Get", "keys": [KEY]}, self.sent)
-        self.assertEqual(self.state(), {"points": 64, "cost": 20, "each": 1, "have": {}, "list": []})
+        self.assertEqual(self.state(), {"points": 64, "cost": 20, "each": 1, "percent": 10, "total": 207, "have": {}, "list": []})
 
     async def test_price(self):
         for checks, percent, price in ((207, 10, 20), (370, 10, 37), (5, 10, 1), (207, 0, 0), (100, 25, 25)):
@@ -45,7 +45,7 @@ class Desk(unittest.IsolatedAsyncioTestCase):
     async def test_the_price_can_change(self):
         await self.sign_in()
         self.desk.hear({"cmd": "RoomUpdate", "hint_cost": 5, "hint_points": 70})
-        self.assertEqual((self.state()["cost"], self.state()["points"]), (10, 70))
+        self.assertEqual([self.state()[k] for k in ("cost", "points", "percent")], [10, 70, 5])
 
     async def test_nothing_is_told_before_the_names_are_known(self):
         await self.sign_in(named=False)

@@ -95,7 +95,7 @@ class HintDesk:
     def show(self):
         if self.hints is None or self.names is None or not self.send:
             return
-        state = {"points": self.points, "cost": self.cost, "each": self.each,
+        state = {"points": self.points, "cost": self.cost, "each": self.each, "percent": self.percent, "total": self.checks,
                  "have": {str(k): n for k, n in collections.Counter(i["item"] for i in self.items if i["location"] >= 0).items()},
                  "list": [self.line(h) for h in sorted(self.hints, key=lambda h: (h["finding_player"], h["location"]))]}
         if state != self.told:

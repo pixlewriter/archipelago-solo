@@ -51,11 +51,11 @@ class Files(Base):
 
 
 class Creating(Base):
-    def make(self, game="terraria", name="Robin", files=(), deaths=False):
+    def make(self, game="terraria", name="Robin", files=(), deaths=False, price=None):
         self.out = self.folder / "out"
         self.out.mkdir(exist_ok=True)
         return creating.generate_shared({"game": game, "settings": self.settings(game), "name": name, "shared_deaths": deaths,
-                                       "files": list(files), "out_dir": str(self.out)})
+                                       "files": list(files), "out_dir": str(self.out)} | ({"hint_cost": price} if price is not None else {}))
 
     def test_a_saved_settings_file_works_for_a_friend(self):
         for game in GAMES:
@@ -71,6 +71,17 @@ class Creating(Base):
         self.assertEqual(made["players"][made["slot"] - 1], {"name": "Zoe", "game": "Terraria"})
         self.assertEqual(sorted(p["name"] for p in made["players"]), ["Alex", "Sam", "Zoe"])
         self.assertEqual(read_game(Path(made["file"]).read_bytes())["slot_info"][made["slot"]].name, "Zoe")
+
+    def test_the_hint_price_is_in_the_game(self):
+        host = creating.ARCHIPELAGO / "host.yaml"
+        before = host.read_bytes()
+        usual = None
+        for price in (None, 5, 0):
+            made = self.make(files=[self.file(SHAPEZ.format("Sam"))], price=price)
+            options = read_game(Path(made["file"]).read_bytes())["server_options"]
+            usual = usual or options
+            self.assertEqual(options, usual if price is None else usual | {"hint_cost": price})
+        self.assertEqual(host.read_bytes(), before)
 
     def test_names_have_to_differ(self):
         with self.assertRaisesRegex(ValueError, "^Two players are called Robin.$"):
