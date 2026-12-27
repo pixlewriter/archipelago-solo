@@ -9,9 +9,26 @@ public sealed class BalatroSetup(string? game, string mods, string world) : IGam
     {
         if (game is null || !File.Exists(Path.Combine(game, "Balatro.exe"))) return "Balatro isn't installed.";
         // Lovely can be installed under either name.
-        if (!new[] { "winmm.dll", "version.dll" }.Any(f => File.Exists(Path.Combine(game, f))) || !File.Exists(Path.Combine(mods, "Steamodded", "version.lua")))
-            return "Balatro's mod loader isn't installed.";
-        return File.Exists(Path.Combine(mods, "BalatroAP", "randomizer.lua")) && File.Exists(world) ? null : "Balatro's Archipelago mod isn't installed.";
+        if (!new[] { "winmm.dll", "version.dll" }.Any(f => File.Exists(Path.Combine(game, f)))) return $"Lovely isn't installed. Put its version.dll in {game}";
+        return MissingMod("Steamodded", "version.lua") ?? MissingMod("BalatroAP", "randomizer.lua")
+            ?? (File.Exists(world) ? null : $"balatro.apworld is missing. Put it in {Path.GetDirectoryName(world)}");
+    }
+
+    /// Mods are known by a file in them, because the downloads unpack into folders with other names.
+    private string? MissingMod(string name, string file)
+    {
+        var folders = Folders(mods);
+        if (folders.Any(f => File.Exists(Path.Combine(f, file)))) return null;
+        // Lovely only looks at the folders right inside the mods folder.
+        var deep = folders.SelectMany(Folders).FirstOrDefault(f => File.Exists(Path.Combine(f, file)));
+        return deep is null ? $"{name} isn't installed. Put its folder in {mods}"
+            : $"{name} is one folder too deep. Move {Path.GetFileName(deep)} out of {Path.GetFileName(Path.GetDirectoryName(deep))}, into {mods}";
+    }
+
+    private static string[] Folders(string inside)
+    {
+        try { return Directory.GetDirectories(inside); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     public void Prepare(Run r, int port)

@@ -49,7 +49,7 @@ Install each game through Steam, then add its Archipelago mod. "Mods" below is
 
 | Game | What to add |
 |---|---|
-| **Balatro** | [Lovely](https://github.com/ethangreen-dev/lovely-injector) (`version.dll`) in the game's folder. [Steamodded](https://github.com/Steamodded/smods) and [BalatroAP](https://github.com/BurndiL/BalatroAP) in `Mods\Balatro`, in folders named `Steamodded` and `BalatroAP`. `balatro.apworld` in `%USERPROFILE%\Archipelago\custom_worlds`. |
+| **Balatro** | [Lovely](https://github.com/ethangreen-dev/lovely-injector) (`version.dll`) in the game's folder. [Steamodded](https://github.com/Steamodded/smods) and [BalatroAP](https://github.com/BurndiL/BalatroAP) in `Mods\Balatro`, each folder right inside it and not in another folder. Your usual mods in `%APPDATA%\Balatro\Mods` aren't used. `balatro.apworld` in `%USERPROFILE%\Archipelago\custom_worlds`. |
 | **Stardew Valley** | [SMAPI](https://smapi.io). [StardewArchipelago](https://github.com/agilbert1412/StardewArchipelago) in `Mods\Stardew Valley`. |
 | **Terraria** | tModLoader, and [the Archipelago mod](https://steamcommunity.com/sharedfiles/filedetails/?id=2922217554) from the Steam Workshop. Recipe Browser, Boss Checklist, Magic Storage and Ore Excavator are optional. |
 | **shapez** | [shapezipelago](https://mod.io/g/shapez/m/shapezipelago) in shapez's normal mods folder, `%APPDATA%\shapez.io\mods`. |

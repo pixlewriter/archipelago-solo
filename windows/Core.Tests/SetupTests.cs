@@ -56,14 +56,26 @@ public sealed class BalatroSetupTests : SetupStage
         Assert.Equal("Balatro isn't installed.", Setup.Missing());
         Dir.Put("Lib/Balatro/Balatro.exe");
         Dir.Put("Mods/Balatro/Steamodded/version.lua");
-        Assert.Equal("Balatro's mod loader isn't installed.", Setup.Missing());
+        Assert.Equal($"Lovely isn't installed. Put its version.dll in {Dir["Lib/Balatro"]}", Setup.Missing());
         Dir.Put("Lib/Balatro/" + loader);
-        Assert.Equal("Balatro's Archipelago mod isn't installed.", Setup.Missing());
+        Assert.Equal($"BalatroAP isn't installed. Put its folder in {Dir["Mods/Balatro"]}", Setup.Missing());
         Dir.Put("Mods/Balatro/BalatroAP/randomizer.lua");
-        Assert.Equal("Balatro's Archipelago mod isn't installed.", Setup.Missing());
+        Assert.Equal($"balatro.apworld is missing. Put it in {Path.GetDirectoryName(Dir["balatro.apworld"])}", Setup.Missing());
         Dir.Put("balatro.apworld");
         Assert.Null(Setup.Missing());
         Assert.Equal("Balatro isn't installed.", new BalatroSetup(null, Dir["Mods/Balatro"], Dir["balatro.apworld"]).Missing());
+    }
+
+    /// The downloads unpack into folders with longer names, and Windows may put those inside another folder.
+    [Fact] public void ModsAreFoundWhateverTheirFoldersAreCalled()
+    {
+        foreach (var f in new[] { "Lib/Balatro/Balatro.exe", "Lib/Balatro/version.dll", "balatro.apworld" }) Dir.Put(f);
+        Assert.Equal($"Steamodded isn't installed. Put its folder in {Dir["Mods/Balatro"]}", Setup.Missing());
+        Dir.Put("Mods/Balatro/smods-main/Steamodded-smods-a1b2c3/version.lua");
+        Assert.Equal($"Steamodded is one folder too deep. Move Steamodded-smods-a1b2c3 out of smods-main, into {Dir["Mods/Balatro"]}", Setup.Missing());
+        Dir.Put("Mods/Balatro/Steamodded-smods-a1b2c3/version.lua");
+        Dir.Put("Mods/Balatro/BalatroAP-main/randomizer.lua");
+        Assert.Null(Setup.Missing());
     }
 
     /// Any open Balatro counts, also one started from Steam.
@@ -181,7 +193,7 @@ public sealed class FreshSetupTests
         var all = Windows.Live.Config(dir["home"], dir["logs"], () => new(Directory.Exists(dir["steam"]) ? dir["steam"] : null)).Setups;
         Assert.Equal("Balatro isn't installed.", all[GameKind.Balatro].Missing());
         dir.Put("steam/steamapps/common/Balatro/Balatro.exe");
-        Assert.Equal("Balatro's mod loader isn't installed.", all[GameKind.Balatro].Missing());
+        Assert.StartsWith("Lovely isn't installed.", all[GameKind.Balatro].Missing());
     }
 
     [Fact] public void SteamInstalledWhileTheAppIsOpenIsFound()

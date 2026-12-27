@@ -180,7 +180,13 @@ class FakeWebsite:
             r.log.close()
             if r.awake:
                 r.crash()
-        self.folder.cleanup()
+        for attempt in range(50):  # on Windows, a server that was just ended can hold its log a moment longer
+            try:
+                return self.folder.cleanup()
+            except PermissionError:
+                if attempt == 49:
+                    raise
+                time.sleep(0.2)
 
     # What tests can do to it
 
