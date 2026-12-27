@@ -39,6 +39,9 @@ public static class T
     /// One helper for tests that only ask about settings, so they don't each load Archipelago.
     public static readonly HelperClient SettingsHelper = RealHelper();
 
+    /// A log another program is still writing to. Windows refuses the usual way of reading it.
+    public static string LiveText(string file) => System.Text.Encoding.UTF8.GetString(SafeFile.ReadOnce(file));
+
     /// A solo run, for tests that only start its server.
     public static Game Solo(string file) => new(Guid.NewGuid(), GameKind.Shapez, "x", "x", default, null, Path.GetDirectoryName(file)!, file, true);
 

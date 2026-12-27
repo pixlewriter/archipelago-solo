@@ -184,7 +184,7 @@ public sealed class SharedRunTests : IDisposable
         var g = await Relay(stage, """{"room": "connecting"}""", """{"room": "connected"}""");
         var s = stage.Services();
         await s.StartServer(g);
-        Assert.Contains("connected", File.ReadAllText(s.Log(Part.Server)));
+        Assert.Contains("connected", T.LiveText(s.Log(Part.Server)));
         Assert.Equal($"--port {stage.Port} --run {g.Folder}", stage.Text("relay events"));
         Assert.Contains(await stage.Services().Leftovers(), l => l.Part == Part.Server && l.Pid == s.ProcessId(Part.Server));
         await s.StopPart(Part.Server);

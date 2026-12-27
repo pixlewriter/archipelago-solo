@@ -62,7 +62,7 @@ jobs:
         shell: pwsh
         run: |
           cd helper
-          & "$HOME\Archipelago\venv\Scripts\python" -W ignore -m unittest -v test_generic.Shapez test_generic.Terraria test_generic.Stardew test_generic.Balatro test_solo_helper.Games.test_missing_lists_unchecked_places_by_name test_solo_helper.Games.test_spoiler_log_reads_every_part test_solo_helper.Games.test_spoiler_text_with_separators_in_names test_relay test_shared test_creating test_website test_hint_desk test_hint_items test_hints test_guide
+          & "$HOME\Archipelago\venv\Scripts\python" -W ignore run_tests.py test_generic. test_solo_helper.Games.test_missing_lists_unchecked_places_by_name test_solo_helper.Games.test_spoiler_log_reads_every_part test_solo_helper.Games.test_spoiler_text_with_separators_in_names test_relay. test_shared. test_creating. test_website. test_hint_desk. test_hint_items. test_hints. test_guide.
       - name: Build the app as the guide says
         if: matrix.part == 'App.Tests'
         shell: bash

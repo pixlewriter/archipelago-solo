@@ -237,7 +237,7 @@ public class HintServiceTests
         Assert.True(await T.Eventually(() => stage.Text("hint events") == "start --name=x\n"));
         Assert.True(await s.AskHint(5));
         Assert.True(await T.Eventually(() => stage.Text("hint events").EndsWith("/hint 5\n")));
-        Assert.True(await T.Eventually(() => File.ReadAllText(s.HintLog(false)).Contains("hints")));
+        Assert.True(await T.Eventually(() => T.LiveText(s.HintLog(false)).Contains("hints")));
         await s.StopPart(Part.Server);
         Assert.Equal("start --name=x\n/hint 5\n/exit\n", stage.Text("hint events"));
         Assert.False(await s.AskHint(5));
