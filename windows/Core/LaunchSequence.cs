@@ -42,6 +42,8 @@ public interface IServices
     Task<bool> AskHint(int item);
     /// Whether something is listening for hints. A listener that stopped can't say so itself.
     bool HearsHints { get; }
+    /// Changes what hints cost in the solo run being played.
+    void SetHintPrice(int percent);
     /// Starts a solo run's listener for hints again.
     Task RestartHints();
     /// Where what is known about hints gets written.
@@ -197,6 +199,14 @@ public sealed class LaunchSequence
             return true;
         }
         catch (Exception e) { Set(p, PartState.Problem(e.Message)); return false; }
+    }
+
+    /// The server is told now, and again whenever it starts.
+    public void SetHintPrice(int percent)
+    {
+        if (Game is not { IsShared: false } g) return;
+        Game = g with { HintPrice = percent };
+        services.SetHintPrice(percent);
     }
 
     public async Task Retry(Part p)

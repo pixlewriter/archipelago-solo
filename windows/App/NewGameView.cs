@@ -25,7 +25,7 @@ internal sealed class NewGameView : View
         sidebar = new(() => section + string.Join('|', form.Sections.Select(s => form.ProblemsIn(s).Any())), Sidebar);
         problems = new(() => string.Join('\n', form.ProblemsIn(section).Select(p => p.Message)), () => Ui.Column(8, [.. form.ProblemsIn(section).Select(p => Problem(p.Message))]));
         title = new(() => section, () => { var t = Ui.Heading(section); t.Margin = new(0, 0, 0, 10); return t; });
-        fields = new(() => section + '\n' + string.Join('\n', form.Fields(section).Select(f => f.Id)), Fields);
+        fields = new(() => section + '\n' + string.Join('\n', form.Fields(section).Select(f => f.Id)) + form.HintPrice + form.Setup.WithFriends, Fields);
         footer = new(() => $"{form.CreationError}|{form.Problems.FirstOrDefault()?.Message}|{form.Summary}|{form.CanPlay}|{form.IsCreating}|{form.IsChecking}|{form.Setup.WithFriends}|{form.Setup.Count}|{form.Setup.Problem}", Footer);
 
         var reset = Ui.Button("Reset", form.Reset);
@@ -89,8 +89,22 @@ internal sealed class NewGameView : View
             var r = new FieldRow(form, f, () => window.ShowDialog(new ItemPicker(form, f, window.CloseDialog)));
             rows.Add(r);
             all.Children.AddRange([r, Ui.Rule()]);
+            if (f.Id == "name") all.Children.AddRange([Price(), Ui.Rule()]);
         }
         return all;
+    }
+
+    private Border Price()
+    {
+        const string Label = "Hint price";
+        var help = form.Setup.WithFriends ? "How many checks earn a hint. Everyone in the room pays the same, and it can't be changed later."
+            : "How many checks earn a hint. You can change this later.";
+        var all = HintPrice.Offered(form.HintPrice);
+        var box = new ComboBox { MinWidth = 150, ItemsSource = all.Select(p => HintPrice.Label(p, null)).ToList(), SelectedIndex = all.IndexOf(form.HintPrice) };
+        AutomationProperties.SetName(box, Label);
+        AutomationProperties.SetHelpText(box, help);
+        box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) form.HintPrice = all[box.SelectedIndex]; };
+        return new() { Padding = new(0, 10), Child = Ui.Spread(20, Ui.Column(2, Ui.Text(Label), Ui.Text(help, 12.5, Ui.Soft)), box) };
     }
 
     private AControl Footer()

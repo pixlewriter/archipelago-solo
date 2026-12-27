@@ -504,6 +504,38 @@ public class ScreenTests
         await s.Until(() => s.Says("Items received") && !s.Says("2 hints ready"));
     });
 
+    [Fact] public Task ChangingThePriceOfHints() => Run(async s =>
+    {
+        static MenuItem Item(IEnumerable<object?> all, string name) => all.OfType<MenuItem>().Single(i => i.Header as string == name);
+        await s.Picker();
+        await s.Model.OpenNewGame(GameKind.Hitman);
+        await s.Until(() => s.Says("Hint price"));
+        var box = s.All<ComboBox>().Single(b => Shown.NameOf(b) == "Hint price");
+        Assert.Equal("10% of checks (usual)", box.SelectedItem);
+        box.SelectedIndex = 2;
+        await s.Until(() => s.Model.Form!.HintPrice == 5 && s.All<ComboBox>().Single(b => Shown.NameOf(b) == "Hint price").SelectedIndex == 2);
+        s.Model.Form!.Reset();
+        await s.Until(() => s.All<ComboBox>().Single(b => Shown.NameOf(b) == "Hint price").SelectedIndex == 3);
+        await Demo.AddSamples(s.Model);
+        await s.Until(() => s.Says("Continue game") && s.Says("Freelancer-style"));
+
+        var more = ((MenuFlyout)s.ButtonNamed("More for Freelancer-style").Flyout!).Items;
+        Assert.True(Item(Item(more, "Hint Price").Items, "10% of checks (usual)").IsChecked);
+        Item(Item(more, "Hint Price").Items, "20% of checks").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await s.Until(() => s.Model.Games.Single(g => g.Name == "Freelancer-style").HintPrice == 20);
+        Assert.Empty(Demo.Prices(s.Model));  // it isn't being played
+        await s.Until(() => Item(Item(((MenuFlyout)s.ButtonNamed("More for Freelancer-style").Flyout!).Items, "Hint Price").Items, "20% of checks").IsChecked);
+
+        await Playing(s, "Freelancer-style");
+        Demo.Hear(s.Model, Demo.State(64, 20));
+        await s.Model.UpdateFeed();
+        s.Click("Hints");
+        await s.Until(() => s.Says("3 hints ready"));
+        Item(((MenuFlyout)s.ButtonNamed("Change price").Flyout!).Items, "5% · 10 checks").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await s.Until(() => Demo.Prices(s.Model).SequenceEqual([5]));
+        Assert.Equal(5, s.Model.Games.Single(g => g.Name == "Freelancer-style").HintPrice);
+    });
+
     [Fact] public Task ChoosingFromAGroup() => Run(async s =>
     {
         await WithRuns(s);

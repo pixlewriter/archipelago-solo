@@ -38,7 +38,10 @@ public sealed class FakeServices : IServices
         return Task.CompletedTask;
     }
     public async Task StartPeacock() { await Task.Yield(); Start(Part.Peacock); }
-    public async Task StartServer(Game g) { await Task.Yield(); if (g.IsShared) Calls.Add("relay"); Start(Part.Server); }
+    public async Task StartServer(Game g) { await Task.Yield(); if (g.IsShared) Calls.Add("relay"); Start(Part.Server); Started.Add(g); }
+    public readonly List<Game> Started = [];
+    public readonly List<int> Prices = [];
+    public void SetHintPrice(int percent) => Prices.Add(percent);
     public Task<bool> AskHint(int item) => Task.FromResult(true);
     public bool HearsHints => true;
     public Task RestartHints() => Task.CompletedTask;

@@ -89,6 +89,7 @@ public sealed partial class LiveServices : IServices
         if (g.IsShared) await WaitForRoom(p);
         await EndHints();
         hintPlayer = g.IsShared ? null : g.Player;
+        if (g.HintPrice is { } price) SetHintPrice(price);
         StartHints();
     }
 
@@ -111,6 +112,12 @@ public sealed partial class LiveServices : IServices
         hints = null;
         h.Send("/exit");
         if (!await Wait(2, () => !h.IsRunning)) await End(h);
+    }
+
+    /// The server would go on with the price it saved. A room has its own.
+    public void SetHintPrice(int percent)
+    {
+        if (hintPlayer is not null && running.GetValueOrDefault(Part.Server) is { IsRunning: true } s) s.Send($"/option hint_cost {percent}");
     }
 
     public async Task RestartHints()

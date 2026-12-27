@@ -245,7 +245,7 @@ public sealed class AppModel : IDisposable
     {
         try
         {
-            var form = new SettingsForm(k, await helper.Describe(k), Store.LastSettings(k), helper, Store.PlayerName);
+            var form = new SettingsForm(k, await helper.Describe(k), Store.LastSettings(k), helper, Store.PlayerName, Store.LastHintPrice);
             foreach (var o in form.UnknownOptions) Trace.WriteLine($"The mod has a setting this app doesn't know: {o}");
             form.Changed += Tell;
             Form = form;
@@ -387,6 +387,12 @@ public sealed class AppModel : IDisposable
     }
 
     public void Rename(Game g, string name) => Change(() => Store.Rename(g, name));
+    /// For a solo run, whether it is being played or not.
+    public void SetHintPrice(Game g, int percent)
+    {
+        Change(() => Store.SetHintPrice(g, percent));
+        if (Sequence.Game?.Id == g.Id) Sequence.SetHintPrice(percent);
+    }
     public void Delete(Game g) => Change(() => Store.Delete(g));
     private void Change(Action work)
     {

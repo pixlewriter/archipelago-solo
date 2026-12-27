@@ -50,8 +50,31 @@ internal sealed class HintsView : View
         var back = new Border { Background = Ui.Bar, CornerRadius = new(3) };
         Grid.SetColumnSpan(back, 2);
         bar.Children.AddRange([back, new Border { Background = Ui.Gold, CornerRadius = new(3) }]);
-        return Ui.Column(8, Ui.Spread(10, words, ask), bar, Ui.Text(Explanation(s), 12.5, Ui.Soft), Board.Notice is { } n ? Notice(n) : null,
+        return Ui.Column(8, Ui.Spread(10, words, ask), bar, Ui.Spread(10, Ui.Text(Explanation(s), 12.5, Ui.Soft), Price(s)), Board.Notice is { } n ? Notice(n) : null,
             Board.ListFailed ? Ui.Spread(10, Notice("The list of items couldn't be loaded."), Ui.Button("Try again", () => _ = model.Attempt(model.RetryHintList))) : null);
+    }
+
+    /// Only in solo runs. Everyone in a room pays the same.
+    private Button? Price(HintState s)
+    {
+        if (Run is not { IsShared: false } g || s.Percent is not { } now) return null;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var i in PriceChoices(now, s.Total, p => model.SetHintPrice(g, p))) menu.Items.Add(i);
+        var b = new Button { Content = "Change price", Flyout = menu, Padding = new(10, 5), FontSize = 12.5 };
+        b.Classes.Add("plain");
+        return b;
+    }
+
+    internal static IEnumerable<AControl> PriceChoices(int now, int? total, Action<int> choose)
+    {
+        foreach (var p in HintPrice.Offered(now))
+        {
+            var i = new MenuItem { Header = HintPrice.Label(p, total), ToggleType = MenuItemToggleType.Radio, IsChecked = p == now };
+            i.Click += (_, _) => { if (p != now) choose(p); };
+            yield return i;
+        }
+        yield return new Separator();
+        yield return new MenuItem { Header = "Hints you already have are counted at the new price.", IsEnabled = false };
     }
 
     internal static TextBlock Notice(string text)

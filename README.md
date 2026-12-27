@@ -93,8 +93,11 @@ you made for the run.
 While you play, open **Hints** beside the items you've received. Press **Ask for a hint**, choose something you
 still need, and the app shows which check gives it.
 
-- **Hints cost points.** Every check earns a point, and a hint costs a tenth of the checks in your run. Archipelago
-  keeps the count, in solo runs too.
+- **Hints cost points.** Every check earns a point, and a hint usually costs a tenth of the checks in your run.
+  Archipelago keeps the count, in solo runs too.
+- **You can choose the price.** Set **Hint price** when you make a run. In a solo run you can change it at any time,
+  with **Change price** in the Hints tab or **Hint Price** in the run's menu. Hints you already have are then counted at
+  the new price. In a shared run, whoever creates the room decides for everyone, and the app can't change it afterward.
 - **Asking for something that isn't left in the run costs nothing.** If you joined someone else's room, the list
   shows everything in your game, because only the creator's app knows what the run contains.
 - **In shared runs** you also see whose game an item is in, and which of your checks a friend is waiting for.

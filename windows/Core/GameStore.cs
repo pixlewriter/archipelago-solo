@@ -28,7 +28,7 @@ public sealed class GameStore : IDisposable
 
     /// Kind and Player are missing in runs made before the Mac app knew other games. Those are HITMAN's.
     private sealed record Info(string Name, [property: JsonConverter(typeof(MacDate))] DateTime Created,
-        [property: JsonConverter(typeof(MacDate))] DateTime? LastPlayed = null, GameKind? Kind = null, string? Player = null);
+        [property: JsonConverter(typeof(MacDate))] DateTime? LastPlayed = null, GameKind? Kind = null, string? Player = null, int? HintPrice = null);
 
     /// Most recently played first. Damaged games come last.
     public IReadOnlyList<Game> Games() => NewestFirst(Directory.GetDirectories(root).Select(Read).OfType<Game>());
@@ -58,7 +58,7 @@ public sealed class GameStore : IDisposable
         var (hasRoom, room) = RoomIn(folder);
         return new(id, info?.Kind ?? GameKind.Hitman, info?.Player ?? "Agent47", info?.Name ?? "Unreadable game",
             info?.Created ?? DateTime.MinValue, info?.LastPlayed, folder, file ?? Path.Combine(folder, "missing.zip"),
-            info is not null && (hasRoom ? room is not null : file is not null) && !damaged.Contains(id), room);
+            info is not null && (hasRoom ? room is not null : file is not null) && !damaged.Contains(id), room, info?.HintPrice);
     }
 
     /// What each room's file said when last read, for when another program holds it.
@@ -78,28 +78,29 @@ public sealed class GameStore : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (true, rooms.GetValueOrDefault(folder)); }
     }
 
-    public async Task<Game> Create(string name, GameKind kind, Settings settings)
+    public async Task<Game> Create(string name, GameKind kind, Settings settings, int? hintPrice = null)
     {
         var game = await Build(name, kind, async folder =>
         {
             var made = await helper.Generate(settings, kind, folder);
             Save(Path.Combine(folder, "settings.json"), settings);
             return made.Player;
-        });
+        }, hintPrice);
         Remember(settings, kind);
+        RememberHintPrice(hintPrice);
         return game;
     }
 
     /// Fills a hidden folder first, then moves it into place, so a half-made game is never listed.
     /// Fill puts the run's files there and gives the player's name.
-    private async Task<Game> Build(string name, GameKind kind, Func<string, Task<string>> fill)
+    private async Task<Game> Build(string name, GameKind kind, Func<string, Task<string>> fill, int? hintPrice = null)
     {
         var draft = Path.Combine(root, $".creating-{Guid.NewGuid():D}");
         Directory.CreateDirectory(draft);
         try
         {
             var player = await fill(draft);
-            Write(new(Clean(name), DateTime.UtcNow, null, kind, player), draft);
+            Write(new(Clean(name), DateTime.UtcNow, null, kind, player, hintPrice), draft);
             var folder = Path.Combine(root, Guid.NewGuid().ToString("D").ToUpperInvariant());
             await SafeFile.Retry(() => { Directory.Move(draft, folder); return true; });
             return Read(folder) is { IsReadable: true } game ? game : throw new SoloException("The new game couldn't be saved.");
@@ -133,6 +134,16 @@ public sealed class GameStore : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    private string HintPriceFile => Path.Combine(support, "hint-price");
+    /// The price the last new run got.
+    public int LastHintPrice => int.TryParse(TextOf(HintPriceFile), out var p) && p is >= 0 and <= 100 ? p : HintPrice.Usual;
+    private void RememberHintPrice(int? p)
+    {
+        if (p is null) return;
+        try { SafeFile.Replace(HintPriceFile, System.Text.Encoding.UTF8.GetBytes($"{p}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     public Task<RoomLookup> RoomAt(string link) => web.RoomAt(link);
 
     /// Adds a run for one player in a room, or gives the one that is there already.
@@ -157,9 +168,10 @@ public sealed class GameStore : IDisposable
             Save(Path.Combine(folder, "player.json"), player);
             Save(RoomFile(folder), new RoomInfo("", "", made.Seed, made.Slot, player.Name, true, made.Players));
             return player.Name;
-        });
+        }, player.HintPrice);
         Remember(settings, kind);
         RememberName(player.Name);
+        RememberHintPrice(player.HintPrice);
         return game;
     }
 
@@ -253,6 +265,12 @@ public sealed class GameStore : IDisposable
     }
 
     public void Rename(Game g, string name) => Update(g, i => i with { Name = Clean(name) });
+    /// For a solo run, at any time. A room's price was decided when it was made.
+    public void SetHintPrice(Game g, int percent)
+    {
+        if (g.IsShared) throw new SoloException("The price of hints in a shared run can't be changed.");
+        Update(g, i => i with { HintPrice = percent });
+    }
     public void MarkPlayed(Game g) => Update(g, i => i with { LastPlayed = DateTime.UtcNow });
     public void Delete(Game g) => recycle(g.Folder);
 

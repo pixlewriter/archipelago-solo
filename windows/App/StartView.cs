@@ -86,6 +86,12 @@ internal sealed class StartView : View
         if (g.IsReadable)
         {
             menu.Items.Add(Item("Rename…", () => window.AskToRename(g)));
+            if (!g.IsShared)
+            {
+                var price = new MenuItem { Header = "Hint Price" };
+                foreach (var i in HintsView.PriceChoices(g.HintPrice ?? HintPrice.Usual, model.Progress.GetValueOrDefault(g.Id)?.Total, p => model.SetHintPrice(g, p))) price.Items.Add(i);
+                menu.Items.Add(price);
+            }
             if (g is { NeedsRoom: false, Room: { } room }) menu.Items.Add(Item("Copy Room Link", () => window.Copy(room.Link)));
             if (model.Store.CanManage(g)) menu.Items.Add(Item("Manage Room in Browser…", () => window.AskToManage(g)));
             if (IsGone(g) && GameStore.CanStartOver(g)) menu.Items.Add(Item("New Game with the Same Players", () => _ = model.Attempt(() => model.StartOver(g))));

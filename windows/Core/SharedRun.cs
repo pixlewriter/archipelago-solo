@@ -6,7 +6,7 @@ namespace ArchipelagoSolo;
 public sealed record SharedPlayer(string Name, string Game);
 
 /// This app's own player in a game that is about to be created.
-public sealed record OwnPlayer(string Name, bool SharedDeaths);
+public sealed record OwnPlayer(string Name, bool SharedDeaths, int? HintPrice = null);
 public sealed record MadeSharedGame(string File, string Seed, int Slot, SharedPlayer[] Players);
 public sealed record MadeRoom(string Room, string Tracker);
 

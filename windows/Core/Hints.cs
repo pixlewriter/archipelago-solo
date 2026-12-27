@@ -28,8 +28,29 @@ public sealed record Hint(int Id, string Item, string Place, string From, string
     internal (string, string, int) Spot => (From, Place, Id);
 }
 
-/// What the player has and what the next hint costs. The server decides all of it. Have counts copies received, by item number.
-public sealed record HintState(int Points, int Cost, int Each, Dictionary<string, int> Have, List<Hint> List)
+/// What a hint costs, as a share of the run's checks. Archipelago counts in whole percents.
+public static class HintPrice
+{
+    public const int Usual = 10;
+
+    /// The choices, and the run's own price if that is another one.
+    public static List<int> Offered(int now) => [.. new[] { 0, 2, 5, 10, 20, now }.Distinct().Order()];
+    /// The same sum as the game server's.
+    internal static int Cost(int percent, int total) => percent == 0 ? 0 : Math.Max(1, (int)(percent * 0.01 * total));
+
+    /// Before a run is created nobody knows how many checks it has.
+    public static string Label(int percent, int? total)
+    {
+        if (percent == 0) return "Free";
+        if (total is not > 0) return $"{percent}% of checks{(percent == Usual ? " (usual)" : "")}";
+        var cost = Cost(percent, total.Value);
+        return $"{percent}% · {cost} check{(cost == 1 ? "" : "s")}";
+    }
+}
+
+/// What the player has and what the next hint costs. The server decides all of it. Percent is the price as a share of the
+/// run's checks, and Total how many of those there are. Have counts copies received, by item number.
+public sealed record HintState(int Points, int Cost, int Each, Dictionary<string, int> Have, List<Hint> List, int? Percent = null, int? Total = null)
 {
     /// Hints the player can pay for now.
     public int Ready => Cost == 0 ? 1 : Math.Max(0, Points / Cost);

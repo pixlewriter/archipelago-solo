@@ -26,8 +26,11 @@ struct NewGameView: View {
                         ForEach(form.fields(in: section)) { field in
                             FieldRow(form: form, field: field) { choosing = field }
                             Divider().overlay(Color.line)
+                            if field.id == "name" {
+                                hintPrice
+                                Divider().overlay(Color.line)
+                            }
                         }
-                        if section == form.sections[0] { hintPrice }
                     }
                     .padding(26).frame(maxWidth: .infinity, alignment: .leading)
                 }

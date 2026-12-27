@@ -24,7 +24,7 @@ class RealWebsite(unittest.TestCase):
             creating.export({"game": game, "settings": settings(game), "name": name, "path": files[-1]})
         run = base / "Games" / "one"
         run.mkdir(parents=True)
-        made = creating.generate_shared({"game": "balatro", "settings": settings("balatro"), "name": "Robin", "files": files, "out_dir": str(run)})
+        made = creating.generate_shared({"game": "balatro", "settings": settings("balatro"), "name": "Robin", "files": files, "out_dir": str(run), "hint_cost": 5})
         session = base / "session"
         ask = {"run_dir": str(run), "session_file": str(session)}
         room = creating.make_room(ask)
@@ -56,7 +56,7 @@ class RealWebsite(unittest.TestCase):
             self.assertTrue(until(lambda: g.got("Connected"), 60), (r.lines, r.errors))
         # One of Robin's places holds something for Sam.
         gift, (item, _, _) = next((p, v) for p, v in data["locations"][1].items() if v[1] == 2)
-        early = [gift] + [p for p in data["locations"][1] if p != gift][:max(1, len(data["locations"][1]) // 10) - 1]
+        early = [gift] + [p for p in data["locations"][1] if p != gift][:max(1, len(data["locations"][1]) * 5 // 100) - 1]  # the room keeps the price chosen here
         for p in early:
             games[0].check(p)
         words = solo_helper.Words(data)

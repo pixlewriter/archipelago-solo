@@ -21,6 +21,10 @@ public sealed class SettingsForm
 
     public SharedSetup Setup { get; }
     public string Name { get; set; } = "My new run";
+    private int hintPrice;
+    /// What a hint costs, in percent of the run's checks. Archipelago's setting, not the game's.
+    public int HintPrice { get => hintPrice; set { if (hintPrice == value) return; hintPrice = value; Changed?.Invoke(); } }
+    internal OwnPlayer OwnPlayer => Setup.Player with { HintPrice = hintPrice };
     /// Change values with Set. A new copy is made each time.
     public Settings Settings { get; private set; }
     public IReadOnlyList<Problem> Problems { get; private set; } = [];
@@ -31,8 +35,9 @@ public sealed class SettingsForm
     /// Raised after anything above changes.
     public event Action? Changed;
 
-    public SettingsForm(GameKind game, Description description, Settings? last, IHelper helper, string playerName = "")
+    public SettingsForm(GameKind game, Description description, Settings? last, IHelper helper, string playerName = "", int hintPrice = ArchipelagoSolo.HintPrice.Usual)
     {
+        this.hintPrice = hintPrice;
         Setup = new(playerName, description.SharedDeaths == true, helper);
         Setup.Changed += () => { CreationError = null; Changed?.Invoke(); };
         (Game, this.description, this.helper) = (game, description, helper);
@@ -56,7 +61,7 @@ public sealed class SettingsForm
         (SetupProblem is { } mine ? Problems.Append(mine) : Problems).Where(p => p.Section == section);
 
     public void Set(string key, SettingValue value) => Use(new Settings(Settings) { [key] = value });
-    public void Reset() => Use(Cleaned([]));
+    public void Reset() { HintPrice = ArchipelagoSolo.HintPrice.Usual; Use(Cleaned([])); }
 
     private void Use(Settings s)
     {
@@ -75,8 +80,8 @@ public sealed class SettingsForm
         Changed?.Invoke();
         try
         {
-            return Setup.WithFriends ? await store.CreateShared(Name, Game, Settings, Setup.Player, [.. Setup.Friends.Select(f => f.File)])
-                : await store.Create(Name, Game, Settings);
+            return Setup.WithFriends ? await store.CreateShared(Name, Game, Settings, OwnPlayer, [.. Setup.Friends.Select(f => f.File)])
+                : await store.Create(Name, Game, Settings, HintPrice);
         }
         catch (Exception e) { CreationError = e.Message; return null; }
         finally { IsCreating = false; Changed?.Invoke(); }

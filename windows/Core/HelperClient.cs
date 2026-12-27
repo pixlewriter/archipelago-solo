@@ -52,6 +52,7 @@ public sealed class HelperClient(string python, string script, string? log = nul
         [property: JsonPropertyName("game_file")] string? GameFile = null,
         [property: JsonPropertyName("run_dir")] string? RunDir = null,
         [property: JsonPropertyName("slot")] int? Slot = null,
+        [property: JsonPropertyName("hint_cost")] int? HintCost = null,
         [property: JsonPropertyName("link")] string? Link = null,
         [property: JsonPropertyName("path")] string? Path = null,
         [property: JsonPropertyName("name")] string? Name = null,
@@ -81,7 +82,7 @@ public sealed class HelperClient(string python, string script, string? log = nul
     public Task Export(Settings s, GameKind k, OwnPlayer player, string to) =>
         Ask<JsonElement>("export", new(k, s, Name: player.Name, Path: to, SharedDeaths: player.SharedDeaths));
     public Task<MadeSharedGame> GenerateShared(Settings s, GameKind k, OwnPlayer player, string[] friends, string into) =>
-        Ask<MadeSharedGame>("generate_shared", new(k, s, OutDir: into, Name: player.Name, SharedDeaths: player.SharedDeaths, Files: friends));
+        Ask<MadeSharedGame>("generate_shared", new(k, s, OutDir: into, Name: player.Name, SharedDeaths: player.SharedDeaths, Files: friends, HintCost: player.HintPrice));
     public Task<MadeRoom> MakeRoom(string run, string session) => Ask<MadeRoom>("make_room", new(RunDir: run, SessionFile: session));
     public Task<MadeRoom> UseRoom(string link, string run) => Ask<MadeRoom>("use_room", new(RunDir: run, Link: link));
 

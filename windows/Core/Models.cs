@@ -124,8 +124,9 @@ public sealed record Description(Dictionary<string, Description.Option> Options,
 }
 
 /// One run. IsReadable is false when its files are damaged. It is still listed, never removed.
+/// HintPrice is what a hint costs, in percent of the checks. Null in runs from before this could be chosen, and in other people's rooms.
 public sealed record Game(Guid Id, GameKind Kind, string Player, string Name, DateTime Created, DateTime? LastPlayed,
-                          string Folder, string GameFile, bool IsReadable, RoomInfo? Room = null)
+                          string Folder, string GameFile, bool IsReadable, RoomInfo? Room = null, int? HintPrice = null)
 {
     /// A run with a room is shared with others.
     public bool IsShared => Room is not null;
