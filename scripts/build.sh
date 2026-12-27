@@ -14,6 +14,8 @@ cp scripts/patcher-wrapper.sh "$new/Contents/Resources/"
 mkdir -p "$new/Contents/Resources/games"
 cp helper/{solo_helper,generic,website,shared,relay,check_keeper,creating,hint_desk,hints}.py "$new/Contents/Resources/"
 cp helper/games/*.py "$new/Contents/Resources/games/"
+mkdir -p "$new/Contents/Resources/guides"
+cp helper/guides/*.py "$new/Contents/Resources/guides/"
 cp "$icon" "$new/Contents/Resources/AppIcon.icns"
 chmod +x "$new/Contents/Resources/patcher-wrapper.sh"
 cat > "$new/Contents/Info.plist" <<'PLIST'

@@ -10,6 +10,7 @@ import creating, shared
 from games import GAMES
 from creating import failure_reason, generate  # noqa: F401
 from generic import ARCHIPELAGO, Seen, load  # noqa: F401
+from guides import GUIDES, balatro
 
 
 def game_module(args):
@@ -238,6 +239,39 @@ def spoiler(args):
             "steps": [[{"place": p, "item": i, "kind": kinds.get(i, "key")} for p, i in step] for step in log["steps"]]}
 
 
+def guide(args):
+    """What every item of a game does. With a run, also how many of each there are and only the steps it has."""
+    name = args["game"]
+    if args.get("game_file"):
+        game, world, made, _ = open_run(args)
+        me = args.get("slot") or 1
+        with damage():
+            slot = made["slot_data"][me]
+            mine = {me} | {n for n, s in made["slot_info"].items() if me in s.group_members}
+            count = collections.Counter(v[0] for places in made["locations"].values() for v in places.values() if v[1] in mine)
+            count.update(made["precollected_items"].get(me, ()))
+    else:
+        game, slot, count = game_module(args), None, None
+        load()
+        from worlds.AutoWorld import AutoWorldRegister
+        world = AutoWorldRegister.world_types[game.WORLD]
+    if name == "balatro":
+        balatro.use(args.get("balatro"))
+    groups, items = collections.defaultdict(set), []
+    for group, names in world.item_name_groups.items():
+        for n in names:
+            groups[n].add(group)
+    left_out = set(GUIDES[name].left_out(world))
+    for n, number in world.item_name_to_id.items():
+        if n in left_out:
+            continue
+        total = count[number] if count is not None else None
+        text, steps = GUIDES[name].describe(n, groups[n], slot)
+        items.append({"id": number, "name": n, "group": game.hint_group(n, groups[n]) or "Traps", "text": text,
+                      "steps": steps[:total] if total else steps, "total": total})
+    return {"items": sorted(items, key=lambda i: i["name"].casefold())}
+
+
 class Words:
     """What items and places are called, in everyone's game."""
 
@@ -258,7 +292,7 @@ class Words:
 
 
 COMMANDS = {"spoiler": spoiler, "describe": describe, "validate": validate, "progress": progress, "received": received,
-            "missing": missing, "hint_items": hint_items} | shared.COMMANDS | creating.COMMANDS
+            "missing": missing, "hint_items": hint_items, "guide": guide} | shared.COMMANDS | creating.COMMANDS
 
 
 def main():
