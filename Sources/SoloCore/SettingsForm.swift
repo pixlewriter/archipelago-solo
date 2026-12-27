@@ -75,6 +75,8 @@ private extension String {
 
 @MainActor @Observable public final class SettingsForm {
     public var name = "My new run"
+    /// What a hint costs, in percent of the run's checks. Archipelago's setting, not the game's.
+    public var hintPrice: Int
     public var settings: Settings { didSet { if settings != oldValue { creationError = nil; check() } } }
     public private(set) var problems: [Problem] = []
     public private(set) var isChecking = false
@@ -94,7 +96,8 @@ private extension String {
     private let helper: Helper
     @ObservationIgnored private var revision = 0
 
-    public init(game: GameKind, description: Description, last: Settings?, helper: Helper, playerName: String = "") {
+    public init(game: GameKind, description: Description, last: Settings?, helper: Helper, playerName: String = "", hintPrice: Int = HintPrice.usual) {
+        self.hintPrice = hintPrice
         setup = SharedSetup(name: playerName, canShareDeaths: description.sharedDeaths == true, helper: helper)
         self.game = game
         self.description = description
@@ -112,10 +115,12 @@ private extension String {
         check()
     }
 
+    var player: OwnPlayer { var p = setup.player; p.hintPrice = hintPrice; return p }
     public var canPlay: Bool { problems.isEmpty && !isChecking && setupProblem == nil }
     private var setupProblem: Problem? { setup.withFriends ? setup.problem.map { Problem(section: SectionID.players.rawValue, message: $0) } : nil }
 
     public func reset() {
+        hintPrice = HintPrice.usual
         settings = Self.cleaned([:], description: description, known: Set(settings.keys))
     }
 
@@ -128,8 +133,8 @@ private extension String {
         creationError = nil
         defer { isCreating = false }
         do {
-            guard setup.withFriends else { return try await store.create(name: name, kind: game, settings: settings) }
-            return try await store.createShared(name: name, kind: game, settings: settings, player: setup.player, friends: setup.friends.map(\.file))
+            guard setup.withFriends else { return try await store.create(name: name, kind: game, settings: settings, hintPrice: hintPrice) }
+            return try await store.createShared(name: name, kind: game, settings: settings, player: player, friends: setup.friends.map(\.file))
         } catch {
             creationError = error.localizedDescription
             return nil

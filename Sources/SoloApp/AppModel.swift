@@ -154,7 +154,7 @@ import UniformTypeIdentifiers
     func openNewGame(_ kind: GameKind) async {
         do {
             let description = try await helper.describe(kind)
-            let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper, playerName: store.playerName)
+            let form = SettingsForm(game: kind, description: description, last: store.lastSettings(for: kind), helper: helper, playerName: store.playerName, hintPrice: store.lastHintPrice)
             for option in form.unknownOptions { NSLog("The mod has a setting this app doesn't know: \(option)") }
             self.form = form
             screen = .newGame
@@ -289,6 +289,12 @@ import UniformTypeIdentifiers
             try? await Task.sleep(for: .milliseconds(200))
             if feedGame == g.id { await readHints(g) }
         }
+    }
+
+    /// For a solo run, whether it is being played or not.
+    func setHintPrice(_ g: Game, to percent: Int) async {
+        attempt { try store.setHintPrice(g, to: percent) }
+        if sequence.game?.id == g.id { await sequence.setHintPrice(percent) }
     }
 
     func restartHints() async {

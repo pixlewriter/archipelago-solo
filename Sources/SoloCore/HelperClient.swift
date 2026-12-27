@@ -65,6 +65,7 @@ public actor HelperClient: Helper {
         var name, path: String?
         var shared_deaths: Bool?
         var files: [String]?
+        var hint_cost: Int?
     }
 
     public func describe(_ game: GameKind) async throws -> Description { try await ask("describe", Args(game: game.rawValue)) }
@@ -126,7 +127,7 @@ public actor HelperClient: Helper {
     public func generateShared(_ s: Settings, game: GameKind, player: OwnPlayer, friends: [URL], into: URL) async throws -> MadeSharedGame {
         struct Result: Decodable { let file, seed: String; let slot: Int; let players: [SharedPlayer] }
         let r: Result = try await ask("generate_shared", Args(game: game.rawValue, settings: s, out_dir: into.path, name: player.name,
-                                                              shared_deaths: player.sharedDeaths, files: friends.map(\.path)))
+                                                              shared_deaths: player.sharedDeaths, files: friends.map(\.path), hint_cost: player.hintPrice))
         return MadeSharedGame(file: URL(filePath: r.file), seed: r.seed, slot: r.slot, players: r.players)
     }
 

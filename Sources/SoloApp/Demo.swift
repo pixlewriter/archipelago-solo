@@ -89,6 +89,7 @@ import SwiftUI
         func askHint(_ item: Int) async -> Bool { true }
         func hearsHints() async -> Bool { true }
         func restartHints() async {}
+        func setHintPrice(_ percent: Int) async {}
         nonisolated func hintLog(shared: Bool) -> URL { Demo.hintFile }
     }
 
@@ -209,7 +210,7 @@ import SwiftUI
         try await picture("playing", PlayingView(model: model), in: window, folder: folder)
         try await picture("hints-away", PlayingView(model: model, showsHints: true), in: window, folder: folder)
         func say(_ points: Int, _ cost: Int, _ list: String) async throws {
-            try Data(("{\"hints\": {\"points\":\(points),\"cost\":\(cost),\"each\":1,\"have\":{},\"list\":[\(list)]}}\n").utf8).write(to: hintFile)
+            try Data(("{\"hints\": {\"points\":\(points),\"cost\":\(cost),\"each\":1,\"percent\":10,\"total\":207,\"have\":{},\"list\":[\(list)]}}\n").utf8).write(to: hintFile)
             await model.updateFeed()
         }
         let solo = "{\"id\":5,\"item\":\"Tool - Lockpick\",\"place\":\"Itempickup - Crowbar\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":false,\"kind\":\"key\"},{\"id\":90,\"item\":\"Level - Berlin\",\"place\":\"Miami Completed\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":true,\"kind\":\"key\"}"

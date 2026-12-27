@@ -105,15 +105,17 @@ public struct Game: Identifiable, Equatable, Sendable {
     public var isReadable: Bool
     /// Set in a run shared with others.
     public var room: RoomInfo?
+    /// What a hint costs, in percent of the checks. Nil in runs from before this could be chosen, and in other people's rooms.
+    public var hintPrice: Int?
     public var isShared: Bool { room != nil }
     /// A shared run whose game is created, but not its room.
     public var needsRoom: Bool { room?.room.isEmpty == true }
 
     var lastUsed: Date { lastPlayed ?? created }
 
-    public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool, room: RoomInfo? = nil) {
+    public init(id: UUID, kind: GameKind, player: String, name: String, created: Date, lastPlayed: Date?, folder: URL, gameFile: URL, isReadable: Bool, room: RoomInfo? = nil, hintPrice: Int? = nil) {
         self.id = id; self.kind = kind; self.player = player; self.name = name; self.created = created; self.lastPlayed = lastPlayed
-        self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable; self.room = room
+        self.folder = folder; self.gameFile = gameFile; self.isReadable = isReadable; self.room = room; self.hintPrice = hintPrice
     }
 }
 

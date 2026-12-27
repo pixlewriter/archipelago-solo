@@ -27,6 +27,7 @@ struct NewGameView: View {
                             FieldRow(form: form, field: field) { choosing = field }
                             Divider().overlay(Color.line)
                         }
+                        if section == form.sections[0] { hintPrice }
                     }
                     .padding(26).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -36,6 +37,20 @@ struct NewGameView: View {
         }
         .disabled(form.isCreating)
         .sheet(item: $choosing) { ItemPicker(form: form, field: $0) }
+    }
+
+    private var hintPrice: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Hint price")
+                Text(friends ? "How many checks earn a hint. Everyone in the room pays the same, and it can't be changed later."
+                     : "How many checks earn a hint. You can change this later.").font(.callout).foregroundStyle(Color.soft)
+            }
+            Spacer(minLength: 0)
+            Picker("Hint price", selection: $form.hintPrice) {
+                ForEach(HintPrice.offered(with: form.hintPrice), id: \.self) { Text(HintPrice.label($0, of: nil)).tag($0) }
+            }.labelsHidden().fixedSize()
+        }.padding(.vertical, 10)
     }
 
     private var sidebar: some View {

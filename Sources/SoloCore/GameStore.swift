@@ -16,6 +16,7 @@ import Foundation
         var name: String; let created: Date; var lastPlayed: Date?
         /// Missing in runs made before the app knew other games. Those are HITMAN's.
         var kind: GameKind?; var player: String?
+        var hintPrice: Int?
     }
 
     public init(root: URL, support: URL, helper: Helper, web: Helper? = nil,
@@ -54,34 +55,35 @@ import Foundation
         return Game(id: id, kind: info?.kind ?? .hitman, player: info?.player ?? "Agent47", name: info?.name ?? "Unreadable game", created: info?.created ?? .distantPast,
                     lastPlayed: info?.lastPlayed, folder: root.appending(path: id.uuidString),
                     gameFile: root.appending(path: id.uuidString).appending(path: gameFile?.lastPathComponent ?? "missing.zip"),
-                    isReadable: info != nil && (hasRoom ? room != nil : gameFile != nil) && !damaged.contains(id), room: room)
+                    isReadable: info != nil && (hasRoom ? room != nil : gameFile != nil) && !damaged.contains(id), room: room, hintPrice: info?.hintPrice)
     }
 
-    public func create(name: String, kind: GameKind, settings: Settings) async throws -> Game {
-        let game = try await build(name: name, kind: kind) { folder in
+    public func create(name: String, kind: GameKind, settings: Settings, hintPrice: Int? = nil) async throws -> Game {
+        let game = try await build(name: name, kind: kind, hintPrice: hintPrice) { folder in
             let made = try await self.helper.generate(settings, game: kind, into: folder)
             try JSONEncoder().encode(settings).write(to: folder.appending(path: "settings.json"))
             return made.player
         }
         remember(settings, for: kind)
+        rememberHintPrice(hintPrice)
         return game
     }
 
     /// Fills a hidden folder first, then moves it into place, so a half-made game is never listed.
-    private func build(name: String, kind: GameKind, fill: (URL) async throws -> String) async throws -> Game {
+    private func build(name: String, kind: GameKind, hintPrice: Int?, fill: (URL) async throws -> String) async throws -> Game {
         let draft = root.appending(path: ".creating-\(UUID().uuidString)")
         try files.createDirectory(at: draft, withIntermediateDirectories: true)
         do {
             let player = try await fill(draft)
-            return try finish(draft, name: name, kind: kind, player: player, lastPlayed: nil)
+            return try finish(draft, name: name, kind: kind, player: player, lastPlayed: nil, hintPrice: hintPrice)
         } catch {
             try? files.removeItem(at: draft)
             throw error
         }
     }
 
-    private func finish(_ draft: URL, name: String, kind: GameKind, player: String, lastPlayed: Date?) throws -> Game {
-        try write(Info(name: Self.clean(name), created: .now, lastPlayed: lastPlayed, kind: kind, player: player), to: draft)
+    private func finish(_ draft: URL, name: String, kind: GameKind, player: String, lastPlayed: Date?, hintPrice: Int? = nil) throws -> Game {
+        try write(Info(name: Self.clean(name), created: .now, lastPlayed: lastPlayed, kind: kind, player: player, hintPrice: hintPrice), to: draft)
         let folder = root.appending(path: UUID().uuidString)
         try files.moveItem(at: draft, to: folder)
         guard let game = read(folder), game.isReadable else { throw SoloError("The new game couldn't be saved.") }
@@ -114,9 +116,16 @@ import Foundation
     public var playerName: String { (try? String(contentsOf: nameFile, encoding: .utf8)) ?? "" }
     public func rememberName(_ name: String) { try? Data(name.utf8).write(to: nameFile, options: .atomic) }
 
+    private var hintPriceFile: URL { support.appending(path: "hint-price") }
+    /// The price the last new run got.
+    public var lastHintPrice: Int {
+        (try? String(contentsOf: hintPriceFile, encoding: .utf8)).flatMap { Int($0) }.flatMap { (0...100).contains($0) ? $0 : nil } ?? HintPrice.usual
+    }
+    private func rememberHintPrice(_ p: Int?) { if let p { try? Data("\(p)".utf8).write(to: hintPriceFile, options: .atomic) } }
+
     /// Creates the game on this computer. Nothing is uploaded until `finishMaking`.
     public func createShared(name: String, kind: GameKind, settings: Settings, player: OwnPlayer, friends: [URL]) async throws -> Game {
-        let game = try await build(name: name, kind: kind) { folder in
+        let game = try await build(name: name, kind: kind, hintPrice: player.hintPrice) { folder in
             // The friends' files are kept, for making the game again if its room ever goes away.
             let kept = folder.appending(path: Self.friendsFolder)
             try self.files.createDirectory(at: kept, withIntermediateDirectories: true)
@@ -134,6 +143,7 @@ import Foundation
         }
         remember(settings, for: kind)
         rememberName(player.name)
+        rememberHintPrice(player.hintPrice)
         return game
     }
 
@@ -216,6 +226,11 @@ import Foundation
     }
 
     public func rename(_ g: Game, to name: String) throws { try update(g) { $0.name = Self.clean(name) } }
+    /// For a solo run, at any time. A room's price was decided when it was made.
+    public func setHintPrice(_ g: Game, to percent: Int) throws {
+        guard !g.isShared else { throw SoloError("The price of hints in a shared run can't be changed.") }
+        try update(g) { $0.hintPrice = percent }
+    }
     public func markPlayed(_ g: Game) throws { try update(g) { $0.lastPlayed = .now } }
     public func delete(_ g: Game) throws { try trash(g.folder) }
 

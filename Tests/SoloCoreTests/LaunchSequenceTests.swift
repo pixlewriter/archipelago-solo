@@ -40,6 +40,7 @@ actor FakeServices: Services {
     func startPeacock() async throws { try start(.peacock) }
     func startServer(_ g: Game, popups: Bool) async throws {
         try start(.server)
+        started.append(g)
         if g.isShared { calls[calls.count - 1] = "relay" }
     }
     func startClient(player: String) async throws {
@@ -69,6 +70,8 @@ actor FakeServices: Services {
     func trouble(_ p: Part) async -> String? { troubles[p] }
     nonisolated func log(for p: Part) -> URL { URL(filePath: "/dev/null") }
     var asked: [Int] = []
+    var started: [Game] = [], prices: [Int] = []
+    func setHintPrice(_ percent: Int) async { prices.append(percent) }
     func askHint(_ item: Int) async -> Bool { asked.append(item); return alive.contains(.server) }
     func restartHints() async { calls.append("hints") }
     func hearsHints() async -> Bool { true }

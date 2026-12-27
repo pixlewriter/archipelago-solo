@@ -132,6 +132,7 @@ public actor MacServices: Services {
         if g.isShared { try await waitForRoom(p) }
         await endHints()
         hintPlayer = g.isShared ? nil : g.player
+        if let price = g.hintPrice { await setHintPrice(price) }
         startHints()
         guard wanted else { return }
         popups = try? spawn(config.popupCommand + ["--name=\(g.player)", "--parent-pid", "\(p.processIdentifier)"], in: config.serverFolder,
@@ -329,6 +330,12 @@ public actor MacServices: Services {
         guard h.process.isRunning else { return }
         try? h.input.write(contentsOf: Data("/exit\n".utf8))
         if await !wait(2, until: { !h.process.isRunning }) { await end(h.process) }
+    }
+
+    /// The server would go on with the price it saved. A room has its own.
+    public func setHintPrice(_ percent: Int) async {
+        guard hintPlayer != nil, running[.server]?.isRunning == true else { return }
+        try? serverInput?.write(contentsOf: Data("/option hint_cost \(percent)\n".utf8))
     }
 
     public func restartHints() async {

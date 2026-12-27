@@ -9,7 +9,9 @@ public struct SharedPlayer: Codable, Equatable, Sendable {
 public struct OwnPlayer: Codable, Equatable, Sendable {
     public let name: String
     public let sharedDeaths: Bool
-    public init(name: String, sharedDeaths: Bool) { self.name = name; self.sharedDeaths = sharedDeaths }
+    /// What a hint costs everyone, in percent. Missing in runs made before this could be chosen.
+    public var hintPrice: Int?
+    public init(name: String, sharedDeaths: Bool, hintPrice: Int? = nil) { self.name = name; self.sharedDeaths = sharedDeaths; self.hintPrice = hintPrice }
 }
 
 public struct MadeSharedGame: Equatable, Sendable {

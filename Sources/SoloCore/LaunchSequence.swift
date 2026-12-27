@@ -45,6 +45,8 @@ public protocol Services: Sendable {
     func askHint(_ item: Int) async -> Bool
     /// Whether something is listening for hints. A listener that stopped can't say so itself.
     func hearsHints() async -> Bool
+    /// Changes what hints cost in the solo run being played.
+    func setHintPrice(_ percent: Int) async
     /// Starts a solo run's hint listener again.
     func restartHints() async
     /// Where hints and answers appear.
@@ -187,6 +189,13 @@ public protocol Services: Sendable {
             parts[p] = .problem(error.localizedDescription)
             return false
         }
+    }
+
+    /// The server is told now, and again whenever it starts.
+    public func setHintPrice(_ percent: Int) async {
+        guard game?.isShared == false else { return }
+        game?.hintPrice = percent
+        await services.setHintPrice(percent)
     }
 
     public func retry(_ p: Part) async {

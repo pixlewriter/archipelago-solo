@@ -89,6 +89,11 @@ struct StartView: View {
             Menu {
                 if g.isReadable {
                     Button("Rename…") { newName = g.name; renaming = g }
+                    if !g.isShared {
+                        Menu("Hint Price") {
+                            HintPriceChoices(now: g.hintPrice ?? HintPrice.usual, total: p?.total) { n in Task { await model.setHintPrice(g, to: n) } }
+                        }
+                    }
                     if g.isShared, !g.needsRoom { Button("Copy Room Link") { model.copyRoomLink(g) } }
                     if model.store.canManage(g) { Button("Manage Room in Browser…") { model.managing = g } }
                     if model.shared[g.id]?.gone == true, model.store.canStartOver(g) {

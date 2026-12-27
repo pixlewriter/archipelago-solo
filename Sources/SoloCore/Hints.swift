@@ -38,9 +38,30 @@ public struct Hint: Codable, Equatable, Hashable, Sendable {
     fileprivate var spot: [String] { [from, place, "\(id)"] }
 }
 
+/// What a hint costs, as a share of the run's checks. Archipelago counts in whole percents.
+public enum HintPrice {
+    public static let usual = 10
+    static let choices = [0, 2, 5, 10, 20]
+
+    /// The choices, and the run's own price if that is another one.
+    public static func offered(with now: Int) -> [Int] { Set(choices + [now]).sorted() }
+    /// The same sum as the game server's.
+    static func cost(_ percent: Int, of total: Int) -> Int { percent == 0 ? 0 : max(1, Int(Double(percent) * 0.01 * Double(total))) }
+
+    /// Before a run is created nobody knows how many checks it has.
+    public static func label(_ percent: Int, of total: Int?) -> String {
+        if percent == 0 { return "Free" }
+        guard let total, total > 0 else { return "\(percent)% of checks" + (percent == usual ? " (usual)" : "") }
+        let cost = cost(percent, of: total)
+        return "\(percent)% \u{00B7} \(cost) check\(cost == 1 ? "" : "s")"
+    }
+}
+
 /// What the player has and what the next hint costs. The server decides all of it.
 public struct HintState: Codable, Equatable, Sendable {
     public let points, cost, each: Int
+    /// The price as a share of the run's checks, and how many of those there are.
+    public var percent, total: Int?
     /// Copies received, by item number.
     public let have: [String: Int]
     public let list: [Hint]

@@ -56,7 +56,14 @@ struct HintsView: View {
                 Capsule().fill(Color.white.opacity(0.12))
                     .overlay(alignment: .leading) { Capsule().fill(ItemKind.color("key")).frame(width: g.size.width * s.fraction) }
             }.frame(height: 5).accessibilityHidden(true)
-            Text(explanation(s)).font(.callout).foregroundStyle(Color.soft)
+            HStack(spacing: 10) {
+                Text(explanation(s)).font(.callout).foregroundStyle(Color.soft)
+                Spacer(minLength: 0)
+                if !game.isShared, let now = s.percent {
+                    Menu("Change price") { HintPriceChoices(now: now, total: s.total) { p in Task { await model.setHintPrice(game, to: p) } } }
+                        .menuStyle(.borderlessButton).font(.callout).fixedSize()
+                }
+            }
         }
     }
 
@@ -102,6 +109,20 @@ struct HintsView: View {
                 Text(detail).font(.callout).foregroundStyle(Color.soft)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+    }
+}
+
+/// The prices to choose from, inside a menu.
+struct HintPriceChoices: View {
+    let now: Int
+    let total: Int?
+    let choose: (Int) -> Void
+
+    var body: some View {
+        Picker("Hint price", selection: Binding { now } set: { if $0 != now { choose($0) } }) {
+            ForEach(HintPrice.offered(with: now), id: \.self) { Text(HintPrice.label($0, of: total)).tag($0) }
+        }.pickerStyle(.inline).labelsHidden()
+        Text("Hints you already have are counted at the new price.")
     }
 }
 
