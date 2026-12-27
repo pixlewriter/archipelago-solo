@@ -1,10 +1,10 @@
-import json, os, stat, tempfile, unittest, zipfile
+import json, os, stat, unittest, zipfile
 from pathlib import Path
 
 import creating, shared, solo_helper, website
 from unittest import mock
 
-from fake_website import FakeWebsite, made_game, read_game
+from fake_website import TestFolder, FakeWebsite, made_game, read_game
 from games import GAMES
 
 SHAPEZ = "name: {}\ngame: shapez\nshapez:\n  goal: vanilla\n"
@@ -12,7 +12,7 @@ SHAPEZ = "name: {}\ngame: shapez\nshapez:\n  goal: vanilla\n"
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(TestFolder()))
 
     def file(self, text, name="friend.yaml"):
         f = self.folder / name

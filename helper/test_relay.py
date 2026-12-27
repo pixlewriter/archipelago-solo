@@ -4,7 +4,7 @@ from pathlib import Path
 from websockets.sync.client import connect
 
 from check_keeper import CheckKeeper
-from fake_website import FakeWebsite, made_game, spare_port
+from fake_website import TestFolder, FakeWebsite, made_game, spare_port
 
 HERE = Path(__file__).resolve().parent
 PLAYERS = [("Robin", "Meadow", {1001: (1, 1, 1), 1002: (2, 2, 0), 1003: (3, 1, 0), 1004: (4, 1, 0)}),
@@ -77,7 +77,7 @@ class Game:
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(TestFolder()))
         self.site = self.enterContext(FakeWebsite())
         self.file = made_game(self.folder, PLAYERS, starting={1: [9]})
         self.start(self.site.add_room(self.file))
@@ -177,7 +177,7 @@ class RightRoom(Base):
         del self.info["seed"]
         (self.run_dir / "room.json").write_text(json.dumps(self.info))
         r = self.relay()
-        self.assertTrue(until(lambda: "connected" in r.all("room"), 15), r.all("room"))
+        self.assertTrue(until(lambda: "connected" in r.all("room")), r.all("room"))
         self.assertEqual(json.loads((self.run_dir / "room.json").read_text())["seed"], "12345")
 
     def test_a_room_with_a_password_is_refused(self):

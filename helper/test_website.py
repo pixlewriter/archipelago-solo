@@ -1,8 +1,8 @@
-import tempfile, time, unittest
+import time, unittest
 from pathlib import Path
 
 import website
-from fake_website import FakeWebsite, made_game
+from fake_website import TestFolder, FakeWebsite, made_game
 
 TWO = [("Robin", "Meadow", {1001: (1, 1, 1), 1002: (2, 2, 0), 1003: (3, 1, 0)}), ("Sam", "Quarry", {1001: (4, 1, 2), 1002: (5, 2, 0)})]
 
@@ -19,7 +19,7 @@ class Links(unittest.TestCase):
 
 class Rooms(unittest.TestCase):
     def setUp(self):
-        self.folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.folder = self.enterContext(TestFolder())
         self.site = self.enterContext(FakeWebsite())
         self.room = self.site.add_room(made_game(self.folder, TWO))
         self.web = website.Website(self.site.url)

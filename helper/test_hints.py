@@ -1,7 +1,7 @@
-import json, os, re, subprocess, sys, tempfile, threading, time, unittest
+import json, os, re, subprocess, sys, threading, time, unittest
 from pathlib import Path
 
-from fake_website import answers, made_game, spare_port
+from fake_website import TestFolder, answers, made_game, spare_port
 from generic import ARCHIPELAGO
 from test_relay import until
 
@@ -12,7 +12,7 @@ class Solo(unittest.TestCase):
     """A run on this computer, with 20 places, so a hint costs 2 points."""
 
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(TestFolder()))
         self.file = made_game(self.folder, [("Robin <3", "Meadow", {1000 + n: (n, 1, 0) for n in range(1, 21)})])
         self.port, self.lines, self.log = spare_port(), [], self.folder / "server.log"
         self.serve()

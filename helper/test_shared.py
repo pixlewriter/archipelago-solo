@@ -1,8 +1,8 @@
-import json, tempfile, unittest
+import json, unittest
 from pathlib import Path
 
 import shared, solo_helper
-from fake_website import FakeWebsite, made_game, read_game
+from fake_website import TestFolder, FakeWebsite, made_game, read_game
 from games import GAMES
 from generic import load
 from test_solo_helper import write_save
@@ -18,7 +18,7 @@ def package(world):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(TestFolder()))
         self.site = self.enterContext(FakeWebsite())
         shared.SITE = self.site.url
         self.addCleanup(setattr, shared, "SITE", shared.website.SITE)

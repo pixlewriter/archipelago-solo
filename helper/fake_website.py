@@ -151,10 +151,23 @@ def players_in(made):
     return [[s.name, s.game] for s in made["slot_info"].values() if int(s.type) != 2]
 
 
+class TestFolder(tempfile.TemporaryDirectory):
+    """On Windows, a server that was just ended can hold its log a moment longer."""
+
+    def cleanup(self):
+        for attempt in range(50):
+            try:
+                return super().cleanup()
+            except PermissionError:
+                if attempt == 49:
+                    raise
+                time.sleep(0.2)
+
+
 class FakeWebsite:
     def __enter__(self):
         load()
-        self.folder = tempfile.TemporaryDirectory(prefix="fake website ")
+        self.folder = TestFolder(prefix="fake website ")
         self.rooms, self.seeds, self.failures, self.asked, self.released = {}, {}, [], [], threading.Event()
         self.down = False
         site = self
@@ -180,13 +193,7 @@ class FakeWebsite:
             r.log.close()
             if r.awake:
                 r.crash()
-        for attempt in range(50):  # on Windows, a server that was just ended can hold its log a moment longer
-            try:
-                return self.folder.cleanup()
-            except PermissionError:
-                if attempt == 49:
-                    raise
-                time.sleep(0.2)
+        self.folder.cleanup()
 
     # What tests can do to it
 
