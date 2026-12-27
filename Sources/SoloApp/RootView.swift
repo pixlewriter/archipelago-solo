@@ -6,6 +6,7 @@ struct RootView: View {
 
     var body: some View {
         launchAlerts
+        .sheet(item: $model.guidePage) { GuideView(page: $0, chosen: $0.chosen) }
         .alert("Manage this room in your browser?", isPresented: Binding(get: { model.managing != nil }, set: { if !$0 { model.managing = nil } }), presenting: model.managing) { g in
             Button("Continue") { model.openInBrowser(g) }
             Button("Cancel", role: .cancel) {}

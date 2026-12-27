@@ -94,6 +94,7 @@ struct StartView: View {
                             HintPriceChoices(now: g.hintPrice ?? HintPrice.usual, total: p?.total) { n in Task { await model.setHintPrice(g, to: n) } }
                         }
                     }
+                    Button("Item Guide") { Task { await model.openGuide(g.kind, run: g.needsRoom ? nil : g) } }
                     if g.isShared, !g.needsRoom { Button("Copy Room Link") { model.copyRoomLink(g) } }
                     if model.store.canManage(g) { Button("Manage Room in Browser…") { model.managing = g } }
                     if model.shared[g.id]?.gone == true, model.store.canStartOver(g) {

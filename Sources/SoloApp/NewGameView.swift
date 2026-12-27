@@ -77,6 +77,7 @@ struct NewGameView: View {
                 .accessibilityAddTraits(s == section ? .isSelected : [])
             }
             Spacer()
+            Button("Item guide") { Task { await model.openGuide(form.game) } }.buttonStyle(SoloButton()).help("What every item in this game does")
             Button("Reset") { form.reset() }.buttonStyle(SoloButton()).help(form.layout.resetHelp)
         }
         .padding(12).frame(width: 175).background(Color.panel.opacity(0.7))

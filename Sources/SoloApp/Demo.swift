@@ -56,6 +56,11 @@ import SwiftUI
                 : [("Baron", "Jokers"), ("Blueprint", "Jokers"), ("Mime", "Jokers"), ("Ghost Deck", "Decks"), ("Red Stake", "Stakes"), ("The Sun", "Cards"), ("Mega Arcana Pack", "Packs")]
             return HintList(items: names.enumerated().map { HintItem(id: $0, name: $1.0, group: $1.1, count: game == .hitman ? 1 : nil) }, known: game == .hitman)
         }
+        func guide(to game: GameKind, run: URL?, slot: Int) async throws -> ItemGuide {
+            let g = try await real.guide(to: game, run: nil, slot: 1)
+            // The sample runs have no files to read, so they get the numbers a usual run has.
+            return run == nil ? g : ItemGuide(items: g.items.map { GuideItem(id: $0.id, name: $0.name, group: $0.group, text: $0.text, steps: $0.steps, total: max(1, $0.steps.count)) })
+        }
         func progress(of f: URL, game: GameKind) async throws -> SoloCore.Progress {
             let info = try String(contentsOf: f.deletingLastPathComponent().appending(path: "game.json"), encoding: .utf8)
             if game != .hitman { return .init(goalMode: "checks", done: 61, needed: 240, complete: info.contains("Quick one"), detail: "", checks: 61, total: 240) }
@@ -216,6 +221,7 @@ import SwiftUI
         let solo = "{\"id\":5,\"item\":\"Tool - Lockpick\",\"place\":\"Itempickup - Crowbar\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":false,\"kind\":\"key\"},{\"id\":90,\"item\":\"Level - Berlin\",\"place\":\"Miami Completed\",\"from\":\"Agent47\",\"to\":\"Agent47\",\"mine\":true,\"found\":true,\"kind\":\"key\"}"
         try await say(64, 20, solo)
         try await picture("hints", PlayingView(model: model, showsHints: true), in: window, folder: folder)
+        while model.guide == nil, !model.guideFailed { try await Task.sleep(for: .milliseconds(50)) }
         if let g = model.sequence.game {
             try await picture("hints-list", HintPicker(model: model, game: g, chosen: 2), in: window, folder: folder)
             try await picture("hints-list-ready", HintPicker(model: model, game: g, group: "Gear", chosen: 5), in: window, folder: folder)
@@ -223,6 +229,12 @@ import SwiftUI
         }
         try await say(13, 20, "")
         try await picture("hints-not-yet", PlayingView(model: model, showsHints: true), in: window, folder: folder)
+        for (kind, name, search) in [(GameKind.stardew, "Progressive Pickaxe", "progressive"), (.balatro, "Blueprint", ""), (.hitman, "Tool - Lockpick", ""), (.shapez, "Rising Belt Upgrade", ""), (.terraria, "Post-Plantera", "")] {
+            await model.openGuide(kind, run: kind == .stardew ? model.games.first { $0.kind == kind } : nil)
+            guard let page = model.guidePage else { continue }
+            model.guidePage = nil
+            try await picture("guide-\(kind.rawValue)", GuideView(page: page, search: search, chosen: page.guide[name]?.id), in: window, folder: folder)
+        }
         await services.closeGame()
         _ = await model.saveAndStop()
         if let g = model.games.first(where: { $0.kind == .stardew }) {

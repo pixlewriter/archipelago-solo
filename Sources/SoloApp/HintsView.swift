@@ -79,7 +79,7 @@ struct HintsView: View {
             heading("Where to look")
             if s.toFind.isEmpty { Text("Hints you ask for will show up here.").font(.callout).foregroundStyle(Color.soft) }
             ForEach(newestFirst(s.toFind), id: \.self) { h in
-                row(h, h.title(in: game.kind), h.whereabouts(me: game.player)).padding(board.isNew(h) ? 8 : 0)
+                ExplainedRow(model: model, name: h.item, kind: game.kind) { row(h, h.title(in: game.kind), h.whereabouts(me: game.player)) }.padding(board.isNew(h) ? 8 : 0)
                     .background(board.isNew(h) ? Color.white.opacity(0.08) : .clear, in: .rect(cornerRadius: 7))
             }
             if !s.friends.isEmpty {
@@ -162,6 +162,9 @@ struct HintPicker: View {
                 }.padding(.vertical, 3).accessibilityElement(children: .combine)
             }
             .overlay { if shown.isEmpty { Text(board.state == nil ? "Hints aren't connected right now." : "No item you still need matches that.").foregroundStyle(Color.soft) } }
+            if let item, let about = model.guide?[item.name] {
+                Text(about.text).fixedSize(horizontal: false, vertical: true)
+            }
             if board.list?.known == false {
                 Text("Some of these may not be in this run. Asking for one that isn't uses no points.").font(.callout).foregroundStyle(Color.soft)
             }
@@ -174,7 +177,7 @@ struct HintPicker: View {
                 }.buttonStyle(SoloButton(main: true)).keyboardShortcut(.defaultAction).disabled(!canAsk)
             }
         }
-        .padding(22).frame(width: 560, height: 540).background(Color.page).tint(.hitmanRed).preferredColorScheme(.dark)
+        .padding(22).frame(width: 560, height: 580).background(Color.page).tint(.hitmanRed).preferredColorScheme(.dark)
         .onChange(of: board.successes) { dismiss() }
         .onChange(of: chosen) { board.dismissNotice() }
     }

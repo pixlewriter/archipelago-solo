@@ -20,7 +20,7 @@ struct PlayingView: View {
                         Text("Hints").tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
                     if showsHints, let g = sequence.game { HintsView(model: model, game: g) }
-                    else { ItemLogView(items: model.feed.items, game: sequence.definition.kind) }
+                    else { ItemLogView(model: model, items: model.feed.items, game: sequence.definition.kind) }
                 }
                 .padding(14).frame(width: 340).frame(maxHeight: .infinity, alignment: .top)
                 .background(Color.panel, in: .rect(cornerRadius: 9))
@@ -28,6 +28,7 @@ struct PlayingView: View {
             HStack {
                 Text("Progress saves automatically.").foregroundStyle(Color.soft)
                 Spacer()
+                Button("Item guide") { if let g = sequence.game { Task { await model.openGuide(g.kind, run: g) } } }.buttonStyle(SoloButton())
                 Button(sequence.phase == .stopping ? "Saving…" : "Save and stop") { Task { _ = await model.saveAndStop() } }
                     .buttonStyle(SoloButton()).disabled(sequence.phase != .playing)
             }.padding(.top, 14)
@@ -184,6 +185,7 @@ struct PlayingView: View {
 
 /// Everything the run has received, newest first.
 struct ItemLogView: View {
+    let model: AppModel
     let items: [LogItem]
     let game: GameKind
 
@@ -200,7 +202,7 @@ struct ItemLogView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 11) {
-                        ForEach(Array(items.enumerated().reversed()), id: \.offset) { row($0.element) }
+                        ForEach(Array(items.enumerated().reversed()), id: \.offset) { i in ExplainedRow(model: model, name: i.element.item, kind: game) { row(i.element) } }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -214,7 +216,7 @@ struct ItemLogView: View {
             VStack(alignment: .leading, spacing: 2) {
                 ItemTitle(item: i, game: game)
                 Text(i.origin(in: game)).font(.callout).foregroundStyle(Color.soft)
-            }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 }

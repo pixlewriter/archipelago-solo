@@ -11,6 +11,8 @@ public protocol Helper: Sendable {
     func room(at link: String) async throws -> RoomLookup
     /// What the player can ask a hint for. Without the run's file, that is everything in the game.
     func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList
+    /// What every item does. With the run's file, also how many it has and which steps.
+    func guide(to game: GameKind, run gameFile: URL?, slot: Int) async throws -> ItemGuide
     func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog
     func players(in file: URL) async throws -> [RoomLookup.Player]
     func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws
@@ -24,6 +26,7 @@ public extension Helper {
     func shared(run: URL, game: GameKind) async throws -> SharedState { throw none }
     func room(at link: String) async throws -> RoomLookup { throw none }
     func hintItems(in gameFile: URL?, game: GameKind, slot: Int) async throws -> HintList { throw none }
+    func guide(to game: GameKind, run gameFile: URL?, slot: Int) async throws -> ItemGuide { throw none }
     func spoiler(in gameFile: URL, game: GameKind, slot: Int) async throws -> SpoilerLog { try await spoiler(in: gameFile, game: game) }
     func players(in file: URL) async throws -> [RoomLookup.Player] { throw none }
     func export(_ s: Settings, game: GameKind, player: OwnPlayer, to: URL) async throws { throw none }
@@ -98,6 +101,15 @@ public actor HelperClient: Helper {
         struct Args: Encodable { let game: String; let game_file: String?; let slot: Int }
         return try await ask("hint_items", Args(game: game.rawValue, game_file: gameFile?.path, slot: slot))
     }
+
+    public func guide(to game: GameKind, run gameFile: URL?, slot: Int) async throws -> ItemGuide {
+        struct Args: Encodable { let game: String; let game_file: String?; let slot: Int; let balatro: String? }
+        return try await ask("guide", Args(game: game.rawValue, game_file: gameFile?.path, slot: slot, balatro: game == .balatro ? Self.balatro.path : nil))
+    }
+
+    /// Balatro's own files, which say what its cards do.
+    private static let balatro = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Application Support/Steam/steamapps/common/Balatro/Balatro.app/Contents/Resources/Balatro.love")
 
     public func shared(run: URL, game: GameKind) async throws -> SharedState {
         try await ask("shared", Args(game: game.rawValue, run_dir: run.path))

@@ -34,6 +34,20 @@ import UniformTypeIdentifiers
     private(set) var importIsWaiting = false
     var message: String?
 
+    /// The item guide on screen, for a whole game or for one run.
+    struct GuidePage: Identifiable {
+        let id = UUID()
+        let kind: GameKind
+        let run: Game?
+        let guide: ItemGuide
+        let have: [String: Int]
+        let chosen: Int?
+    }
+    var guidePage: GuidePage?
+    /// What the items in the run being played do.
+    private(set) var guide: ItemGuide?
+    private(set) var guideFailed = false
+
     let sequence: LaunchSequence
     let feed = RunFeed()
     let hints = HintBoard()
@@ -256,12 +270,13 @@ import UniformTypeIdentifiers
 
     /// Follows whichever run is being played.
     func updateFeed() async {
-        guard let g = sequence.game, isPlaying else { feedGame = nil; feed.clear(); hints.clear(); return }
+        guard let g = sequence.game, isPlaying else { feedGame = nil; feed.clear(); hints.clear(); guide = nil; return }
         if feedGame != g.id {
             feedGame = g.id
             feed.clear()
             hints.clear()
-            Task { await loadHintList(g) }
+            guide = nil
+            Task { await loadHintList(g); await loadGuide(g) }
             await loadReceived(g)
         }
         feed.read(sequence.log(for: .server), player: g.player, serverIsRunning: sequence.parts[.server] == .running, shared: g.isShared)
@@ -275,10 +290,41 @@ import UniformTypeIdentifiers
         hints.read(String(decoding: log ?? Data(), as: UTF8.self))
     }
 
+    /// Only whoever created a shared run has its file.
+    private func file(of g: Game) -> URL? {
+        (g.room?.mine ?? true) && FileManager.default.fileExists(atPath: g.gameFile.path) ? g.gameFile : nil
+    }
+
+    private func loadGuide(_ g: Game) async {
+        guideFailed = false
+        let l = try? await helper.guide(to: g.kind, run: file(of: g), slot: g.room?.slot ?? 1)
+        if feedGame == g.id { guide = l; guideFailed = l == nil }
+    }
+
+    func retryGuide() async {
+        guard let g = sequence.game, feedGame == g.id, guide == nil else { return }
+        await loadGuide(g)
+    }
+
+    private static func count(_ items: [LogItem]) -> [String: Int] { Dictionary(items.map { ($0.item, 1) }, uniquingKeysWith: +) }
+    /// Copies of each item received in the run being played.
+    var have: [String: Int] { Self.count(feed.items) }
+
+    func openGuide(_ kind: GameKind, run g: Game? = nil, item: Int? = nil) async {
+        do {
+            if let g, feedGame == g.id, let guide {
+                guidePage = GuidePage(kind: kind, run: g, guide: guide, have: have, chosen: item)
+                return
+            }
+            let l = try await helper.guide(to: kind, run: g.flatMap(file), slot: g?.room?.slot ?? 1)
+            var has: [String: Int] = [:]
+            if let g { has = Self.count(feedGame == g.id ? feed.items : g.isShared ? shared[g.id]?.received.items ?? [] : try await helper.received(in: g.gameFile, game: kind).items) }
+            guidePage = GuidePage(kind: kind, run: g, guide: l, have: has, chosen: item)
+        } catch { message = "The item guide couldn't be opened. \(error.localizedDescription)" }
+    }
+
     private func loadHintList(_ g: Game) async {
-        // Only whoever created a shared run has its file.
-        let file = (g.room?.mine ?? true) && FileManager.default.fileExists(atPath: g.gameFile.path) ? g.gameFile : nil
-        let l = try? await helper.hintItems(in: file, game: g.kind, slot: g.room?.slot ?? 1)
+        let l = try? await helper.hintItems(in: file(of: g), game: g.kind, slot: g.room?.slot ?? 1)
         if feedGame == g.id { hints.setList(l) }
     }
 
