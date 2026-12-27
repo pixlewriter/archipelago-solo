@@ -108,6 +108,8 @@ still need, and the app shows which check gives it.
 
 ## What items do
 
+![The item guide](docs/images/guide.png)
+
 The **item guide** explains every item in all five games. Open it from **New game**, from a run's **…** menu, or while you
 play. For a run it also shows how many you have and what the next copy of a progressive item gives. You can also click an
 item under **Received** or **Hints**.
